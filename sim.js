@@ -1,8 +1,9 @@
 // Simulação pura: não desenha nada e não usa Math.random, então o mesmo
 // estado sempre leva ao mesmo futuro. É isso que permite prever de verdade.
 const DT = 1 / 60;
-const RECARGA = 2, ATIVACAO = 1, VOLTA = 6, RITMO_MAX = 48, MAX_COPIAS = 9;
-const IDS = ['jogador', 'dio', 'mandom', 'ceu'];
+const RECARGA = 2, ATIVACAO = 1, VOLTA = 6, ZERAR = 0.8, SUBPASSOS = 48, MAX_COPIAS = 14;
+const IDS = ['jogador', 'dio', 'mandom', 'ceu', 'ger', 'kq'];
+const SECULO = 3.156e9;
 const clonar = o => JSON.parse(JSON.stringify(o));
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -16,7 +17,8 @@ function criarMundo(W, H) {
   const m = 92;
   const w = {
     W, H, t: 0, semente: 1986, proximoId: 1,
-    canhao: { x: m, y: m, r: 34, ang: 0.8, recarga: 3 },
+    canhoes: [{ x: m, y: m, r: 34, ang: 0.8, recarga: 3 }, { x: W - m, y: H / 2, r: 34, ang: 3.1, recarga: 4.3 }],
+    paredes: [0, 0, 0, 0], // dano: esquerda, direita, cima, baixo; 1 quebra
     fixos: [
       { tipo: 'planta', x: W - m, y: m, r: 30 },
       { tipo: 'vela', x: m, y: H - m, r: 26 },
@@ -26,18 +28,24 @@ function criarMundo(W, H) {
     carrinho: { id: 'carrinho', a: 2.4, v: 0, x: 0, y: 0, r: 24 },
     bolas: [], pessoas: [], tiros: [], ecos: [], brilhos: [],
   };
-  [[0.5, 0.5], [0.66, 0.87], [0.34, 0.87], [0.5, 0.1]].forEach(([x, y], i) => {
+  const grande = W > 1500;
+  if (grande) w.fixos.push(
+    { tipo: 'planta', x: W * 0.36, y: H * 0.07, r: 30 }, { tipo: 'vela', x: W * 0.68, y: H * 0.07, r: 26 },
+    { tipo: 'planta', x: W * 0.06, y: H * 0.45, r: 30 }, { tipo: 'vela', x: W * 0.74, y: H * 0.93, r: 26 },
+    { tipo: 'planta', x: W * 0.28, y: H * 0.93, r: 30 });
+  [[0.5, 0.5], [0.62, 0.6], [0.38, 0.6], [0.62, 0.4], [0.38, 0.4], [0.5, 0.68]].forEach(([x, y], i) => {
     w[IDS[i]] = { id: IDS[i], x: W * x, y: H * y, vx: 0, vy: 0, r: 22, tonto: 0, solido: true, golpes: 0 };
   });
-  ['#12a594', '#7a3cff', '#ff5fa2', '#ffffff', '#12a594', '#ff8a3c', '#7a3cff'].forEach((cor, i) => {
-    const a = sorteio(w) * 6.28, v = 110 + i * 11;
+  const cores = ['#12a594', '#7a3cff', '#ff5fa2', '#ffffff', '#12a594', '#ff8a3c', '#7a3cff'];
+  (grande ? [...cores, ...cores] : cores).forEach((cor, i) => {
+    const a = sorteio(w) * 6.28, v = 110 + (i % 7) * 11;
     w.bolas.push({
       id: 'bola' + i, cor, r: 13 + (i % 3) * 4, base: v, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-      x: W * (0.18 + 0.107 * i), y: H * (i % 2 ? 0.24 : 0.76),
+      x: W * (0.18 + 0.107 * (i % 7)), y: H * (i % 2 ? 0.24 : 0.76) + (i > 6 ? 130 : 0),
     });
   });
-  for (let i = 0; i < 3; i++) {
-    const p = { id: 'pessoa' + i, pelo: i, x: W * (0.3 + 0.2 * i), y: H * (i % 2 ? 0.68 : 0.36), r: 16, olhar: 0, confusa: 0 };
+  for (let i = 0; i < (grande ? 7 : 3); i++) {
+    const p = { id: 'pessoa' + i, pelo: i % 3, x: W * (i < 3 ? 0.3 + 0.2 * i : 0.1 * i - 0.05), y: H * (i % 2 ? 0.68 : 0.36), r: 16, olhar: 0, confusa: 0 };
     novoDestino(w, p);
     w.pessoas.push(p);
   }
@@ -75,9 +83,21 @@ function posicionarCarrinho(w) {
 // 0 verde, 1 amarelo, 2 vermelho
 const faseSemaforo = t => { const s = t % 11; return s < 5.5 ? 0 : s < 7 ? 1 : 2; };
 
+// Com `quica`, bate e volta; se a parede já quebrou, passa direto.
 function dentroDoMapa(w, o, quica) {
-  if (o.x < o.r || o.x > w.W - o.r) { o.x = limitar(o.x, o.r, w.W - o.r); if (quica) o.vx = Math.abs(o.vx) * (o.x < w.W / 2 ? 1 : -1); }
-  if (o.y < o.r || o.y > w.H - o.r) { o.y = limitar(o.y, o.r, w.H - o.r); if (quica) o.vy = Math.abs(o.vy) * (o.y < w.H / 2 ? 1 : -1); }
+  const lado = (k, eixo, v, fora, limite, sinal) => {
+    if (!fora || (quica && w.paredes[k] >= 1)) return;
+    o[eixo] = limite;
+    if (!quica) return;
+    // Energia do impacto como quem está de fora vê: ½·m·(v·r)².
+    const E = massa(o) * (o[v] * (w.visto || 1) / METRO) ** 2 / 2;
+    if (E > 2e4) w.paredes[k] = Math.min(1, w.paredes[k] + E / 2e6);
+    o[v] = Math.abs(o[v]) * sinal;
+  };
+  lado(0, 'x', 'vx', o.x < o.r, o.r, 1);
+  lado(1, 'x', 'vx', o.x > w.W - o.r, w.W - o.r, -1);
+  lado(2, 'y', 'vy', o.y < o.r, o.r, 1);
+  lado(3, 'y', 'vy', o.y > w.H - o.r, w.H - o.r, -1);
 }
 
 // Tira `o` de dentro de `b`; devolve a direção do contato, ou null.
@@ -115,6 +135,12 @@ function mover(o, dir, dt, W, H) {
   o.vy += (dir.y * v - o.vy) * k;
   o.x = limitar(o.x + o.vx * dt, o.r, W - o.r);
   o.y = limitar(o.y + o.vy * dt, o.r, H - o.r);
+}
+
+// Aceleração do trem na curva, em g: a = (v·r)² / R. Passando de 40 g, descarrila.
+function centripeta(w) {
+  const c = w.carrinho, R = (w.trilho.rx + w.trilho.ry) / 2 / METRO;
+  return c.solto ? 0 : (c.v * R * (w.visto || 1)) ** 2 / R / 9.8;
 }
 
 function golpear(j, nx, ny) {
@@ -155,7 +181,8 @@ function passo(w, dirs) {
   w.t += dtDe(w);
   for (const o of moveis(w)) o.tau = (o.tau || 0) + dtDe(o); // tempo próprio de cada coisa
   gastarCopias(w, DT);
-  const obstaculos = [...w.fixos, w.canhao], todos = stands(w);
+  if (w.t > SECULO && w.fixos.length) { w.fixos = []; w.canhoes = []; } // nada resiste a um século
+  const obstaculos = [...w.fixos, ...w.canhoes], todos = stands(w);
   for (const j of todos) {
     const dt = dtDe(j);
     j.tonto = Math.max(0, j.tonto - dt);
@@ -168,9 +195,16 @@ function passo(w, dirs) {
   const c = w.carrinho, parada = Math.atan2(w.trilho.rx, w.trilho.ry), dc = dtDe(c);
   const falta = ((parada - c.a) % 6.2832 + 6.2832) % 6.2832;
   const alvo = faseSemaforo(w.t) === 2 && falta < 0.3 ? 0 : 0.75;
-  if (dc > 0) c.v += limitar(alvo - c.v, -3 * dc, 1.2 * dc);
-  c.a = (c.a + c.v * dc) % 6.2832;
-  posicionarCarrinho(w);
+  if (c.solto) {
+    c.x += c.vx * dc; c.y += c.vy * dc;
+    if (!c.fora) dentroDoMapa(w, c, true);
+    if (c.x < -300 || c.y < -300 || c.x > w.W + 300 || c.y > w.H + 300) { c.fora = true; c.x = c.y = -9999; c.vx = c.vy = 0; }
+  } else {
+    if (dc > 0) c.v += limitar(alvo - c.v, -3 * dc, 1.2 * dc);
+    c.a = (c.a + c.v * dc) % 6.2832;
+    posicionarCarrinho(w);
+    if (centripeta(w) > 40) { c.solto = true; c.vx = -Math.sin(c.a) * w.trilho.rx * c.v; c.vy = Math.cos(c.a) * w.trilho.ry * c.v; }
+  }
 
   for (const b of w.bolas) {
     const dt = dtDe(b), v = Math.hypot(b.vx, b.vy) || 1, nv = v + (b.base - v) * Math.min(1, Math.abs(dt));
@@ -180,11 +214,12 @@ function passo(w, dirs) {
     for (const j of solidos) { const n = separar(b, j); if (n) rebater(b, n, j.vx, j.vy); }
     dentroDoMapa(w, b, true);
   }
+  w.bolas = w.bolas.filter(b => b.x > -300 && b.y > -300 && b.x < w.W + 300 && b.y < w.H + 300);
   for (let i = 0; i < w.bolas.length; i++) for (let k = i + 1; k < w.bolas.length; k++) {
     const a = w.bolas[i], b = w.bolas[k], n = separar(a, b);
     if (!n) continue;
     chocar(a, b, n);
-    dentroDoMapa(w, a);
+    dentroDoMapa(w, a, w.paredes.some(d => d >= 1));
   }
 
   for (const p of w.pessoas) {
@@ -201,14 +236,16 @@ function passo(w, dirs) {
     dentroDoMapa(w, p);
   }
 
-  const k = w.canhao, dk = Math.max(0, dtDe(k)), mira = maisPerto(w, k), quer = Math.atan2(mira.y - k.y, mira.x - k.x);
+  for (const k of w.canhoes) {
+  const dk = Math.max(0, dtDe(k)), mira = maisPerto(w, k), quer = Math.atan2(mira.y - k.y, mira.x - k.x);
   const dif = Math.atan2(Math.sin(quer - k.ang), Math.cos(quer - k.ang));
   k.ang += limitar(dif, -2.6 * dk, 2.6 * dk);
   k.recarga -= dk;
   if (k.recarga <= 0) {
-    k.recarga += 2.6;
+    k.recarga = Math.max(0, k.recarga + 2.6);
     const cx = Math.cos(k.ang), cy = Math.sin(k.ang);
     w.tiros.push({ id: 'tiro' + w.proximoId++, x: k.x + cx * 46, y: k.y + cy * 46, vx: cx * 330, vy: cy * 330, r: 8 });
+  }
   }
   w.tiros = w.tiros.filter(s => {
     const dt = dtDe(s);
@@ -231,7 +268,7 @@ function passoParado(w, dir) {
   const d = w.dio;
   d.tonto = Math.max(0, d.tonto - DT);
   mover(d, dir || passear(w, d, DT), DT, w.W, w.H);
-  for (const f of [...w.fixos, w.canhao, w.carrinho]) separar(d, f);
+  for (const f of [...w.fixos, ...w.canhoes, w.carrinho]) separar(d, f);
   const tocar = (o, forca) => {
     const n = separar(o, d);
     if (!n) return null;
@@ -256,7 +293,8 @@ function passoParado(w, dir) {
 // posição no passo i0 + k.
 function prever(w, dirs, segundos) {
   const f = clonar(w), rastros = {}, golpes = f.jogador.golpes, n = Math.round(segundos / DT);
-  for (const o of [f, f.canhao, ...moveis(f)]) { delete o.ritmo; delete o.mult; }
+  delete f.visto;
+  for (const o of [f, ...f.canhoes, ...moveis(f)]) { delete o.ritmo; delete o.mult; }
   let impacto = null;
   for (let i = 0; i <= n; i++) {
     if (i) passo(f, dirs);
@@ -276,6 +314,18 @@ function cumprirDestino(e) {
   for (const p of e.profecias) {
     if (p.cumprida || w.t < p.de) continue;
     const i = Math.min(p.n, Math.round((w.t - p.de) / DT)), u = i / p.n, fim = w.t >= p.T - 1e-6;
+    if (e.ger.ativo) p.negada = true;
+    if (p.negada) {
+      // Requiem: a visão acontece, mas numa realidade que ninguém daqui alcança.
+      if (!fim) continue;
+      p.cumprida = true;
+      e.outra = { mundo: p.fim, resta: 4 };
+      e.zeros++;
+      const q = p.rastros.jogador?.pontos[0], j = w.jogador;
+      if (q && j.solido) { j.x = q[0]; j.y = q[1]; j.vx = j.vy = 0; j.tonto = 0; }
+      e.eventos.push({ tipo: 'inalcancavel' });
+      continue;
+    }
     if (p.impacto && !p.impacto.feito && w.t >= p.impacto.t - 1e-6) {
       const q = p.impacto, j = w.jogador;
       q.feito = true;
@@ -287,7 +337,7 @@ function cumprirDestino(e) {
     }
     if (!p.refeita || fim) for (const o of moveis(w)) {
       const r = p.rastros[o.id], q = r?.pontos[i - r.i0];
-      if (!q) continue;
+      if (!q || o.solto) continue;
       const dx = q[0] - o.x, dy = q[1] - o.y, d = Math.hypot(dx, dy);
       if (d < 0.01) continue;
       if (!p.refeita) { const k = fim ? 1 : u ** 6 * 0.3; o.x += dx * k; o.y += dy * k; }
@@ -308,12 +358,15 @@ function criarExperimento(W, H) {
     prevendo: false, alcance: 3, profecias: [],
     real: null, resta: 0, destino: null, recarga: 0, cortes: [],
     parado: 0, recargaParar: 0, pausas: [],
-    carga: { dio: 0, mandom: 0 }, duracaoParar: 5,
+    carga: { dio: 0, mandom: 0, kq: 0 }, duracaoParar: 5,
     recargaVoltar: 0, voltas: 0, semOrigem: false, historia: [],
-    ceu: { ativo: false, ritmo: 1 }, passos: 0, universo: 1,
+    ceu: { ativo: false, ritmo: 1 }, passos: 0,
+    ger: { ativo: false, prazo: ZERAR }, zeros: 0, outra: null, eterno: null,
+    bomba: null, loops: 0, laco: false, relogio: 0, ultimaExplosao: -9, inicio: '',
     fratura: 0, conflitos: [], eventos: [],
-    memoria: null, vivido: { jogador: 0, dio: 0, mandom: 0, ceu: 0, outros: 0 },
+    memoria: null, vivido: { jogador: 0, dio: 0, mandom: 0, ceu: 0, ger: 0, kq: 0, outros: 0 },
   };
+  e.inicio = JSON.stringify(e.mundo);
   gravar(e);
   return e;
 }
@@ -321,27 +374,26 @@ function criarExperimento(W, H) {
 const acelerado = e => e.ceu.ritmo > 1.05;
 const impasse = e => !!e.real && e.parado > 0 && e.regra === 'paradoxo';
 
-// Quem consegue agir por vontade própria agora.
+// Quem consegue agir por vontade própria agora. O Requiem age em qualquer tempo.
 function livres(e) {
-  if (e.parado > 0) {
-    const l = impasse(e) ? ['jogador', 'dio'] : e.real && e.regra !== 'dio' ? ['jogador'] : ['dio'];
-    if (acelerado(e)) l.push('ceu');
-    return l;
-  }
-  return e.real ? ['jogador'] : IDS;
+  if (!e.real && !(e.parado > 0)) return IDS;
+  const l = impasse(e) ? ['jogador', 'dio'] : e.real && (!(e.parado > 0) || e.regra !== 'dio') ? ['jogador'] : ['dio'];
+  if (e.parado > 0 && acelerado(e)) l.push('ceu');
+  if (e.ger.ativo) l.push('ger');
+  return l;
 }
 const controlado = e => { const l = livres(e); return l.includes(e.escolhido) ? e.escolhido : l[0]; };
 function trocar(e) { const l = livres(e); e.escolhido = l[(l.indexOf(controlado(e)) + 1) % l.length]; }
 
 function direcoes(e, dir) {
-  const d = { jogador: null, dio: null, mandom: null, ceu: null, ...(e.real ? e.destino : {}) }, c = controlado(e);
+  const d = { ...Object.fromEntries(IDS.map(i => [i, null])), ...(e.real ? e.destino : {}) }, c = controlado(e);
   for (const id of livres(e)) if (!(e.real && id === 'jogador')) d[id] = id === c ? { x: dir.x, y: dir.y } : null;
   return d;
 }
-const lembrar = e => { e.memoria ||= clonar(e.mundo); };
+const lembrar = e => { if (!e.memoria) { e.memoria = clonar(e.mundo); e.passado = e.historia.slice(); } };
 function esquecer(e) {
   if (e.real || e.parado > 0) return;
-  e.memoria = null;
+  e.memoria = e.passado = null;
   e.semOrigem = false;
   for (const p of e.mundo.pessoas) p.confusa = 1.8;
 }
@@ -357,7 +409,7 @@ function apagarTempo(e, dir, segundos) {
   e.destino = destino;
   j.solido = false;
   e.resta = segundos;
-  e.cortes.push({ de: e.mundo.t, ate: e.mundo.t, dur: 0 });
+  e.cortes = [...e.cortes.slice(-11), { de: e.mundo.t, ate: e.mundo.t, dur: 0 }];
   if (e.parado > 0 && e.regra === 'jogador') soltarTempo(e); // o tempo parado é apagado junto
   return true;
 }
@@ -387,7 +439,7 @@ function pararTempo(e, segundos) {
   lembrar(e);
   e.parado = segundos;
   e.mundo.guardado = 0;
-  e.pausas.push({ em: e.mundo.t, dur: 0 });
+  e.pausas = [...e.pausas.slice(-11), { em: e.mundo.t, dur: 0 }];
   e.eventos.push({ tipo: 'parou' });
   return true;
 }
@@ -409,20 +461,34 @@ function gravar(e) {
   h.push({ t, s: JSON.stringify(e.mundo) });
   while (h[1] && h[1].t <= t - VOLTA + 1e-6) h.shift();
 }
+// Quem está usando um poder agora está fora do tempo e não volta junto.
+function foraDoTempo(e, m) {
+  const w = e.mundo;
+  if (e.parado > 0) m.dio = w.dio;
+  if (e.ceu.ativo) m.ceu = w.ceu;
+  if (e.ger.ativo) m.ger = w.ger;
+  m.jogador.solido = !e.real;
+  m.brilhos = [];
+}
+function passadoDesfeito(e) {
+  const t = e.mundo.t;
+  if (e.real) { const c = e.cortes[e.cortes.length - 1]; if (t < c.de) { c.de = t; e.semOrigem = true; } }
+  if (e.parado > 0) e.semOrigem = true;
+  // As visões não são desfeitas: o que foi visto ainda precisa acontecer.
+  for (const p of e.profecias) if (p.T > t && !p.negada) { p.refeita = true; p.cumprida = false; if (p.impacto) p.impacto.feito = false; }
+}
 function voltarNoTempo(e) {
   const w = e.mundo, h = e.historia, alvo = w.t - VOLTA + 1e-6;
   let i = h.length - 1;
   while (i >= 0 && h[i].t > alvo) i--;
+  if (w.t - VOLTA === w.t) { e.eventos.push({ tipo: 'inutil' }); e.recargaVoltar = VOLTA; return false; } // número grande demais para sentir 6 s
   if (i < 0) { e.eventos.push({ tipo: 'cedo' }); return false; }
   const trilha = {};
   for (let k = h.length - 1; k >= i; k -= 8) for (const o of moveis(JSON.parse(h[k].s))) (trilha[o.id] ||= { r: o.r, pontos: [] }).pontos.push({ x: o.x, y: o.y });
 
   const m = JSON.parse(h[i].s);
-  // Quem está usando um poder agora está fora do tempo e não volta junto.
-  if (e.parado > 0) m.dio = w.dio;
-  if (e.ceu.ativo) m.ceu = w.ceu;
-  m.jogador.solido = !e.real;
-  m.brilhos = [];
+  if (h[i].t < alvo - 0.5) m.t = w.t - VOLTA; // acelerado demais: não há registro no meio
+  foraDoTempo(e, m);
   const antes = energia(w);
   // Todo mundo lembra dos 6 segundos, então quem é vivo muda de ideia. Objetos repetem tudo.
   m.semente = (m.semente + ++e.voltas * 7919) >>> 0;
@@ -431,30 +497,75 @@ function voltarNoTempo(e) {
   e.mundo = m;
   e.deltaK = energia(m) - antes;
   e.historia = h.slice(0, i + 1);
-  if (e.real) { const c = e.cortes[e.cortes.length - 1]; if (m.t < c.de) { c.de = m.t; e.semOrigem = true; } }
-  if (e.parado > 0) e.semOrigem = true;
-  // As visões não são desfeitas: o que foi visto ainda precisa acontecer.
-  for (const p of e.profecias) if (p.T > m.t) { p.refeita = true; p.cumprida = false; if (p.impacto) p.impacto.feito = false; }
+  passadoDesfeito(e);
   e.recargaVoltar = VOLTA;
   e.eventos.push({ tipo: 'volta', trilha });
   return true;
 }
 
-// Made in Heaven: o ritmo dobra a cada 1,6 s. Objetos aceleram, seres vivos não.
+// Made in Heaven: o ritmo dobra a cada 1,6 s, sem limite. Objetos aceleram, seres vivos não.
 function alternarCeu(e) { e.ceu.ativo = !e.ceu.ativo; }
 
-function novoUniverso(e) {
-  const m = criarMundo(e.mundo.W, e.mundo.H), w = e.mundo;
-  for (const id of IDS) m[id] = w[id];
-  m.pessoas = w.pessoas.filter(p => !p.copia);
-  Object.assign(e, { mundo: m, historia: [], cortes: [], pausas: [], profecias: [], fratura: 0, semOrigem: false, passos: 0 });
-  if (e.real) e.cortes.push({ de: 0, ate: 0, dur: 0 });
-  if (e.parado > 0) e.pausas.push({ em: 0, dur: 0 });
-  if (e.memoria) e.memoria = clonar(m);
-  e.ceu = { ativo: false, ritmo: 1 };
-  e.universo++;
+// Gold Experience Requiem: enquanto ativo, leva a zero uma ação de cada vez.
+function alternarZero(e) { e.ger.ativo = !e.ger.ativo; e.ger.prazo = ZERAR; if (!e.ger.ativo) e.eterno = null; }
+
+function zerarAcao(e) {
+  if (e.real || e.parado > 0) {
+    // O mundo volta ao instante em que a ação começou, como se ela não tivesse existido.
+    const m = clonar(e.memoria);
+    m.ger = e.mundo.ger;
+    m.jogador.solido = true;
+    m.brilhos = [];
+    e.mundo = m;
+    e.historia = e.passado || [];
+    if (e.real) { e.cortes.pop(); e.recarga = RECARGA; }
+    if (e.parado > 0) { e.pausas.pop(); e.recargaParar = RECARGA; }
+    e.real = e.destino = null; e.resta = e.parado = 0;
+    esquecer(e);
+  } else e.ceu.ativo = false;
+  e.zeros++;
+  e.eventos.push({ tipo: 'zerou' });
+}
+function agirZero(e) {
+  if (!e.ger.ativo || e.eterno) return;
+  if (!e.real && !(e.parado > 0) && !e.ceu.ativo) { e.ger.prazo = ZERAR; return; }
+  if ((e.ger.prazo -= DT) <= 0) { e.ger.prazo = ZERAR; zerarAcao(e); }
+}
+
+// Killer Queen: Bites the Dust. Explode o tempo e tudo volta ao início. A bomba
+// continua armada: quando chega a mesma hora, explode de novo.
+function alternarBomba(e) {
+  if (e.bomba || e.carga.kq > 0) { e.bomba = null; e.carga.kq = 0; e.laco = false; e.eterno = null; return; }
+  e.carga.kq = ATIVACAO;
+}
+function explodir(e) {
+  const w = e.mundo, x = w.kq.x, y = w.kq.y, t = w.t, m = JSON.parse(e.inicio);
+  e.bomba ||= { t };
+  e.laco = e.relogio - e.ultimaExplosao < 0.5; // o laço ficou curto demais para existir
+  e.ultimaExplosao = e.relogio;
+  e.loops++;
+  e.eventos.push({ tipo: 'explosao', x, y });
+  // O Requiem zera a volta, e a volta zera o Requiem: nenhum dos dois termina.
+  if (e.ger.ativo) e.eterno ||= { outro: JSON.stringify(w), periodo: 1.2, prazo: 1.2 };
+  foraDoTempo(e, m);
+  e.mundo = m;
+  e.historia = [];
+  // Só quem está fora do tempo guarda o que viveu. Para o resto, nunca aconteceu.
+  const l = livres(e);
+  for (const k in e.vivido) if (!(l.length < IDS.length && l.includes(k)) && !(k === 'ger' && e.ger.ativo)) e.vivido[k] = 0;
+  passadoDesfeito(e);
   gravar(e);
-  e.eventos.push({ tipo: 'universo' });
+}
+function oscilar(e) {
+  const o = e.eterno;
+  if (!o || (o.prazo -= DT) > 0) return;
+  const m = JSON.parse(o.outro);
+  o.outro = JSON.stringify(e.mundo);
+  foraDoTempo(e, m);
+  e.mundo = m;
+  e.historia = [];
+  gravar(e);
+  o.prazo = o.periodo = Math.max(0.35, o.periodo * 0.8);
 }
 
 function ligarTodos(e, dir, apagado, parado) {
@@ -463,12 +574,15 @@ function ligarTodos(e, dir, apagado, parado) {
   prepararParar(e, parado);
   prepararVoltar(e);
   e.ceu.ativo = true;
+  if (!e.ger.ativo) alternarZero(e);
+  if (!e.bomba && !e.carga.kq) alternarBomba(e);
 }
 
 // ---------- medidas ----------
 // A velocidade que se vê é v·ritmo: por isso a energia deixa de se conservar num paradoxo.
 const corpos = w => [...w.bolas, ...w.tiros, ...stands(w)];
 const energia = w => corpos(w).reduce((s, o) => s + massa(o) * ((o.vx * (o.ritmo ?? 1)) ** 2 + (o.vy * (o.ritmo ?? 1)) ** 2) / 2 / METRO ** 2, 0);
+const passosPor = e => e.parado > 0 ? 1 : Math.min(SUBPASSOS, e.ceu.ritmo); // passos por quadro
 const taxaFratura = e => Math.min(0.3, e.conflitos.length * 0.21);
 
 function medir(e) {
@@ -477,6 +591,9 @@ function medir(e) {
   const tau = moveis(w).filter(o => !o.id.startsWith('tiro') && !o.copia).map(o => o.tau || 0), med = tau.reduce((a, b) => a + b, 0) / tau.length;
   const p = visaoAtiva(e), q = p?.rastros.jogador, i = p ? Math.min(p.n, Math.round((w.t - p.de) / DT)) : 0, r = q?.pontos[i];
   return {
+    calor: 293 + Math.max(0, ...w.bolas.map(b => Math.hypot(b.vx, b.vy) * (b.ritmo ?? 1) * passosPor(e) / METRO)) ** 2 / 2000,
+    veloz: Math.max(0, ...w.bolas.map(b => Math.hypot(b.vx, b.vy))) * e.ceu.ritmo / METRO,
+    g: centripeta(w), paredes: Math.max(...w.paredes),
     K: parouTudo ? 0 : energia(w), p: parouTudo ? 0 : Math.hypot(soma('vx'), soma('vy')),
     sigma: Math.sqrt(tau.reduce((s, x) => s + (x - med) ** 2, 0) / tau.length),
     gama: e.ceu.ritmo, beta: Math.sqrt(1 - 1 / e.ceu.ritmo ** 2),
@@ -493,21 +610,25 @@ function acharConflitos(e) {
   if (impasse(e)) l.push('impasse');
   if (e.parado > 0 && acelerado(e)) l.push('contra');
   if (e.semOrigem) l.push('origem');
+  if (e.eterno) l.push('eterno');
+  if (e.laco && e.bomba) l.push('laco');
   if (!e.real && e.cortes.some(c => !c.gasto && t > c.de + 1e-6 && t < c.ate - 1e-6)) l.push('buraco');
   return l;
 }
 
 // Num paradoxo, o tempo deixa de ser um só: cada coisa ganha o próprio ritmo.
 function ajustarRitmos(e) {
-  const w = e.mundo, R = e.parado > 0 ? 1 : e.ceu.ritmo, cs = e.conflitos, dono = controlado(e), solto = livres(e), op = [];
+  const w = e.mundo, R = e.parado > 0 ? 1 : e.ceu.ritmo, N = passosPor(e), cs = e.conflitos, dono = controlado(e), solto = livres(e), op = [];
   if (cs.includes('impasse')) op.push(0, 0, 1, 1);
   if (cs.includes('contra')) op.push(0, 1, Math.min(8, e.ceu.ritmo));
-  if (cs.includes('origem') || cs.includes('buraco')) op.push(-1, -1, 0, 1, 1);
+  if (cs.some(c => c !== 'impasse' && c !== 'contra')) op.push(-1, -1, 0, 1, 1);
   const vivo = new Set(vivos(w));
-  for (const o of [w, w.canhao, ...moveis(w)]) {
-    let base = vivo.has(o) ? 1 / R : 1;
-    if (o === w.ceu) base = Math.min(1, Math.min(R, 3) / R);
-    const livre = o.id === dono || (solto.length < 4 && solto.includes(o.id));
+  w.visto = R;
+  for (const o of [w, ...w.canhoes, ...moveis(w)]) {
+    // Acima de 48 passos por quadro o passo cresce, e as coisas começam a atravessar umas às outras.
+    let base = vivo.has(o) ? 1 / N : R / N;
+    if (o === w.ceu) base = Math.min(1, Math.min(R, 3) / N);
+    const livre = o.id === dono || (solto.length < IDS.length && solto.includes(o.id));
     if (op.length && !livre) {
       o.prazoR = (o.prazoR || 0) - DT;
       if (o.prazoR <= 0 || o.mult === undefined) { o.prazoR = 0.2 + sorteio(e) * 0.6; o.mult = op[Math.floor(sorteio(e) * op.length)]; }
@@ -516,6 +637,9 @@ function ajustarRitmos(e) {
     } else delete o.mult;
     o.ritmo = base;
   }
+  // Diante do Requiem, quanto mais perto do futuro visto, mais devagar o King Crimson anda.
+  const p = visaoAtiva(e);
+  if (e.ger.ativo && p && w.jogador.solido) w.jogador.ritmo *= limitar(1 - (w.t - p.de) / (p.T - p.de), 0, 1);
   // Tremores: coisas pulam de lugar enquanto a rachadura estiver aberta.
   if (e.fratura > 0.05) for (const o of [...w.bolas, ...w.pessoas, ...w.tiros]) if (sorteio(e) < e.fratura * 0.02) {
     const a = sorteio(e) * 6.28, d = 25 + e.fratura * 70;
@@ -530,7 +654,8 @@ function colapsar(e) {
   if (e.real) devolverTempo(e);
   soltarTempo(e);
   e.ceu.ativo = false; e.ceu.ritmo = 1;
-  e.carga = { dio: 0, mandom: 0 };
+  e.carga = { dio: 0, mandom: 0, kq: 0 };
+  e.ger.ativo = false; e.bomba = e.eterno = e.outra = null; e.laco = false;
   e.semOrigem = false; e.conflitos = [];
   for (const c of e.cortes) c.gasto = true;
   for (const o of [...w.bolas, ...w.pessoas, ...stands(w)]) {
@@ -557,25 +682,30 @@ function avancar(e, dir) {
   const parouPuro = () => e.parado > 0 && !e.conflitos.length;
   if (e.eventos.length > 40) e.eventos.splice(0, 20);
 
-  // Ativações. O segundo do Mandom não passa se o tempo estiver parado para ele.
+  // Ativações. O segundo do Mandom e o da Killer Queen não passam com o tempo parado.
   const prontos = [];
-  for (const id of ['mandom', 'dio']) if (e.carga[id] > 0 && !(id === 'mandom' && parouPuro())) {
+  e.relogio += DT;
+  for (const id of ['mandom', 'dio', 'kq']) if (e.carga[id] > 0 && !(id !== 'dio' && parouPuro())) {
     e.carga[id] -= DT;
     if (e.carga[id] <= 1e-6) { e.carga[id] = 0; prontos.push(id); }
   }
   if (prontos.includes('dio')) pararTempo(e, e.duracaoParar);
   if (prontos.includes('mandom')) voltarNoTempo(e);
+  if (prontos.includes('kq')) explodir(e);
+  agirZero(e);
+  oscilar(e);
+  if (e.outra) { passo(e.outra.mundo, {}); if ((e.outra.resta -= DT) <= 0) e.outra = null; }
 
   const c = e.ceu;
-  if (c.ativo) c.ritmo = Math.min(RITMO_MAX, c.ritmo * 2 ** (DT / 1.6));
-  else c.ritmo = c.ritmo < 1.02 ? 1 : c.ritmo + (1 - c.ritmo) * DT * 2.5;
-  if (c.ritmo >= RITMO_MAX) return novoUniverso(e);
+  // 1e290 não é regra: é onde os números do computador acabam.
+  if (c.ativo) c.ritmo = Math.min(1e290, c.ritmo * 2 ** (DT / 1.6));
+  else c.ritmo = c.ritmo < 1.02 ? 1 : c.ritmo ** (1 - DT * 2.5);
 
   e.conflitos = acharConflitos(e);
   e.fratura = e.conflitos.length ? e.fratura + taxaFratura(e) * DT : Math.max(0, e.fratura - 0.1 * DT);
   if (e.fratura >= 1) return colapsar(e);
 
-  const w = e.mundo, solto = livres(e), todos = solto.length === 4, dirs = direcoes(e, dir);
+  const w = e.mundo, solto = livres(e), todos = solto.length === IDS.length, dirs = direcoes(e, dir);
   for (const k in e.vivido) if (todos || solto.includes(k)) e.vivido[k] += DT;
   if (!parouPuro()) {
     if (!e.real) e.recarga = Math.max(0, e.recarga - DT);
@@ -585,15 +715,23 @@ function avancar(e, dir) {
 
   if (parouPuro()) passoParado(w, solto.includes('dio') ? dirs.dio : e.destino.dio);
   else {
-    if (e.prevendo && !e.conflitos.length && !visaoAtiva(e)) {
-      e.profecias = e.profecias.filter(p => p.T > w.t - VOLTA - 1);
+    // Acima de ×60 o futuro chega antes de dar tempo de olhar.
+    if (e.prevendo && !e.conflitos.length && !visaoAtiva(e) && c.ritmo < 60) {
+      e.profecias = e.profecias.slice(-5);
       const p = prever(w, dirs, e.alcance);
-      delete p.fim;
       e.profecias.push(p);
     }
     ajustarRitmos(e);
-    e.passos += e.parado > 0 ? 1 : c.ritmo;
-    for (; e.passos >= 1 - 1e-9; e.passos--) { passo(w, dirs); cumprirDestino(e); gravar(e); }
+    e.passos += passosPor(e);
+    for (; e.passos >= 1 - 1e-9; e.passos--) {
+      passo(w, dirs); cumprirDestino(e);
+      if (w.ritmo * DT < 1 || e.passos < 2) gravar(e); // com passos enormes, um registro por quadro basta
+      if (e.bomba && w.t >= e.bomba.t && !e.eterno) {
+        if (!e.real) { e.passos = 0; return explodir(e); }
+        e.bomba = null; // a hora da explosão foi apagada
+        e.eventos.push({ tipo: 'bombaApagada' });
+      }
+    }
   }
 
   if (e.real && solto.includes('jogador')) {
@@ -609,4 +747,4 @@ function avancar(e, dir) {
   if (apagando && (e.resta -= DT) <= 1e-6) devolverTempo(e);
 }
 
-if (typeof module !== 'undefined') module.exports = { DT, IDS, criarExperimento, avancar, apagarTempo, devolverTempo, prepararParar, pararTempo, soltarTempo, prepararVoltar, voltarNoTempo, alternarCeu, ligarTodos, controlado, trocar, livres, prever, medir, massa, chocar, clonar, moveis, visaoAtiva };
+if (typeof module !== 'undefined') module.exports = { DT, IDS, criarExperimento, avancar, apagarTempo, devolverTempo, prepararParar, pararTempo, soltarTempo, prepararVoltar, voltarNoTempo, alternarCeu, alternarZero, alternarBomba, explodir, ligarTodos, controlado, trocar, livres, prever, medir, massa, chocar, clonar, moveis, visaoAtiva };

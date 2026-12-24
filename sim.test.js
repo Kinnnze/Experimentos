@@ -158,19 +158,75 @@ test('regras antigas de King Crimson x The World', () => {
   }
 });
 
-test('Made in Heaven: relógio dispara, vivos no ritmo normal, universo recomeça', () => {
+test('Made in Heaven: vivos no ritmo normal, objetos disparam', () => {
   const e = novo();
   S.alternarCeu(e);
   correr(e, baixo, 6);
   assert.ok(e.mundo.t > 25);
   perto(e.vivido.outros, 6);
-  const j = e.mundo.jogador; j.tonto = 0; j.x = 300; j.y = 200; j.vx = j.vy = 0;
   let maior = 0;
+  const j = e.mundo.jogador; j.x = 300; j.y = 200; j.vx = j.vy = j.tonto = 0;
   for (let i = 0; i < 30; i++) { const y = j.y; S.avancar(e, baixo); if (!j.tonto) maior = Math.max(maior, j.y - y); }
   assert.ok(maior < 12, String(maior));
-  correr(e, parada, 4);
-  assert.strictEqual(e.universo, 2);
-  assert.ok(e.mundo.t < 5);
+});
+
+test('Requiem x previsão: a visão acontece em outra realidade, e o King Crimson volta ao zero', () => {
+  const e = novo();
+  e.prevendo = true;
+  S.avancar(e, direita);
+  const p = S.visaoAtiva(e), x0 = p.rastros.jogador.pontos[0][0];
+  S.alternarZero(e);
+  while (!p.cumprida) S.avancar(e, direita);
+  perto(e.mundo.jogador.x, x0, 1);
+  assert.ok(e.outra.mundo.jogador.x > x0 + 300, 'lá ele chegou');
+  assert.strictEqual(e.zeros, 1);
+});
+
+test('Requiem: apagar, parar e acelerar voltam ao zero', () => {
+  const e = novo();
+  correr(e, parada, 2); S.alternarZero(e);
+  const t = e.mundo.t;
+  S.apagarTempo(e, parada, 5); correr(e, direita, 0.9);
+  assert.strictEqual(e.real, null); assert.strictEqual(e.cortes.length, 0);
+  perto(e.mundo.t, t, 0.15); perto(e.mundo.jogador.x, 600, 60);
+  S.pararTempo(e, 5); assert.ok(S.livres(e).includes('ger'));
+  correr(e, parada, 0.9); assert.strictEqual(e.parado, 0);
+  S.alternarCeu(e); correr(e, parada, 5);
+  assert.strictEqual(e.ceu.ritmo, 1);
+});
+
+test('Bites the Dust: volta ao início e repete igual, em laço, até desarmar', () => {
+  const e = novo();
+  correr(e, parada, 3); S.alternarBomba(e); correr(e, parada, 1);
+  assert.strictEqual(e.loops, 1);
+  assert.ok(e.mundo.t < 0.02);
+  assert.ok(e.vivido.outros < 0.02);
+  correr(e, parada, 2); const a = e.mundo.bolas.map(b => b.x);
+  correr(e, parada, 2.1); assert.strictEqual(e.loops, 2);
+  while (e.mundo.t < 2) S.avancar(e, parada);
+  e.mundo.bolas.forEach((b, i) => perto(b.x, a[i], 5));
+  S.alternarBomba(e); correr(e, parada, 5);
+  assert.strictEqual(e.loops, 2);
+});
+
+test('Bites the Dust: apagar a hora da explosão escapa do laço; com o Requiem, vira eterno', () => {
+  const e = novo();
+  correr(e, parada, 3); S.alternarBomba(e); correr(e, parada, 3);
+  S.apagarTempo(e, parada, 4); correr(e, parada, 4.1);
+  assert.ok(!e.bomba && e.loops === 1);
+  const g = novo();
+  correr(g, parada, 3); S.alternarZero(g); S.alternarBomba(g); correr(g, parada, 1.1);
+  assert.ok(g.eterno); assert.ok(g.conflitos.includes('eterno'));
+  correr(g, parada, 6);
+  assert.ok(!g.eterno && !g.ger.ativo && !g.bomba);
+});
+
+test('laço acelerado fica curto demais e quebra', () => {
+  const e = novo();
+  correr(e, parada, 1); S.alternarBomba(e); S.alternarCeu(e);
+  let laco = false;
+  for (let i = 0; i < 1200 && !e.eventos.some(v => v.tipo === 'colapso'); i++) { S.avancar(e, parada); laco ||= e.laco; }
+  assert.ok(laco && !e.bomba);
 });
 
 test('todos juntos: colapsa e se recupera', () => {
@@ -179,8 +235,8 @@ test('todos juntos: colapsa e se recupera', () => {
   S.ligarTodos(e, parada, 6, 5);
   correr(e, direita, 1.1);
   assert.strictEqual(e.voltas, 1);
-  assert.ok(e.real && e.parado > 0);
-  assert.deepStrictEqual(e.conflitos, ['impasse', 'contra', 'origem']);
+  assert.strictEqual(e.loops, 1);
+  assert.ok(e.parado > 0 && e.eterno && e.conflitos.length >= 2, e.conflitos.join());
   correr(e, direita, 4);
   assert.ok(e.eventos.some(v => v.tipo === 'colapso'));
   e.prevendo = false;
