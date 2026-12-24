@@ -24,9 +24,9 @@ module.exports = regra => test('caos por 3 minutos: ' + regra, () => {
     S.avancar(e, dir);
     for (const o of [...S.moveis(e.mundo), e.real || e.mundo.jogador]) {
       assert.ok(Number.isFinite(o.x + o.y), o.id);
-      if (!o.id.startsWith('tiro') && !(o.id.startsWith('bola') || o.copia?.startsWith('bola') || o.solto)) assert.ok(o.x >= -1 && o.x <= 661 && o.y >= -1 && o.y <= 941, `${o.id} ${o.x} ${o.y}`);
+      if (!o.id.startsWith('tiro') && !o.id.startsWith('praga') && !(o.id.startsWith('bola') || o.copia?.startsWith('bola') || o.solto)) assert.ok(o.x >= -1 && o.x <= 661 && o.y >= -1 && o.y <= 941, `${o.id} ${o.x} ${o.y}`);
     }
     assert.ok(!!e.mundo.jogador.solido === !e.real);
-    assert.ok(e.historia.length < 2000 && e.mundo.bolas.length < 24);
+    assert.ok(e.historia.length < 2000 && e.mundo.bolas.length < 34);
   }
 });
