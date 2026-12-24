@@ -93,6 +93,46 @@ function theWorld(c, x, y, r, vx, vy, t, o = {}) {
   c.restore(); c.restore();
 }
 
+// Mandom em versão bolinha: um polvinho lilás com o relógio de pulso na testa.
+function mandom(c, x, y, r, vx, vy, t, o = {}) {
+  const v = Math.hypot(vx, vy), dx = v > 8 ? vx / v : 0, dy = v > 8 ? vy / v : 0, m = calmo ? 0 : 1;
+  const pulo = m * (v > 25 ? Math.abs(Math.sin(t * 9)) * r * 0.14 : Math.sin(t * 2.2 + 2) * r * 0.05);
+  sombra(c, x, y, r); c.save(); c.translate(x, y - pulo); c.lineCap = 'round';
+  for (const [cor, lar] of [[TINTA, r * 0.46], ['#a993e6', r * 0.32]]) for (let i = -2; i <= 2; i++) {
+    c.strokeStyle = cor; c.lineWidth = lar; const b = m * Math.sin(t * 5 + i * 1.3) * r * 0.12;
+    c.beginPath(); c.moveTo(i * r * 0.38, r * 0.5); c.quadraticCurveTo(i * r * 0.55, r * 1.05, i * r * 0.62 + b, r * 1.12); c.stroke();
+  }
+  disco(c, 0, 0, r * 1.07, TINTA); disco(c, 0, 0, r, '#b9a5f2');
+  oval(c, dx * r * 0.2, r * 0.24 + dy * r * 0.12, r * 0.78, r * 0.52, '#e9e0ff');
+  for (const [a, b, q] of [[-0.72, -0.2, 0.1], [0.74, -0.16, 0.12], [0.6, -0.5, 0.08], [-0.55, -0.55, 0.07]]) disco(c, a * r, b * r, q * r, '#8a6fd6');
+  const rx = dx * r * 0.12, ry = -r * 0.56;
+  caixa(c, rx - r * 0.78, ry - r * 0.11, r * 1.56, r * 0.24, r * 0.08, '#7a4a2b');
+  disco(c, rx, ry, r * 0.36, TINTA); disco(c, rx, ry, r * 0.29, '#fff'); 
+  const g = o.volta ? -o.volta * TAU * 2 : t * 0.7;
+  c.strokeStyle = '#d4123c'; c.lineWidth = r * 0.06; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + Math.sin(g) * r * 0.22, ry - Math.cos(g) * r * 0.22); c.stroke();
+  c.translate(0, r * 0.24); rosto(c, r * 0.92, dx, dy, t, { olho: '#3a2566', surpresa: o.tonto, fase: 2.3 });
+  c.restore();
+}
+
+// Made in Heaven em versão bolinha: cavalinho branco com crina de vento e velocímetro.
+function madeInHeaven(c, x, y, r, vx, vy, t, o = {}) {
+  const v = Math.hypot(vx, vy), dx = v > 8 ? vx / v : 0, dy = v > 8 ? vy / v : 0, m = calmo ? 0 : 1, R = o.ritmo || 1, ac = Math.log2(R) / Math.log2(RITMO_MAX);
+  const pulo = m * (v > 25 ? Math.abs(Math.sin(t * 12)) * r * 0.18 : Math.sin(t * 2.4) * r * 0.05);
+  sombra(c, x, y, r); c.save(); c.translate(x, y - pulo);
+  for (const s of [-1, 1]) { c.fillStyle = TINTA; c.beginPath(); c.moveTo(s * r * 0.3, -r * 0.8); c.lineTo(s * r * 0.72, -r * 1.5); c.lineTo(s * r * 0.95, -r * 0.45); c.fill(); c.fillStyle = '#ffc9da'; c.beginPath(); c.moveTo(s * r * 0.46, -r * 0.85); c.lineTo(s * r * 0.7, -r * 1.27); c.lineTo(s * r * 0.8, -r * 0.6); c.fill(); }
+  for (let i = 0; i < 4; i++) { const b = m * Math.sin(t * (4 + ac * 14) + i) * r * 0.12; oval(c, r * (0.72 + i * 0.1) + b, -r * 0.55 + i * r * 0.36, r * 0.42, r * 0.2, i % 2 ? '#8fd3ff' : '#c9ecff', 0.35); }
+  disco(c, 0, 0, r * 1.07, TINTA); disco(c, 0, 0, r, '#fff');
+  oval(c, dx * r * 0.2, r * 0.32 + dy * r * 0.1, r * 0.68, r * 0.44, '#ffe6ee');
+  const rx = dx * r * 0.12, ry = -r * 0.42;
+  c.fillStyle = TINTA; c.beginPath(); c.arc(rx, ry, r * 0.47, Math.PI, 0); c.fill(); c.fillStyle = '#ffc93c'; c.beginPath(); c.arc(rx, ry, r * 0.4, Math.PI, 0); c.fill();
+  c.strokeStyle = '#d4123c'; c.lineCap = 'round'; c.lineWidth = r * 0.08; const a = Math.PI * (1.12 + ac * 0.76); c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + Math.cos(a) * r * 0.33, ry + Math.sin(a) * r * 0.33); c.stroke();
+  c.translate(0, r * 0.26); rosto(c, r * 0.92, dx, dy, t, { olho: '#2563c9', surpresa: o.tonto, fase: 0.9 });
+  c.restore();
+}
+
+const PINTORES = { jogador: kingCrimson, dio: theWorld, mandom, ceu: madeInHeaven };
+function desenharStand(c, s, t, o = {}) { PINTORES[s.copia || s.id](c, s.x, s.y, s.r, s.vx, s.vy, t, { tonto: s.tonto > 0, ...o }); }
+
 // Tira a cor de tudo o que já foi desenhado, dentro ou fora de um círculo.
 function recorte(c, W, H, x, y, r, dentro, f) {
   c.save(); c.beginPath(); if (!dentro) c.rect(0, 0, W, H);
@@ -255,35 +295,53 @@ function desenharMundo(c, w, o = {}) {
   else { c.setLineDash([10, 14]); c.strokeStyle = '#ff9db888'; c.lineWidth = 4; c.beginPath(); c.ellipse(w.W / 2, w.H / 2, w.trilho.rx, w.trilho.ry, 0, 0, TAU); c.stroke(); c.setLineDash([]); }
   relogioDeChao(c, w, o.apagado);
   o.noChao?.();
+  const fora = o.fora || [];
+  // Cópias aparecem dobradas, com as cores fora do lugar.
+  const dobrar = (s, f) => () => {
+    if (!s.copia) return f();
+    for (const d of [-5, 5]) { c.save(); c.globalAlpha = 0.35; c.translate(d, 0); f(); c.restore(); }
+    c.save(); c.globalAlpha = 0.72; f(); c.restore();
+    c.strokeStyle = '#00b4e6'; c.lineWidth = 3; c.setLineDash([4, 6]); c.beginPath(); c.arc(s.x, s.y, s.r + 8, 0, TAU); c.stroke(); c.setLineDash([]);
+  };
   const itens = [
     ...w.fixos.map(f => [f.y, () => ({ planta, vela, semaforo })[f.tipo](c, f, w.t)]),
     [w.canhao.y, () => canhao(c, w.canhao, w.t)], [w.carrinho.y, () => carrinho(c, w.carrinho, w)],
-    ...w.bolas.map((b, i) => [b.y, () => bola(c, b, i, w.t)]), ...w.pessoas.map((p, i) => [p.y, () => gatinho(c, p, i, w.t)]),
+    ...w.bolas.map((b, i) => [b.y, dobrar(b, () => bola(c, b, i, w.t))]), ...w.pessoas.map(p => [p.y, dobrar(p, () => gatinho(c, p, p.pelo, w.t))]),
+    ...stands(w).filter(s => !fora.includes(s.id)).map(s => [s.y, dobrar(s, () => desenharStand(c, s, w.t, { ritmo: o.ritmo }))]),
   ];
-  const j = w.jogador;
-  if (!o.semJogador) itens.push([j.y, () => kingCrimson(c, j.x, j.y, j.r, j.vx, j.vy, w.t, { tonto: j.tonto > 0 })]);
-  const d = w.dio;
-  if (!o.semDio) itens.push([d.y, () => theWorld(c, d.x, d.y, d.r, d.vx, d.vy, w.t, { tonto: d.tonto > 0 })]);
   itens.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
   for (const s of w.tiros) tiro(c, s, w.t);
+  for (const b of w.brilhos) { const k = limitar((w.t - b.t) / 0.6, 0, 1); c.globalAlpha = 1 - k; c.strokeStyle = '#fff'; c.lineWidth = 8 * (1 - k) + 1; c.beginPath(); c.arc(b.x, b.y, 14 + k * 46, 0, TAU); c.stroke(); for (let i = 0; i < 6; i++) estrela(c, b.x + Math.cos(i * TAU / 6) * k * 52, b.y + Math.sin(i * TAU / 6) * k * 52, 6, i % 2 ? '#ff5fa2' : '#ffd52e', k * 3); c.globalAlpha = 1; }
 }
 
-// Aura do Epitaph: por onde cada coisa vai passar e onde vai estar.
-function desenharPrevisao(c, p, t, apagado) {
+// Aura do Epitaph: a visão selada, do instante atual até a hora dela.
+// Azul quando o Mandom desfez o passado em que ela foi vista.
+function desenharPrevisao(c, p, agora, t, apagado) {
   c.lineCap = c.lineJoin = 'round';
-  for (const [id, { r, pontos }] of Object.entries(p.rastros)) {
-    if (apagado && id === 'jogador') continue;
-    const meu = id === 'jogador', cor = meu ? '#ff2f7e' : id.startsWith('tiro') ? '#ff3b1f' : id === 'dio' ? '#d98200' : apagado ? '#ffd9e6' : '#8a3cff', u = pontos[pontos.length - 1];
-    c.strokeStyle = cor; c.globalAlpha = 0.65; c.lineWidth = meu ? 5 : 3; c.setLineDash([2, 9]); c.lineDashOffset = calmo ? 0 : -t * 30;
-    c.beginPath(); pontos.forEach(q => c.lineTo(q.x, q.y)); c.stroke(); c.setLineDash([]);
-    for (const q of pontos) if (q.i && q.i % 30 === 0) { c.globalAlpha = 0.1 + 0.16 * (1 - q.i / p.passos); disco(c, q.x, q.y, r, cor); }
-    if (u.i < p.passos) continue;
-    c.globalAlpha = 0.25; disco(c, u.x, u.y, r * 1.12, cor); c.globalAlpha = 0.95; c.lineWidth = 3; c.beginPath(); c.arc(u.x, u.y, r * 1.12, 0, TAU); c.stroke();
+  const i = Math.max(0, Math.round((agora - p.de) / DT));
+  for (const [id, { r, i0, pontos }] of Object.entries(p.rastros)) {
+    const a = Math.max(0, i - i0), n = pontos.length - 1;
+    if (a >= n) continue;
+    const meu = id === 'jogador', cor = p.refeita ? '#0092c7' : meu ? '#ff2f7e' : id.startsWith('tiro') ? '#ff3b1f' : apagado ? '#ffd9e6' : IDS.includes(id) ? '#d98200' : '#8a3cff', u = pontos[n];
+    c.strokeStyle = cor; c.globalAlpha = meu ? 0.75 : 0.5; c.lineWidth = meu ? 5 : 3; c.setLineDash([2, 9]); c.lineDashOffset = calmo ? 0 : -t * 30;
+    c.beginPath(); for (let k = a; k < n; k += 6) c.lineTo(...pontos[k]); c.lineTo(...u); c.stroke(); c.setLineDash([]);
+    for (let k = Math.ceil((a + i0) / 45) * 45 - i0; k < n; k += 45) if (k >= 0) { c.globalAlpha = 0.16; disco(c, ...pontos[k], r, cor); }
+    if (n + i0 < p.n) continue;
+    c.globalAlpha = 0.22; disco(c, ...u, r * 1.12, cor); c.globalAlpha = 0.95; c.lineWidth = 3; c.beginPath(); c.arc(...u, r * 1.12, 0, TAU); c.stroke();
   }
-  const j = p.rastros.jogador.pontos[0];
-  if (!apagado) { const pul = calmo ? 0 : Math.sin(t * 5) * 4; for (let i = 0; i < 3; i++) { c.globalAlpha = 0.5 - i * 0.14; c.strokeStyle = '#ff2f7e'; c.lineWidth = 4; c.beginPath(); c.arc(j.x, j.y, 30 + i * 9 + pul, 0, TAU); c.stroke(); } }
   c.globalAlpha = 1;
-  if (p.impacto) { const q = p.impacto; estrela(c, q.x, q.y, 25, '#fff', 0.2); estrela(c, q.x, q.y, 18, '#ff2f1f', 0.2); c.fillStyle = '#fff'; c.font = '20px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', q.x, q.y + 1); }
+  if (p.impacto && !p.impacto.feito) { const q = p.impacto; estrela(c, q.x, q.y, 25, '#fff', 0.2); estrela(c, q.x, q.y, 18, '#ff2f1f', 0.2); c.fillStyle = '#fff'; c.font = '20px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', q.x, q.y + 1); }
+}
+
+// Fio que liga a bolinha ao lugar onde o destino a quer.
+function fioDoDestino(c, w, p, t) {
+  const q = p.rastros.jogador, k = q?.pontos[Math.round((w.t - p.de) / DT) - q.i0], j = w.jogador;
+  if (!k || p.refeita || !j.solido || Math.hypot(k[0] - j.x, k[1] - j.y) < 14) return;
+  const n = 9, dx = k[0] - j.x, dy = k[1] - j.y, d = Math.hypot(dx, dy);
+  c.strokeStyle = '#ff2f7e'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(j.x, j.y);
+  for (let i = 1; i < n; i++) { const s = (i % 2 ? 1 : -1) * 7; c.lineTo(j.x + dx * i / n - dy / d * s, j.y + dy * i / n + dx / d * s); }
+  c.lineTo(...k); c.stroke();
+  c.globalAlpha = 0.4; disco(c, k[0], k[1], j.r, '#ff2f7e'); c.globalAlpha = 1;
 }
 
 // Rastro dos movimentos que aconteceram dentro do tempo apagado.
@@ -310,13 +368,16 @@ function ameaca(c, x, y, t, letra = 'ゴ') {
 
 // Quebra a imagem `fonte` em triângulos. k: 0 inteira, 1 toda espalhada.
 let malha = null;
-function estilhacar(c, fonte, W, H, k) {
+function fazerMalha(W, H) {
   if (!malha || malha.W !== W || malha.H !== H) {
     const nx = W > H ? 9 : 6, ny = W > H ? 6 : 9, p = [], tri = [];
     for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) p.push([(x + (x && x < nx ? Math.random() * 0.8 - 0.4 : 0)) * W / nx, (y + (y && y < ny ? Math.random() * 0.8 - 0.4 : 0)) * H / ny]);
     for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const a = y * (nx + 1) + x, b = a + 1, d = a + nx + 1; tri.push([p[a], p[b], p[d]], [p[b], p[d + 1], p[d]]); }
     malha = { W, H, tri: tri.map(q => ({ q, x: (q[0][0] + q[1][0] + q[2][0]) / 3, y: (q[0][1] + q[1][1] + q[2][1]) / 3, g: Math.random() * 4 - 2, d: Math.random() * 0.25 })) };
   }
+}
+function estilhacar(c, fonte, W, H, k) {
+  fazerMalha(W, H);
   for (const m of malha.tri) {
     const u = limitar((k - m.d) / 0.75, 0, 1), f = u * u;
     if (u >= 1) continue;
@@ -327,4 +388,82 @@ function estilhacar(c, fonte, W, H, k) {
     if (k > 0.01) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); }
     c.restore();
   }
+}
+
+// ---------- paradoxos ----------
+// Chama `f` recortado em parte dos cacos. `parte` e `fase` escolhem quais.
+function emCacos(c, W, H, fase, parte, f) {
+  fazerMalha(W, H);
+  c.save(); c.beginPath();
+  malha.tri.forEach((m, i) => { if (acaso(i * 7 + fase * 131) < parte) { c.moveTo(...m.q[0]); c.lineTo(...m.q[1]); c.lineTo(...m.q[2]); c.closePath(); } });
+  c.clip(); f(); c.restore();
+}
+const acaso = n => { const q = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return q - Math.floor(q); };
+
+function rachaduras(c, W, H, f) {
+  fazerMalha(W, H);
+  c.strokeStyle = '#fff'; c.globalAlpha = Math.min(1, f * 1.3); c.lineWidth = 1 + f * 3; c.beginPath();
+  malha.tri.forEach((m, i) => { if (acaso(i * 3 + 1) < f * 1.2) { c.moveTo(...m.q[0]); c.lineTo(...m.q[1]); c.lineTo(...m.q[2]); } });
+  c.stroke(); c.globalAlpha = 1;
+}
+
+// O ritmo de cada coisa, escrito em cima dela.
+function etiquetas(c, w) {
+  c.font = '15px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const o of moveis(w)) {
+    if (o.mult === undefined || o.id.startsWith('tiro')) continue;
+    const txt = '×' + String(Math.round(o.mult * 10) / 10).replace('.', ',').replace('-', '−'), l = c.measureText(txt).width + 12, y = o.y - o.r - 20;
+    caixa(c, o.x - l / 2, y - 11, l, 22, 9, o.mult === 0 ? '#5a66b8' : o.mult < 0 ? '#0092c7' : o.mult > 1 ? '#ff8a1f' : '#d4123c');
+    c.fillStyle = '#fff'; c.fillText(txt, o.x, y + 1);
+  }
+}
+
+// A própria imagem falha: faixas e blocos fora do lugar.
+function bugar(c, cv, f, t) {
+  const fase = Math.floor(t * 3), W = cv.width, H = cv.height;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < f * 10; i++) {
+    const q = fase * 17 + i, h = H * (0.01 + acaso(q) * 0.06), y = acaso(q + 0.3) * (H - h);
+    c.drawImage(cv, 0, y, W, h, (acaso(q + 0.6) - 0.5) * W * 0.16 * f, y, W, h);
+  }
+  for (let i = 0; i < f * 6; i++) {
+    const q = Math.floor(t * 2) * 29 + i, s = W * (0.05 + acaso(q) * 0.1);
+    c.drawImage(cv, acaso(q + 0.2) * (W - s), acaso(q + 0.4) * (H - s), s, s, acaso(q + 0.6) * (W - s), acaso(q + 0.8) * (H - s), s, s);
+  }
+  c.restore();
+}
+
+// Made in Heaven: linhas de velocidade e o céu passando.
+function ceuCorrendo(c, W, H, ritmo, fase) {
+  const k = limitar(Math.log2(ritmo) / 5, 0, 1);
+  c.globalAlpha = k * 0.35 * (0.5 - 0.5 * Math.cos(fase)); c.fillStyle = '#1b2a6b'; c.fillRect(0, 0, W, H);
+  c.globalAlpha = 1;
+  const L = Math.hypot(W, H) / 2, n = Math.round(k * 46);
+  c.strokeStyle = '#fff'; c.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = acaso(i) * TAU, p = calmo ? acaso(i + 0.5) : (acaso(i + 0.5) + fase * 0.35) % 1, d = L * (0.5 + p * 0.6);
+    c.globalAlpha = 0.6 * p * k; c.lineWidth = 2 + p * 4; c.beginPath(); c.moveTo(W / 2 + Math.cos(a) * d, H / 2 + Math.sin(a) * d); c.lineTo(W / 2 + Math.cos(a) * (d + 90 * k), H / 2 + Math.sin(a) * (d + 90 * k)); c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+// Mandom: os últimos 6 segundos voltando de trás para a frente.
+function rebobinar(c, W, H, trilha, k) {
+  c.globalAlpha = 0.4 * (1 - k); c.fillStyle = '#6a4fc4'; c.fillRect(0, 0, W, H);
+  c.lineCap = c.lineJoin = 'round';
+  for (const { r, pontos } of Object.values(trilha)) {
+    const n = Math.min(pontos.length - 1, Math.floor(k * 1.5 * pontos.length));
+    c.globalAlpha = 0.8 * (1 - k); c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); pontos.slice(0, n + 1).forEach(q => c.lineTo(q.x, q.y)); c.stroke();
+    c.globalAlpha = 0.45 * (1 - k); disco(c, pontos[n].x, pontos[n].y, r, '#fff');
+  }
+  const R = Math.min(W, H) * 0.3, a = -Math.PI / 2 - k * TAU;
+  c.globalAlpha = 1 - k; c.strokeStyle = '#fff'; c.lineWidth = 12; c.beginPath(); c.arc(W / 2, H / 2, R, -Math.PI / 2, a, true); c.stroke();
+  c.beginPath(); c.moveTo(W / 2, H / 2); c.lineTo(W / 2 + Math.cos(a) * R * 0.8, H / 2 + Math.sin(a) * R * 0.8); c.stroke();
+  c.globalAlpha = 1;
+}
+
+// Anel que enche durante o segundo de ativação.
+function anelDeCarga(c, s, k, cor) {
+  c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = '#ffffffaa'; c.beginPath(); c.arc(s.x, s.y, s.r + 14, 0, TAU); c.stroke();
+  c.strokeStyle = cor; c.beginPath(); c.arc(s.x, s.y, s.r + 14, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke();
 }

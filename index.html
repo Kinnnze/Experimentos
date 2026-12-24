@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Experimento temporal</title>
-<meta name="claude:search" content="Experimento interativo sobre Stands de tempo de JoJo. Num mapa fofo em cores de doce, a bolinha King Crimson prevê o futuro e apaga o tempo, e a bolinha The World (Za Warudo) para o tempo. Dá para cruzar os poderes e ver quanto tempo cada um viveu. Simulador, sandbox, jogo de poderes temporais.">
+<meta name="claude:search" content="Experimento interativo sobre Stands de tempo de JoJo. Num mapa fofo em cores de doce, a bolinha King Crimson prevê o futuro e apaga o tempo, e The World (Za Warudo) para o tempo, Mandom volta 6 segundos e Made in Heaven acelera tudo. Cruzar os poderes cria paradoxos que quebram a realidade, com cálculos ao vivo. Simulador, sandbox, jogo de poderes temporais.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Mochiy+Pop+One&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <button id="trocar" type="button" class="jogador" aria-label="Trocar de bolinha"><i></i><span>Trocar <kbd>C</kbd><b id="quem">King Crimson</b></span></button>
+  <button id="trocar" type="button" class="jogador" aria-label="Trocar de bolinha"><i></i><span>Trocar <kbd>C</kbd><b id="quem">King Crimson</b><b id="quemC">KC</b></span></button>
   <div id="relogio" role="timer" aria-label="Relógio do experimento">00:00,0</div>
+  <div id="direita"><button id="fx" type="button" aria-pressed="false" aria-label="Mostrar cálculos">ƒ(t)</button>
   <details id="ajustes">
-    <summary>Ajustes</summary>
+    <summary aria-label="Ajustes"><svg viewBox="0 0 24 24" width="22" aria-hidden="true"><path d="M3 7H11M17 7H21M3 17H7M13 17H21" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="14" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="10" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="3"/></svg><span>Ajustes</span></summary>
     <div>
       <label for="duracao">Tempo apagado <output id="duracaoV"></output></label>
       <input id="duracao" type="range" min="2" max="10" step="1" value="6">
@@ -21,29 +22,33 @@
       <input id="parada" type="range" min="2" max="9" step="1" value="5">
       <label for="alcance">Alcance da previsão <output id="alcanceV"></output></label>
       <input id="alcance" type="range" min="1" max="10" step="1" value="3">
-      <label for="regra">Se os poderes se cruzarem</label>
-      <select id="regra"><option value="primeiro">Vale quem usou primeiro</option><option value="jogador">King Crimson vence</option><option value="dio">The World vence</option></select>
+      <label for="regra">King Crimson contra The World</label>
+      <select id="regra"><option value="paradoxo">Paradoxo</option><option value="primeiro">Vale quem usou primeiro</option><option value="jogador">King Crimson vence</option><option value="dio">The World vence</option></select>
       <button id="reiniciar" type="button">Recomeçar</button>
     </div>
-  </details>
+  </details></div>
   <div id="linha" role="img" aria-label="Último minuto; os buracos são o tempo apagado"></div>
-  <div id="vivido"><p>Tempo vivido</p><p>King Crimson<b id="v-jogador">00:00,0</b></p><p>The World<b id="v-dio">00:00,0</b></p><p>Outros<b id="v-outros">00:00,0</b></p></div>
+  <div id="vivido"><p>Tempo vivido</p><p>KC<b id="v-jogador">00:00,0</b></p><p>ZW<b id="v-dio">00:00,0</b></p><p>Mandom<b id="v-mandom">00:00,0</b></p><p>MiH<b id="v-ceu">00:00,0</b></p><p>Outros<b id="v-outros">00:00,0</b></p></div>
   <p id="aviso"></p>
 </header>
-<main id="palco"><canvas id="mapa" aria-label="Mapa do experimento"></canvas></main>
+<main id="palco"><section id="contas" aria-label="Cálculos ao vivo" hidden><dl id="lista"></dl></section><div id="area"><canvas id="mapa" aria-label="Mapa do experimento"></canvas></div></main>
 <div id="direcional" aria-label="Direcional: arraste para mover"><i></i></div>
 <button id="visao" type="button"><canvas id="mini"></canvas><span id="visaoT">Visão dos outros</span></button>
 <div id="poderes">
-  <button id="prever" type="button" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16Q16 3 29 16Q16 29 3 16Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg><span>Prever <kbd>Q</kbd></span></button>
-  <button id="apagar" type="button" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 4L13 13L19 17L14 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg><span id="apagarT">Apagar <kbd>Espaço</kbd></span></button>
-  <button id="parar" type="button" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12.5 11V21M19.5 11V21" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span id="pararT">Parar <kbd>E</kbd></span></button>
+  <button id="prever" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16Q16 3 29 16Q16 29 3 16Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg><span>Prever</span><kbd>Q</kbd></button>
+  <button id="apagar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 4L13 13L19 17L14 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg><span>Apagar</span><kbd>Esp</kbd></button>
+  <button id="parar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12.5 11V21M19.5 11V21" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span>Parar</span><kbd>E</kbd></button>
+  <button id="voltar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 9A12 12 0 1 1 4 17M7 3V10H14M16 10V17L20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Voltar 6 s</span><kbd>R</kbd></button>
+  <button id="acelerar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 7L15 16L5 25ZM17 7L27 16L17 25Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg><span>Acelerar</span><kbd>F</kbd></button>
+  <button id="todos" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3L19.5 12L29 12.5L21.5 18.5L24 28L16 22.5L8 28L10.5 18.5L3 12.5L12.5 12Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Todos</span><kbd>T</kbd></button>
 </div>
 <div id="entrada">
   <section>
     <canvas id="retrato" width="440" height="300" aria-hidden="true"></canvas>
     <h1>Stands do tempo</h1>
-    <p><b>King Crimson</b> prevê o futuro e apaga o tempo: o mundo segue o destino dele, e só ele anda livre.</p>
-    <p><b>The World</b> para o tempo: só ele se mexe, e o que ele empurra só sai voando depois.</p>
+    <p><b>King Crimson</b> prevê e apaga o tempo. O que ele prevê sempre acontece.</p>
+    <p><b>The World</b> para o tempo. <b>Mandom</b> volta 6 segundos. <b>Made in Heaven</b> acelera tudo.</p>
+    <p>Poderes que se contradizem quebram a realidade.</p>
     <p id="teclas">WASD ou setas movem. C troca de bolinha.</p>
     <p id="toque">Arraste no direcional ou no mapa para mover.</p>
     <button id="entrar" type="button">Entrar no experimento</button>
