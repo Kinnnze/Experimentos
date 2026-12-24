@@ -144,7 +144,7 @@
     if (ev !== 'pointerup' || performance.now() - inicio > 280 || andou > 9) return;
     const longe = o => { const p = Cena.projetar(o.x, o.y, (o.z || 0) + o.r); return p ? Math.hypot(p.x - e.clientX, p.y - e.clientY) : 1e9; };
     if (rua) { const p = gente(exp.mundo).filter(q => !q.copia).map(q => [longe(q), q.id]).sort((a, b) => a[0] - b[0])[0]; if (p && p[0] < 45) exp.npc = p[1]; return; }
-    const perto = IDS.map(i => [longe(corpo(i)), i]).sort((a, b) => a[0] - b[0])[0];
+    const perto = IDS.filter(i => i !== controlado(exp)).map(i => [longe(corpo(i)), i]).sort((a, b) => a[0] - b[0])[0];
     if (perto[0] < 50) escolher(perto[1]);
   });
   mapa.addEventListener('wheel', e => { e.preventDefault(); mudarZoom(zoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
