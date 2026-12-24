@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Experimento temporal</title>
-<meta name="claude:search" content="Experimento interativo sobre Stands de tempo de JoJo. Num mapa fofo em cores de doce, a bolinha King Crimson prevê o futuro e apaga o tempo, e The World (Za Warudo) para o tempo, Mandom volta 6 segundos, Made in Heaven acelera sem limite, Gold Experience Requiem leva a zero e Killer Queen (Bites the Dust) explode o tempo. Cruzar os poderes cria paradoxos que quebram a realidade, com cálculos ao vivo. Simulador, sandbox, jogo de poderes temporais.">
+<meta name="claude:search" content="Experimento interativo sobre Stands de tempo de JoJo. Numa cidade fofa que quebra, a bolinha King Crimson prevê o futuro e apaga o tempo, e The World (Za Warudo) para o tempo, Mandom volta 6 segundos, Made in Heaven acelera sem limite, Gold Experience Requiem leva a zero e Killer Queen (Bites the Dust) explode o tempo. D4C troca de dimensão, Tusk ACT 4 gira sem fim, Wonder of U traz calamidade e o Infinito do Gojo nunca deixa encostar. Tem a visão de quem mora na cidade. Cruzar os poderes cria paradoxos que quebram a realidade, com cálculos ao vivo. Simulador, jogo de poderes temporais.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stands do tempo">
@@ -17,11 +17,11 @@
 <body>
 <canvas id="mapa" aria-label="Mapa do experimento"></canvas>
 <header>
-  <button id="visao" type="button"><canvas id="mini"></canvas><span id="visaoT">Visão dos outros</span></button>
+  <button id="visao" type="button"><canvas id="mini"></canvas><span id="visaoT">Ver da rua</span></button>
   <div id="meio">
     <div id="relogio" role="timer" aria-label="Relógio do experimento">00:00,0</div>
     <div id="linha" role="img" aria-label="Último minuto; os buracos são o tempo apagado"></div>
-    <div id="vivido" aria-label="Tempo vivido por cada um"><p>Outros <b id="v-outros">00:00,0</b></p><p>KC <b id="v-jogador">00:00,0</b></p><p>ZW <b id="v-dio">00:00,0</b></p><p>Mandom <b id="v-mandom">00:00,0</b></p><p>MiH <b id="v-ceu">00:00,0</b></p><p>GER <b id="v-ger">00:00,0</b></p><p>KQ <b id="v-kq">00:00,0</b></p></div>
+    <div id="vivido" aria-label="Tempo vivido por cada um"><p>Outros <b id="v-outros">00:00,0</b></p><p>KC <b id="v-jogador">00:00,0</b></p><p>ZW <b id="v-dio">00:00,0</b></p><p>Mandom <b id="v-mandom">00:00,0</b></p><p>MiH <b id="v-ceu">00:00,0</b></p><p>GER <b id="v-ger">00:00,0</b></p><p>KQ <b id="v-kq">00:00,0</b></p><p>D4C <b id="v-d4c">00:00,0</b></p><p>Tusk <b id="v-tusk">00:00,0</b></p><p>WoU <b id="v-wou">00:00,0</b></p><p>Gojo <b id="v-gojo">00:00,0</b></p></div>
     <p id="aviso"></p>
   </div>
   <div id="direita">
@@ -35,7 +35,9 @@
       <label for="alcance">Alcance da previsão <output id="alcanceV"></output></label>
       <input id="alcance" type="range" min="1" max="10" step="1" value="3">
       <label for="zoom">Zoom <output id="zoomV"></output></label>
-      <input id="zoom" type="range" min="30" max="200" step="1" value="100">
+      <input id="zoom" type="range" min="40" max="200" step="1" value="100">
+      <label for="volume">Volume <output id="volumeV"></output></label>
+      <input id="volume" type="range" min="0" max="100" step="5" value="70">
       <label for="regra">King Crimson contra The World</label>
       <select id="regra"><option value="paradoxo">Paradoxo</option><option value="primeiro">Vale quem usou primeiro</option><option value="jogador">King Crimson vence</option><option value="dio">The World vence</option></select>
       <button id="reiniciar" type="button">Recomeçar</button>
@@ -47,7 +49,12 @@
 </header>
 <section id="contas" aria-label="Cálculos ao vivo" hidden><dl id="lista"></dl></section>
 <div id="direcional" aria-label="Direcional: arraste para mover"><i></i></div>
+<div id="controles">
+<div id="abas"><button id="aba-tempo" type="button" aria-pressed="true">Tempo</button><button id="aba-espaco" type="button" aria-pressed="false">Espaço</button>
+  <button id="trocar" type="button" class="jogador" aria-label="Trocar de bolinha"><i></i><span>KC</span><kbd>C</kbd></button>
+</div>
 <div id="poderes">
+<div id="g-tempo">
   <button id="prever" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16Q16 3 29 16Q16 29 3 16Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg><span>Prever</span><kbd>Q</kbd></button>
   <button id="apagar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 4L13 13L19 17L14 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg><span>Apagar</span><kbd>Esp</kbd></button>
   <button id="parar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12.5 11V21M19.5 11V21" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span>Parar</span><kbd>E</kbd></button>
@@ -56,22 +63,39 @@
   <button id="zerar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="8" ry="12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M22 7L10 25" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span>Zerar</span><kbd>G</kbd></button>
   <button id="explodir" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="19" r="10" fill="currentColor"/><path d="M20 12L24 7Q26 4 29 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span>Explodir</span><kbd>B</kbd></button>
   <button id="todos" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3L19.5 12L29 12.5L21.5 18.5L24 28L16 22.5L8 28L10.5 18.5L3 12.5L12.5 12Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Todos</span><kbd>T</kbd></button>
-  <button id="trocar" type="button" class="jogador" aria-label="Trocar de bolinha"><i></i><span>KC</span><kbd>C</kbd></button>
+</div>
+<div id="g-espaco">
+  <button id="atravessar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5V27M26 5V27M11 16H21M17 11L22 16L17 21" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Dimensão</span><kbd>H</kbd></button>
+  <button id="vizinho" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="11" cy="16" r="7" fill="currentColor"/><circle cx="21" cy="16" r="7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/></svg><span>Outro eu</span><kbd>J</kbd></button>
+  <button id="unha" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24C4 8 28 4 28 17C28 27 13 27 13 18C13 13 21 13 20 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Unha</span><kbd>K</kbd></button>
+  <button id="act4" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3L19 12L29 13L21 18L24 28L16 22L8 28L11 18L3 13L13 12Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg><span>ACT 4</span><kbd>L</kbd></button>
+  <button id="calamidade" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 18A6 6 0 0 1 9 7A8 8 0 0 1 24 9A5 5 0 0 1 25 18M17 14L12 21H19L14 29" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Calamidade</span><kbd>U</kbd></button>
+  <button id="infinito" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16C12 9 4 10 4 16C4 22 12 23 16 16C20 9 28 10 28 16C28 22 20 23 16 16Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Infinito</span><kbd>I</kbd></button>
+  <button id="azul" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M3 16H9M29 16H23M16 3V9M16 29V23" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Azul</span><kbd>O</kbd></button>
+  <button id="vermelho" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5" fill="currentColor"/><path d="M8 8L4 4M24 8L28 4M8 24L4 28M24 24L28 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Vermelho</span><kbd>P</kbd></button>
+  <button id="roxo" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Roxo</span><kbd>N</kbd></button>
+</div>
+</div>
+</div>
 </div>
 <div id="entrada">
   <section>
     <canvas id="retrato" width="440" height="300" aria-hidden="true"></canvas>
     <h1>Stands do tempo</h1>
-    <p><b>King Crimson</b> prevê e apaga o tempo. O que ele prevê sempre acontece.</p>
-    <p><b>The World</b> para o tempo. <b>Mandom</b> volta 6 segundos. <b>Made in Heaven</b> acelera sem parar. <b>Requiem</b> leva tudo a zero. <b>Killer Queen</b> explode o tempo.</p>
+    <p><b>King Crimson, The World, Mandom, Made in Heaven, Requiem</b> e <b>Killer Queen</b> mexem no tempo.</p>
+    <p><b>D4C, Tusk, Wonder of U</b> e <b>Gojo</b> mexem no espaço e no acaso.</p>
     <p>Poderes que se contradizem quebram a realidade.</p>
-    <p id="teclas">WASD ou setas movem. C troca de bolinha. A roda do mouse dá zoom.</p>
+    <p id="teclas">WASD ou setas movem. C troca de bolinha. V mostra a visão da rua.</p>
     <p id="toque">Arraste para mover. Toque num Stand para trocar. Dois dedos dão zoom.</p>
     <button id="entrar" type="button">Entrar no experimento</button>
   </section>
 </div>
+<script src="cidade.js"></script>
 <script src="sim.js"></script>
 <script src="draw.js"></script>
+<script src="draw-cidade.js"></script>
+<script src="sons-dados.js"></script>
+<script src="sons.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

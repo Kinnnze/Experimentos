@@ -200,29 +200,6 @@ function killerQueen(c, x, y, r, vx, vy, t, o = {}) {
 }
 
 const pisos = {};
-function piso(W, H) {
-  const chave = W + 'x' + H;
-  if (pisos[chave]) return pisos[chave];
-  const cv = document.createElement('canvas'), k = W > 1500 ? 1 : 1.5; cv.width = W * k; cv.height = H * k;
-  const c = cv.getContext('2d'); c.scale(k, k);
-  c.fillStyle = '#ffe48f'; c.fillRect(0, 0, W, H);
-  const q = 62; c.fillStyle = '#ffdc78';
-  for (let y = 0; y < H / q; y++) for (let x = y % 2; x < W / q; x += 2) c.fillRect(x * q, y * q, q, q);
-  let s = 7; const al = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < (W > 1500 ? 130 : 34); i++) {
-    const x = al() * W, y = al() * H, d = Math.hypot((x - W / 2) / (W * 0.3), (y - H / 2) / (H * 0.3));
-    if (d > 0.45 && d < 1.2) continue;
-    if (i % 3) flor(c, x, y, 7 + al() * 3, ['#ff9ec4', '#fff', '#c5a8ff'][i % 3], '#ffb52e'); else disco(c, x, y, 4, '#ffc94d');
-  }
-  // trilho com dormentes
-  const rx = W * 0.3, ry = H * 0.3;
-  c.strokeStyle = '#e0a04a'; c.lineCap = 'round'; c.lineWidth = 6;
-  for (let i = 0; i < (W > 1500 ? 130 : 64); i++) { const a = i / 64 * TAU, u = Math.cos(a), v = Math.sin(a), n = Math.hypot(u / rx, v / ry), nx = u / rx / n, ny = v / ry / n; c.beginPath(); c.moveTo(W / 2 + u * rx - nx * 15, H / 2 + v * ry - ny * 15); c.lineTo(W / 2 + u * rx + nx * 15, H / 2 + v * ry + ny * 15); c.stroke(); }
-  c.strokeStyle = '#fff'; c.lineWidth = 4;
-  for (const d of [-8, 8]) { c.beginPath(); c.ellipse(W / 2, H / 2, rx + d, ry + d, 0, 0, TAU); c.stroke(); }
-  return pisos[chave] = cv;
-}
-
 const estrelas = Array.from({ length: 130 }, (_, i) => { const f = n => { const q = Math.sin(i * n) * 43758.5; return q - Math.floor(q); }; return [f(12.9), f(78.2), 0.6 + f(37.7) * 2.2, f(4.1) * 6]; });
 
 // O vazio atrás do mundo quebrado, com cacos do chão boiando.
@@ -240,19 +217,6 @@ function vazio(c, W, H, t, cacos) {
     c.beginPath(); c.moveTo(-s, -s * 0.4); c.lineTo(s * 0.5, -s * 0.8); c.lineTo(s * 0.8, s * 0.6); c.lineTo(-s * 0.3, s * 0.7); c.fill(); c.restore();
   }
   c.globalAlpha = 1;
-}
-
-function relogioDeChao(c, w, apagado) {
-  const R = Math.min(w.W, w.H) * 0.15, x = w.W / 2, y = w.H / 2, cor = apagado ? '#ff9db8' : '#ff9ec4';
-  c.globalAlpha = apagado ? 0.75 : 1;
-  for (let i = 0; i < 12; i++) disco(c, x + Math.cos(i * TAU / 12) * R, y + Math.sin(i * TAU / 12) * R, R * 0.27, cor);
-  disco(c, x, y, R, apagado ? '#4a0a20' : '#fff6fa');
-  for (let i = 0; i < 12; i++) disco(c, x + Math.cos(i * TAU / 12) * R * 0.82, y + Math.sin(i * TAU / 12) * R * 0.82, i % 3 ? 3 : 6, cor);
-  c.lineCap = 'round';
-  for (const [seg, tam, lar, cr] of [[60, 0.5, 9, apagado ? '#ffe3ec' : TINTA], [6, 0.68, 5, '#d4123c']]) {
-    const a = w.t / seg * TAU - Math.PI / 2; c.strokeStyle = cr; c.lineWidth = lar; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * R * tam, y + Math.sin(a) * R * tam); c.stroke();
-  }
-  disco(c, x, y, 8, '#d4123c'); c.globalAlpha = 1;
 }
 
 function planta(c, f, t) {
@@ -283,23 +247,6 @@ function semaforo(c, f, t) {
   ['#ff3b5c', '#ffc21f', '#24c98b'].forEach((cor, i) => { const on = 2 - i === fase, y = f.y - 60 + i * 23; disco(c, f.x, y, 10, on ? cor : '#4d1fae'); if (on) { disco(c, f.x, y, 16, cor + '44'); c.save(); c.translate(f.x, y); rosto(c, 12, 0, 0, t, { pisca: false }); c.restore(); } });
 }
 
-function canhao(c, k, t) {
-  sombra(c, k.x, k.y, k.r); const rec = k.recarga > 2.4 ? (k.recarga - 2.4) * 45 : 0, carga = limitar(1 - k.recarga / 0.6, 0, 1);
-  c.save(); c.translate(k.x, k.y); c.rotate(k.ang); caixa(c, 6 - rec, -15, 42, 30, 11, '#3b7dd8'); caixa(c, 38 - rec, -18, 13, 36, 6, carga ? '#ff4d78' : '#8fc0ff'); c.restore();
-  disco(c, k.x, k.y, k.r * (1 + carga * 0.08), '#5da2f5'); oval(c, k.x - 12, k.y - 21, 10, 5, '#ffffff99', -0.5);
-  c.save(); c.translate(k.x, k.y); rosto(c, k.r, Math.cos(k.ang), Math.sin(k.ang), t, { bravo: true }); c.restore();
-}
-
-function carrinho(c, o, w) {
-  if (o.fora) return;
-  const ang = o.solto ? Math.atan2(o.vy, o.vx) + (calmo ? 0 : w.t * 5) : Math.atan2(Math.cos(o.a) * w.trilho.ry, -Math.sin(o.a) * w.trilho.rx), vira = Math.cos(ang) < 0 ? -1 : 1;
-  sombra(c, o.x, o.y, o.r); c.save(); c.translate(o.x, o.y + (calmo ? 0 : Math.sin(w.t * 18) * o.v)); c.rotate(ang); c.scale(1, vira);
-  for (const x of [-13, 13]) disco(c, x, 17, 8, TINTA);
-  caixa(c, -30, -16, 60, 33, 14, '#12a594'); caixa(c, -28, -29, 27, 24, 9, '#5fd6c8'); caixa(c, 11, -29, 10, 16, 4, '#ffdf7e');
-  c.translate(8, 1); rosto(c, 19, 0.4, 0, w.t, { fase: 0.7 }); c.restore();
-  if (!calmo && o.v > 0.2 && !o.solto) for (let i = 0; i < 3; i++) { const q = (w.t * 1.4 + i / 3) % 1; c.globalAlpha = 0.8 * (1 - q); disco(c, o.x + Math.sin(i * 4 + q * 3) * 9, o.y - 32 - q * 32, 4 + q * 8, '#fff'); } c.globalAlpha = 1;
-}
-
 // Pessoas são gatinhos que acompanham a bolinha com os olhos.
 function gatinho(c, p, i, t) {
   const cor = ['#fff', '#ffb066', '#6b5a7d'][i], pulo = calmo || p.confusa ? 0 : Math.abs(Math.sin(t * 6 + i)) * 4, r = p.r + 3;
@@ -324,62 +271,8 @@ function bola(c, b, i, t, ritmo = 1) {
   c.save(); c.translate(b.x, b.y); rosto(c, b.r, b.vx / v, b.vy / v, t, { fase: i * 0.8 }); c.restore();
 }
 
-function tiro(c, s, t) {
-  for (let i = 1; i < 5; i++) { c.globalAlpha = 0.5 - i * 0.1; disco(c, s.x - s.vx * 0.022 * i, s.y - s.vy * 0.022 * i, 8 - i * 1.3, '#ff6a3d'); }
-  c.globalAlpha = 1; estrela(c, s.x, s.y, 11, '#ff4d3d', calmo ? 0 : t * 7);
-  c.save(); c.translate(s.x, s.y); rosto(c, 11, 0, 0, t, { bravo: true, pisca: false }); c.restore();
-}
-
 // Quanto do chão o tempo já comeu: começa em 1 ano e termina perto de 10 trilhões.
 const desgaste = t => limitar((Math.log10(Math.max(1, t)) - 7.5) / 13, 0, 1);
-
-// Cerca do mapa: racha, esquenta e quebra com a energia dos impactos.
-function cerca(c, w, apagado) {
-  const { W, H } = w;
-  c.lineCap = 'round';
-  [[0, 0, 0, H], [W, 0, W, H], [0, 0, W, 0], [0, H, W, H]].forEach(([x1, y1, x2, y2], k) => {
-    const d = w.paredes[k], n = Math.round(Math.hypot(x2 - x1, y2 - y1) / 66);
-    if (d >= 1) { // restos
-      for (let i = 0; i < n; i++) { const q = acaso(i * 5 + k), f = (i + 0.5) / n; if (q < 0.45) continue; c.save(); c.translate(x1 + (x2 - x1) * f + (acaso(i + k) - 0.5) * 70, y1 + (y2 - y1) * f + (acaso(i * 2 + k) - 0.5) * 70); c.rotate(q * 6); caixa(c, -16, -7, 32, 14, 5, apagado ? '#ff9db8' : '#fff6fa'); c.restore(); }
-      return;
-    }
-    c.strokeStyle = apagado ? '#ff9db877' : '#e985ad'; c.lineWidth = 22; c.beginPath(); c.moveTo(x1, y1 + 5); c.lineTo(x2, y2 + 5); c.stroke();
-    c.strokeStyle = apagado ? '#ffd9e6' : '#fff6fa'; c.lineWidth = 16; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
-    if (d > 0.02) { c.globalAlpha = d; c.strokeStyle = '#ff5a1f'; c.lineWidth = 12; c.stroke(); c.globalAlpha = 1; }
-    for (let i = 0; i <= n; i++) flor(c, x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, 9, i % 2 ? '#ff5fa2' : '#c5a8ff', '#ffdf7e');
-    if (d > 0.1) { c.strokeStyle = TINTA; c.lineWidth = 3; for (let i = 0; i < n * d; i++) { const f = acaso(i * 3 + k), x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f; c.beginPath(); c.moveTo(x - 9, y - 8); c.lineTo(x + 3, y - 1); c.lineTo(x - 3, y + 3); c.lineTo(x + 9, y + 9); c.stroke(); } }
-  });
-}
-
-// O mundo como ele está. Não sabe nada sobre poderes.
-function desenharMundo(c, w, o = {}) {
-  const tv = o.tv ?? w.t, velho = desgaste(w.t);
-  if (o.soCoisas) ; else if (!o.apagado) c.drawImage(piso(w.W, w.H), 0, 0, w.W, w.H);
-  else { c.setLineDash([10, 14]); c.strokeStyle = '#ff9db888'; c.lineWidth = 4; c.beginPath(); c.ellipse(w.W / 2, w.H / 2, w.trilho.rx, w.trilho.ry, 0, 0, TAU); c.stroke(); c.setLineDash([]); }
-  if (!o.soCoisas) {
-    if (velho && !o.apagado) emCacos(c, w.W, w.H, 77, velho * 0.9, () => { c.fillStyle = '#160b2b'; c.fillRect(0, 0, w.W, w.H); for (const [x, y, r] of estrelas) disco(c, x * w.W, y * w.H, r * 1.6, '#ffe9f2'); });
-    cerca(c, w, o.apagado);
-    if (velho < 0.6) relogioDeChao(c, w, o.apagado);
-  }
-  o.noChao?.();
-  const fora = o.fora || [];
-  // Cópias aparecem dobradas, com as cores fora do lugar.
-  const dobrar = (s, f) => () => {
-    if (!s.copia) return f();
-    for (const d of [-5, 5]) { c.save(); c.globalAlpha = 0.35; c.translate(d, 0); f(); c.restore(); }
-    c.save(); c.globalAlpha = 0.72; f(); c.restore();
-    c.strokeStyle = '#00b4e6'; c.lineWidth = 3; c.setLineDash([4, 6]); c.beginPath(); c.arc(s.x, s.y, s.r + 8, 0, TAU); c.stroke(); c.setLineDash([]);
-  };
-  const itens = [
-    ...w.fixos.map(f => [f.y, () => ({ planta, vela, semaforo })[f.tipo](c, f, tv)]),
-    ...w.canhoes.map(k => [k.y, () => canhao(c, k, w.t)]), [w.carrinho.y, () => carrinho(c, w.carrinho, w)],
-    ...w.bolas.map((b, i) => [b.y, dobrar(b, () => bola(c, b, i, w.t, o.ritmo))]), ...w.pessoas.map(p => [p.y, dobrar(p, () => gatinho(c, p, p.pelo, tv))]),
-    ...stands(w).filter(s => !fora.includes(s.id)).map(s => [s.y, dobrar(s, () => desenharStand(c, s, tv, { ritmo: o.ritmo, zero: o.zero, armada: o.armada }))]),
-  ];
-  itens.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
-  for (const s of w.tiros) tiro(c, s, w.t);
-  for (const b of w.brilhos) { const k = limitar((w.t - b.t) / 0.6, 0, 1); c.globalAlpha = 1 - k; c.strokeStyle = '#fff'; c.lineWidth = 8 * (1 - k) + 1; c.beginPath(); c.arc(b.x, b.y, 14 + k * 46, 0, TAU); c.stroke(); for (let i = 0; i < 6; i++) estrela(c, b.x + Math.cos(i * TAU / 6) * k * 52, b.y + Math.sin(i * TAU / 6) * k * 52, 6, i % 2 ? '#ff5fa2' : '#ffd52e', k * 3); c.globalAlpha = 1; }
-}
 
 // Aura do Epitaph: a visão selada, do instante atual até a hora dela.
 // Azul quando o Mandom desfez o passado em que ela foi vista.
@@ -544,7 +437,7 @@ function voltarAoZero(c, x, y, k) {
 }
 // Bites the Dust: a explosão engole o mapa e recolhe, levando tudo ao início.
 function explosao(c, x, y, k) {
-  const r = 1500 * Math.sin(Math.min(1, k * 1.15) * Math.PI);
+  const r = 2200 * Math.sin(Math.min(1, k * 1.15) * Math.PI);
   c.globalAlpha = 0.85 * (1 - k * 0.6);
   for (const [f, cor] of [[1, '#ff6a2e'], [0.78, '#ffb400'], [0.5, '#ffe9a8'], [0.24, '#fff']]) {
     c.fillStyle = cor; c.beginPath();
