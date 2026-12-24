@@ -1,0 +1,55 @@
+:root{color-scheme:light;--fundo:#ff9ec4;--papel:#fff6fa;--tinta:#4a1d4f;--forte:#d4123c;--sol:#ffdf7e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--fundo);color:var(--tinta);font:700 16px/1.45 "M PLUS Rounded 1c",ui-rounded,system-ui,sans-serif;
+  display:grid;grid-template:"topo topo topo" auto "palco palco palco" minmax(0,1fr) "dir visao pod" auto / 1fr auto 1fr;gap:10px 14px;padding:10px 16px 14px;
+  user-select:none;-webkit-user-select:none;transition:background .25s}
+body.apagado{--fundo:#1d0410;--papel:#4a0a20;--tinta:#ffe3ec;--forte:#ff4d78;--sol:#ff4d78}
+p{margin:0}
+header{grid-area:topo;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px 10px}
+#outros{font-size:13px;line-height:1.2}
+#outros b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+#relogio{font:400 clamp(30px,8vw,46px)/1.1 "Mochiy Pop One","M PLUS Rounded 1c",sans-serif;background:var(--papel);border-radius:99px;padding:5px 18px 7px;box-shadow:0 5px 0 #0002;display:flex}
+#relogio span{width:.72em;text-align:center}#relogio .p{width:.34em}
+#ajustes{justify-self:end;position:relative;z-index:5}
+summary{list-style:none;min-height:44px;display:flex;align-items:center;padding:0 14px;border-radius:99px;background:var(--papel);cursor:pointer;font-size:14px}
+summary::-webkit-details-marker{display:none}
+#ajustes div{position:absolute;right:0;top:52px;width:min(270px,80vw);background:var(--papel);border-radius:22px;padding:16px;box-shadow:0 10px 30px #4a1d4f55}
+label{display:flex;justify-content:space-between;font-size:14px}
+input{width:100%;height:44px;accent-color:var(--forte);margin:0}
+#linha{grid-column:1/-1;height:10px;border-radius:9px;margin-top:4px}
+#aviso{grid-column:1/-1;text-align:center;font-size:15px;min-height:22px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--tinta);outline-offset:3px}
+#reiniciar,#entrar{width:100%;min-height:48px;border-radius:99px;background:#d4123c;color:#fff}
+#palco{grid-area:palco;display:grid;place-items:center;overflow:visible}
+#mapa{display:block;border-radius:26px;touch-action:none;box-shadow:0 0 0 7px var(--papel),0 13px 0 3px #0002}
+#direcional{grid-area:dir;justify-self:start;align-self:center;width:116px;height:116px;border-radius:50%;background:var(--papel);display:grid;place-items:center;touch-action:none;box-shadow:0 5px 0 #0002;cursor:grab}
+#direcional i{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6d90 0 14%,#d4123c 16%)}
+#visao{grid-area:visao;align-self:center;background:none;padding:0;font-size:13px;display:grid;justify-items:center;gap:7px}
+#mini{border-radius:12px;box-shadow:0 0 0 4px var(--papel);display:block}
+#poderes{grid-area:pod;justify-self:end;align-self:center;display:flex;gap:10px}
+#poderes button{width:112px;height:104px;border-radius:32px;background:var(--papel);box-shadow:0 6px 0 #0002;display:grid;place-content:center;justify-items:center;gap:4px;font-size:15px;line-height:1.2;transition:transform .1s}
+#poderes button:active{transform:translateY(4px)}
+#poderes svg{width:36px}
+#prever[aria-pressed=true]{background:#ff4f94;color:#fff}
+#apagar{background:#d4123c!important;color:#fff}
+#apagar:disabled{opacity:.55;cursor:default}
+kbd{font:inherit;font-size:13px;opacity:.75;display:block;text-align:center}
+#entrada{position:fixed;inset:0;z-index:9;background:#ff9ec4e6;display:grid;place-items:center;padding:16px;overflow:auto}
+#entrada[hidden]{display:none}
+#entrada section{width:min(430px,100%);background:#fff6fa;border-radius:36px;padding:0 24px 24px;text-align:center;box-shadow:0 14px 0 #4a1d4f22;overflow:hidden}
+#entrada p{margin-bottom:8px}
+#retrato{display:block;width:calc(100% + 48px);margin:0 -24px;background:#ffdf7e}
+h1{font:400 clamp(32px,9vw,42px)/1.05 "Mochiy Pop One",sans-serif;margin:18px 0 12px;color:#d4123c}
+#entrar{margin-top:10px;font-size:17px;min-height:54px}
+#toque{display:none}
+@media(pointer:coarse){kbd,#teclas{display:none}#toque{display:block}}
+@media(max-width:600px){#poderes{flex-direction:column;gap:9px}#poderes button{height:58px;width:116px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:7px}#poderes svg{width:25px}kbd{display:none}#ajustes summary{padding:0 11px}#relogio{padding-inline:12px;font-size:28px}}
+@media(orientation:landscape) and (max-height:520px){
+  body{grid-template:"topo topo topo" auto "dir palco pod" minmax(0,1fr) "visao palco pod" auto / 122px 1fr 122px;gap:4px 12px;padding:6px max(14px,env(safe-area-inset-left)) 10px}
+  #relogio{font-size:22px;padding:2px 14px 4px}#aviso{position:absolute;left:50%;transform:translateX(-50%);top:62px;background:var(--papel);border-radius:9px;padding:0 10px;font-size:13px;z-index:2}#aviso:empty{display:none}
+  #poderes{flex-direction:column}#poderes button{width:112px;height:92px;flex-direction:column}#outros{display:flex;gap:6px;align-items:center}
+  #entrada section{display:grid;grid-template-columns:200px 1fr;column-gap:20px;width:660px;padding:0 20px 14px 0;font-size:14px}#retrato{grid-row:1/9;width:200px;height:100%;margin:0;object-fit:cover}#entrada h1{font-size:28px;margin:10px 0 4px}#entrada p{margin-bottom:4px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
