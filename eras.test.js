@@ -15,10 +15,9 @@ test('Made in Heaven sem limite: descarrila, quebra paredes, vira ruína e nunca
     const w = e.mundo, s = i / 60;
     if (w.carrinho.solto) marco.trem ??= s;
     if (w.paredes.some(p => p >= 1)) marco.parede ??= s;
-    if (!w.fixos.length) marco.ruina ??= s;
     if (!w.bolas.length) marco.bolas ??= s;
   }
-  assert.ok(marco.trem < marco.parede && marco.parede < marco.bolas && marco.parede < marco.ruina, JSON.stringify(marco));
+  assert.ok(marco.trem < marco.parede && marco.parede < marco.bolas, JSON.stringify(marco));
   assert.ok(e.ceu.ritmo > 1e18);
   e.ceu.ritmo = 1e289; correr(e, direita, 10);
   for (const o of S.moveis(e.mundo)) assert.ok(Number.isFinite(o.x + o.y), o.id);

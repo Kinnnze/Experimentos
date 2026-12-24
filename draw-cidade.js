@@ -97,14 +97,6 @@ function arvore(c, f, t) {
 }
 function poste(c, f, t) { const n = noiteDe(t); oval(c, f.x + 3, f.y + 4, 13, 6, 'rgba(74,29,79,.2)'); caixa(c, f.x - 4, f.y - 74, 8, 78, 4, '#5a4a86'); caixa(c, f.x - 14, f.y - 92, 28, 24, 10, '#5a4a86'); disco(c, f.x, f.y - 80, 8, n > 0.15 ? '#ffe37a' : '#efe9ff'); }
 
-function canhao(c, k, t) { // hidrante
-  const r = k.r, carga = limitar(1 - k.recarga / 0.6, 0, 1), dx = Math.cos(k.ang), dy = Math.sin(k.ang);
-  sombra(c, k.x, k.y, r); caixa(c, k.x - r * 0.95, k.y + r * 0.35, r * 1.9, r * 0.5, 6, '#a80f34');
-  c.save(); c.translate(k.x, k.y - 8); c.rotate(k.ang); caixa(c, 4, -9, r * 1.05, 18, 6, '#a80f34'); caixa(c, r * 0.95, -11, 8, 22, 4, '#ffd3dc'); c.restore();
-  caixa(c, k.x - r * 0.72, k.y - r * 1.4, r * 1.44, r * 2, r * 0.6, '#ef3f63'); caixa(c, k.x - r * 0.9, k.y - r * 1.25, r * 1.8, 8, 4, '#a80f34'); disco(c, k.x, k.y - r * 1.5, 6 + carga * 4, carga ? '#7cc9ee' : '#a80f34');
-  c.save(); c.translate(k.x, k.y - r * 0.4); rosto(c, r * 0.8, dx, dy, t, { bravo: true }); c.restore();
-}
-
 // Bonde e carros vistos de cima, com a carinha sempre em pé.
 function veiculo(c, o, w, bonde) {
   if (o.fora) return;
@@ -130,6 +122,7 @@ function tiro(c, s, t) {
     c.globalAlpha = 1; espiral(c, s.x, s.y, r * 2, m * 16, g ? '#ffcf3d' : '#fff', g ? 5 : 3); estrela(c, s.x, s.y, r, g ? '#ff4fb0' : '#ff9ccf', m * 14); disco(c, s.x, s.y, r * 0.4, '#fff');
     return;
   }
+  if (DESENHO_TIRO[s.tipo]) { c.save(); c.translate(s.x, s.y); c.rotate(a); DESENHO_TIRO[s.tipo](c, s, m); c.restore(); return; }
   if (s.tipo === 'entulho') { c.save(); c.translate(s.x, s.y); c.rotate(m * 6); caixa(c, -s.r, -s.r * 0.8, s.r * 2, s.r * 1.6, 6, TINTA); caixa(c, -s.r + 4, -s.r * 0.8 + 4, s.r * 2 - 8, s.r * 1.6 - 8, 4, '#b98ad8'); c.restore(); return; }
   for (let i = 1; i < 5; i++) { c.globalAlpha = 0.5 - i * 0.1; disco(c, s.x - s.vx * 0.022 * i, s.y - s.vy * 0.022 * i, 9 - i * 1.4, '#8fd8ff'); }
   c.globalAlpha = 1; disco(c, s.x, s.y, 11, '#2f8fd8'); disco(c, s.x, s.y, 9, '#7cc9ee'); c.save(); c.translate(s.x, s.y); rosto(c, 10, 0, 0, t, { bravo: true, pisca: false }); c.restore();
@@ -214,20 +207,20 @@ function desenharMundo(c, w, o = {}) {
   const por = (y, q, f, m) => { if (ve(q, m)) itens.push([y, f]); };
   if (w.celulas.length) P.celulas.forEach((l, i) => { if (w.celulas[i] > 0) por(l.y + 40, l, () => lote(c, w, P, l, i, noite, tv), 190); });
   for (const f of w.fixos) por(f.y, f, () => ({ planta, vela, semaforo, arvore, poste })[f.tipo](c, f, tv), 100);
-  for (const k of w.canhoes) por(k.y, k, () => canhao(c, k, w.t));
+  for (const s of [...IDS.map(i => w[i]), ...w.pessoas]) if (s.morto > 0 && !s.longe && !fora.includes(s.id)) por(s.y, s, () => alma(c, s, tv));
   por(w.carrinho.y, w.carrinho, () => veiculo(c, w.carrinho, w, true));
   for (const q of w.carros) por(q.y, q, dobrar(q, () => veiculo(c, q, w)));
   w.bolas.forEach((b, i) => por(b.y, b, dobrar(b, () => bola(c, b, i, w.t, o.ritmo)), 430));
-  for (const p of w.pessoas) por(p.y, p, dobrar(p, () => gatinho(c, p, p.pelo, tv)));
+  for (const p of gente(w)) por(p.y, p, dobrar(p, () => gatinho(c, p, p.pelo, tv)));
   for (const s of stands(w)) if (!fora.includes(s.id)) por(s.y, s, dobrar(s, () => { desenharStand(c, s, tv, { ritmo: o.ritmo, zero: o.zero, armada: o.armada, infinito: s.infinito, calamidade: o.poderes && s.ativo }); if (s.roda > 0) { espiral(c, s.x, s.y, s.r * 2.1, calmo ? 0 : tv * 13, '#ffcf3d', 5); espiral(c, s.x, s.y, s.r * 2.1, (calmo ? 0 : tv * 13) + Math.PI, '#ff4fb0', 5); } }));
   itens.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
+  if (w.d4c.trem && semEu(w.d4c) && !(w.d4c.morto > 0)) loveTrain(c, w.d4c, tv);
   for (const s of w.tiros) if (ve(s, 120)) tiro(c, s, w.t);
-  for (const f of w.campos) {
-    const m = calmo ? 0 : w.t, k = Math.min(1, f.vida * 2);
-    c.globalAlpha = 0.25 * k; disco(c, f.x, f.y, 150, '#4aa8ff'); c.globalAlpha = k; for (let i = 0; i < 4; i++) espiral(c, f.x, f.y, 190, m * 5 + i * TAU / 4, '#8fd0ff', 5);
-    disco(c, f.x, f.y, 36, '#1f5fe0'); disco(c, f.x, f.y, 24, '#6fb8ff'); disco(c, f.x, f.y, 11, '#fff'); c.globalAlpha = 1;
-  }
-  for (const b of w.brilhos) { const k = limitar((w.t - b.t) / 0.6, 0, 1), g = b.vermelho ? 7 : 1; c.globalAlpha = 1 - k; c.strokeStyle = b.vermelho ? '#ff2f4f' : '#fff'; c.lineWidth = (8 * (1 - k) + 1) * Math.min(4, g); if (b.vermelho) disco(c, b.x, b.y, 60 * (1 - k), '#ff2f4f'); c.beginPath(); c.arc(b.x, b.y, 14 + k * 46 * g, 0, TAU); c.stroke(); for (let i = 0; i < 6; i++) estrela(c, b.x + Math.cos(i * TAU / 6) * k * 52 * g, b.y + Math.sin(i * TAU / 6) * k * 52 * g, 6, i % 2 ? '#ff5fa2' : '#ffd52e', k * 3); c.globalAlpha = 1; }
+  for (const s of vivos(w)) if (ve(s) && !fora.includes(s.id) && (s.hp < (s.pelo !== undefined ? VIDA_GENTE : VIDA) || s.id === o.meu)) barra(c, s, s.id === o.meu);
+  for (const f of w.campos) campo(c, f, w.t);
+  for (const b of w.brilhos) { const k = limitar((w.t - b.t) / 0.6, 0, 1), g = b.vermelho ? 7 : 1;
+    if (b.luz) { c.globalAlpha = 1 - k; for (let i = 0; i < 5; i++) { const x = b.x + (i - 2) * 13; const g2 = c.createLinearGradient(0, b.y - 90, 0, b.y + 30); g2.addColorStop(0, '#fff0'); g2.addColorStop(0.7, ['#fff', '#ffd6ee', '#fff3b8'][i % 3]); g2.addColorStop(1, '#fff0'); c.fillStyle = g2; c.fillRect(x - 4 * (1 - k), b.y - 90, 8 * (1 - k), 120); } c.globalAlpha = 1; continue; }
+    c.globalAlpha = 1 - k; c.strokeStyle = b.vermelho ? '#ff2f4f' : '#fff'; c.lineWidth = (8 * (1 - k) + 1) * Math.min(4, g); if (b.vermelho) disco(c, b.x, b.y, 60 * (1 - k), '#ff2f4f'); c.beginPath(); c.arc(b.x, b.y, 14 + k * 46 * g, 0, TAU); c.stroke(); for (let i = 0; i < 6; i++) estrela(c, b.x + Math.cos(i * TAU / 6) * k * 52 * g, b.y + Math.sin(i * TAU / 6) * k * 52 * g, 6, i % 2 ? '#ff5fa2' : '#ffd52e', k * 3); c.globalAlpha = 1; }
   if (noite > 0.02 && !o.apagado && !o.soCoisas) {
     c.globalCompositeOperation = 'multiply'; c.globalAlpha = noite * 0.6; c.fillStyle = '#4a4aa8'; c.fillRect(-4000, -4000, w.W + 8000, w.H + 8000);
     c.globalCompositeOperation = 'lighter';
@@ -249,11 +242,12 @@ function desenharPoderes(c, w, t) {
     const y = p.y - p.r - 34; disco(c, p.x, y, 15, '#3a2566'); c.strokeStyle = '#ff3b5c'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.arc(p.x, y, 15, -1.57, -1.57 + TAU * p.azar); c.stroke();
     c.fillStyle = '#fff'; c.font = '16px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('厄', p.x, y + 1);
   }
-  for (const o of [...veiculos(w), ...w.bolas, ...w.tiros]) if (o.praga) {
-    const p = vivos(w).find(q => q.id === o.alvo); if (!p) continue;
-    c.strokeStyle = '#ff2f4f'; c.lineWidth = 4; c.setLineDash([14, 10]); c.lineDashOffset = calmo ? 0 : -t * 90; c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(p.x, p.y); c.stroke(); c.setLineDash([]);
-    c.lineWidth = 5; c.beginPath(); c.arc(p.x, p.y, p.r + 13, 0, TAU); c.stroke();
+  // O azar é um campo: quanto mais cheio, mais forte ele puxa o que está solto.
+  if (w.wou.ativo && semEu(w.wou) && !(w.wou.morto > 0)) for (const p of vivos(w)) if (p.azar > 0.15) {
+    c.strokeStyle = '#3a2566'; c.lineWidth = 3; c.setLineDash([3, 9]); c.globalAlpha = p.azar * 0.8; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(w.wou.x, w.wou.y); c.stroke(); c.setLineDash([]);
+    for (const o of [...veiculos(w), ...w.bolas, ...w.tiros, ...w.cacos]) if (o.praga === p.id && Math.hypot(o.vx, o.vy) > 130) { const d = Math.hypot(p.x - o.x, p.y - o.y); if (d > 620 || d < 1) continue; c.strokeStyle = '#ff2f4f'; c.lineWidth = 5; c.globalAlpha = p.azar; const x = (p.x - o.x) / d, y = (p.y - o.y) / d, l = Math.min(60, d); c.beginPath(); c.moveTo(o.x + x * o.r, o.y + y * o.r); c.lineTo(o.x + x * l, o.y + y * l); c.stroke(); }
   }
+  c.globalAlpha = 1;
 }
 // Dimensão vizinha: as mesmas ruas com outra luz.
 function outraLuz(c, w, k) {
@@ -269,3 +263,57 @@ function miniatura(c, w, quem, luz) {
   if (luz !== undefined) outraLuz(c, w, luz);
 }
 const COR_DE = { jogador: '#d4123c', dio: '#ffb400', mandom: '#8a6fd6', ceu: '#8fd3ff', ger: '#ffcf3d', kq: '#ff7abf', d4c: '#6fb8ff', tusk: '#ff4fb0', wou: '#3a2566', gojo: '#49c8ff' };
+
+// ---------- luta ----------
+const DESENHO_TIRO = {
+  punho(c, s) { c.globalAlpha = 0.35; oval(c, -16, 0, 20, 8, '#fff'); c.globalAlpha = 1; const cor = COR_DE[s.dono] || '#ffb066'; disco(c, 0, 0, 13, TINTA); disco(c, 0, 0, 10.5, cor); c.fillStyle = '#ffffffaa'; for (let i = -1; i < 2; i++) c.fillRect(4, i * 6 - 1.5, 6, 3); },
+  faca(c) { c.fillStyle = TINTA; c.beginPath(); c.moveTo(18, 0); c.lineTo(-4, -6); c.lineTo(-4, 6); c.fill(); c.fillStyle = '#e9f1ff'; c.beginPath(); c.moveTo(15, 0); c.lineTo(-3, -4); c.lineTo(-3, 4); c.fill(); caixa(c, -14, -3.5, 11, 7, 3, '#ffb400'); },
+  bala(c) { c.globalAlpha = 0.4; caixa(c, -44, -2.5, 40, 5, 2, '#ffe37a'); c.globalAlpha = 1; caixa(c, -8, -4.5, 17, 9, 4.5, TINTA); caixa(c, -6, -3, 13, 6, 3, '#ffcf3d'); },
+  raio(c) { c.globalAlpha = 0.5; caixa(c, -40, -3, 40, 6, 3, '#ffcf3d'); c.globalAlpha = 1; estrela(c, 0, 0, 12, TINTA, 0); estrela(c, 0, 0, 9, '#ffcf3d', 0); },
+  pedra(c, s, t) { c.rotate(t * 7); caixa(c, -11, -9, 22, 18, 7, TINTA); caixa(c, -8.5, -6.5, 17, 13, 5, '#b9a9d6'); },
+  chinelo(c, s, t) { c.rotate(t * 12); caixa(c, -14, -7, 28, 14, 7, TINTA); caixa(c, -11.5, -4.5, 23, 9, 4.5, '#3fbfae'); c.strokeStyle = '#ffe37a'; c.lineWidth = 3; c.beginPath(); c.moveTo(1, -5); c.lineTo(8, 0); c.lineTo(1, 5); c.stroke(); },
+  bomba(c, s, t) { disco(c, 0, 0, 13, TINTA); disco(c, 0, 0, 10, '#ff7abf'); disco(c, -3, -4, 3, '#fff'); estrela(c, -14, 0, 6 + Math.sin(t * 30) * 2, '#ffcf3d', t * 9); },
+  energia(c, s, t) { c.globalAlpha = 0.35; disco(c, 0, 0, 19, '#6fb8ff'); c.globalAlpha = 1; disco(c, 0, 0, 11, '#2f6fe0'); disco(c, 0, 0, 6, '#dff2ff'); },
+};
+function barra(c, s, meu) {
+  const max = s.pelo !== undefined ? VIDA_GENTE : VIDA, k = limitar(s.hp / max, 0, 1), l = meu ? 62 : 46, y = s.y + s.r + 11;
+  caixa(c, s.x - l / 2 - 2.5, y - 2.5, l + 5, meu ? 13 : 10, 6, TINTA); caixa(c, s.x - l / 2, y, l, meu ? 8 : 5, 3, '#fff6fa');
+  if (k > 0.03) caixa(c, s.x - l / 2, y, l * k, meu ? 8 : 5, 3, k > 0.5 ? '#3fbf6f' : k > 0.25 ? '#ffb52e' : '#ef3f63');
+}
+// Quem morreu vira uma alminha até renascer.
+function alma(c, s, t) {
+  const sobe = calmo ? 20 : (RENASCE - s.morto) * 13, y = s.y - sobe, r = s.r * 0.85;
+  c.save(); c.globalAlpha = 0.35 + 0.45 * limitar(s.morto / RENASCE, 0, 1); c.translate(s.x + (calmo ? 0 : Math.sin(t * 2.5) * 8), y);
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.lineTo(r, r); for (let i = 3; i >= -3; i--) c.lineTo(i * r / 3, r + (i % 2 ? 7 : -1)); c.fill();
+  oval(c, 0, -r * 1.35, r * 0.6, r * 0.18, '#ffcf3d'); oval(c, 0, -r * 1.35, r * 0.4, r * 0.09, '#fff'); rosto(c, r, 0, 0, t, { tonto: true, pisca: false }); c.restore();
+}
+// Love Train: cortina de luz em volta do D4C, vão atrás de vão.
+function loveTrain(c, s, t) {
+  const m = calmo ? 0 : t, n = 26;
+  c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(s.x, s.y, 20, s.x, s.y, LUZ + 14); g.addColorStop(0, '#fff3b800'); g.addColorStop(0.8, '#ffd6ee44'); g.addColorStop(1, '#fff0'); c.fillStyle = g; c.fillRect(s.x - 120, s.y - 120, 240, 240); c.restore();
+  for (let i = 0; i < n; i++) {
+    const a = i * TAU / n + m * 0.25, x = s.x + Math.cos(a) * LUZ, y = s.y + Math.sin(a) * LUZ * 0.86, h = 70 + 34 * Math.sin(i * 2.4 + m * 3), l = 7 + 3 * Math.sin(i * 1.7 + m * 2);
+    const f = c.createLinearGradient(0, y - h, 0, y + 6); f.addColorStop(0, '#fff0'); f.addColorStop(0.75, ['#ffffffdd', '#ffd6eedd', '#fff3b8dd', '#cfe8ffdd'][i % 4]); f.addColorStop(1, '#ffffff66');
+    c.fillStyle = f; c.fillRect(x - l / 2, y - h, l, h + 6);
+    if (i % 4 === 0) estrela(c, x, y - h * 0.55, 4 + 2 * Math.sin(m * 4 + i), '#fff', m);
+  }
+}
+function campo(c, f, t) {
+  const m = calmo ? 0 : t, k = Math.min(1, f.vida * 2);
+  if (f.tipo === 'vazio') {
+    const R = ALCANCE_VAZIO * Math.min(1, (4 - f.vida) * 4 + 0.15) * k;
+    c.save(); c.beginPath(); c.arc(f.x, f.y, R, 0, TAU); c.clip(); c.globalAlpha = 0.8; c.fillStyle = '#0b0820'; c.fillRect(f.x - R, f.y - R, R * 2, R * 2); c.globalAlpha = 1;
+    for (let i = 0; i < 90; i++) { const a = acaso(i) * TAU, d = ((acaso(i + 200) + m * 0.12) % 1) * ALCANCE_VAZIO; disco(c, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, 1 + acaso(i + 400) * 3, ['#fff', '#7fe3ff', '#d6b8ff'][i % 3]); }
+    c.strokeStyle = '#fff'; c.lineWidth = 3; for (let i = 0; i < 3; i++) { c.globalAlpha = 0.5 - i * 0.13; c.beginPath(); c.arc(f.x, f.y, 60 + i * 26, 0, TAU); c.stroke(); }
+    c.restore(); c.strokeStyle = '#7fe3ff'; c.lineWidth = 6; c.beginPath(); c.arc(f.x, f.y, R, 0, TAU); c.stroke(); return;
+  }
+  if (f.tipo === 'vermelho') {
+    if (f.atraso > 0) return;
+    if (!(f.voa > 0)) { c.globalAlpha = k; c.strokeStyle = '#ff2f4f'; for (let i = 0; i < 10; i++) { const a = i * TAU / 10, q = 1 - f.vida / 0.32; c.lineWidth = 12 * (1 - q) + 2; c.beginPath(); c.moveTo(f.x + Math.cos(a) * 330 * q * 0.5, f.y + Math.sin(a) * 330 * q * 0.5); c.lineTo(f.x + Math.cos(a) * 330 * q, f.y + Math.sin(a) * 330 * q); c.stroke(); } c.globalAlpha = 1; }
+    c.globalAlpha = 0.4; disco(c, f.x, f.y, 30, '#ff3b5c'); c.globalAlpha = 1; disco(c, f.x, f.y, 19, '#d4123c'); disco(c, f.x, f.y, 11, '#ff8aa0'); disco(c, f.x, f.y, 5, '#fff'); return;
+  }
+  // Azul: anéis do espaço caindo para dentro.
+  c.strokeStyle = '#4aa8ff'; for (let i = 0; i < 6; i++) { const q = 1 - ((i / 6 + m * 0.7) % 1); c.globalAlpha = (1 - q) * 0.7 * k; c.lineWidth = 2 + 4 * (1 - q); c.beginPath(); c.arc(f.x, f.y, ALCANCE_AZUL * q * q, 0, TAU); c.stroke(); }
+  c.globalAlpha = k; for (let i = 0; i < 4; i++) espiral(c, f.x, f.y, 120, m * 5 + i * TAU / 4, '#8fd0ff', 4);
+  disco(c, f.x, f.y, 34, '#1f5fe0'); disco(c, f.x, f.y, 23, '#6fb8ff'); disco(c, f.x, f.y, 10, '#fff'); c.globalAlpha = 1;
+}
