@@ -3,26 +3,31 @@
 <head>
 <meta charset="utf-8">
 <title>Experimento temporal</title>
-<meta name="claude:search" content="Experimento interativo sobre Stands de tempo de JoJo. Uma bolinha King Crimson anda por um mapa fofo em cores de doce, prevê o futuro com uma aura e apaga o tempo, quebrando o mundo em cacos. Um relógio e uma segunda tela mostram o que os outros percebem. Simulador, sandbox, jogo de poderes temporais.">
+<meta name="claude:search" content="Experimento interativo sobre Stands de tempo de JoJo. Num mapa fofo em cores de doce, a bolinha King Crimson prevê o futuro e apaga o tempo, e a bolinha The World (Za Warudo) para o tempo. Dá para cruzar os poderes e ver quanto tempo cada um viveu. Simulador, sandbox, jogo de poderes temporais.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Mochiy+Pop+One&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <p id="outros">Para os outros<b id="relogio2">00:00,0</b></p>
+  <button id="trocar" type="button" class="jogador" aria-label="Trocar de bolinha"><i></i><span>Trocar <kbd>C</kbd><b id="quem">King Crimson</b></span></button>
   <div id="relogio" role="timer" aria-label="Relógio do experimento">00:00,0</div>
   <details id="ajustes">
     <summary>Ajustes</summary>
     <div>
       <label for="duracao">Tempo apagado <output id="duracaoV"></output></label>
       <input id="duracao" type="range" min="2" max="10" step="1" value="6">
+      <label for="parada">Tempo parado <output id="paradaV"></output></label>
+      <input id="parada" type="range" min="2" max="9" step="1" value="5">
       <label for="alcance">Alcance da previsão <output id="alcanceV"></output></label>
       <input id="alcance" type="range" min="1" max="10" step="1" value="3">
+      <label for="regra">Se os poderes se cruzarem</label>
+      <select id="regra"><option value="primeiro">Vale quem usou primeiro</option><option value="jogador">King Crimson vence</option><option value="dio">The World vence</option></select>
       <button id="reiniciar" type="button">Recomeçar</button>
     </div>
   </details>
   <div id="linha" role="img" aria-label="Último minuto; os buracos são o tempo apagado"></div>
+  <div id="vivido"><p>Tempo vivido</p><p>King Crimson<b id="v-jogador">00:00,0</b></p><p>The World<b id="v-dio">00:00,0</b></p><p>Outros<b id="v-outros">00:00,0</b></p></div>
   <p id="aviso"></p>
 </header>
 <main id="palco"><canvas id="mapa" aria-label="Mapa do experimento"></canvas></main>
@@ -31,14 +36,15 @@
 <div id="poderes">
   <button id="prever" type="button" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16Q16 3 29 16Q16 29 3 16Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg><span>Prever <kbd>Q</kbd></span></button>
   <button id="apagar" type="button" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 4L13 13L19 17L14 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg><span id="apagarT">Apagar <kbd>Espaço</kbd></span></button>
+  <button id="parar" type="button" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12.5 11V21M19.5 11V21" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span id="pararT">Parar <kbd>E</kbd></span></button>
 </div>
 <div id="entrada">
   <section>
     <canvas id="retrato" width="440" height="300" aria-hidden="true"></canvas>
-    <h1>King Crimson</h1>
-    <p><b>Prever</b> mostra uma aura com o futuro de cada coisa.</p>
-    <p><b>Apagar</b> quebra o tempo. O mundo segue o destino dele, e só a bolinha anda livre.</p>
-    <p id="teclas">WASD ou setas movem. Q prevê, Espaço apaga.</p>
+    <h1>Stands do tempo</h1>
+    <p><b>King Crimson</b> prevê o futuro e apaga o tempo: o mundo segue o destino dele, e só ele anda livre.</p>
+    <p><b>The World</b> para o tempo: só ele se mexe, e o que ele empurra só sai voando depois.</p>
+    <p id="teclas">WASD ou setas movem. C troca de bolinha.</p>
     <p id="toque">Arraste no direcional ou no mapa para mover.</p>
     <button id="entrar" type="button">Entrar no experimento</button>
   </section>

@@ -15,6 +15,7 @@ function criarMundo(W, H) {
   const w = {
     W, H, t: 0, semente: 1986, proximoId: 1,
     jogador: { id: 'jogador', x: W / 2, y: H / 2, vx: 0, vy: 0, r: 22, tonto: 0, solido: true, golpes: 0 },
+    dio: { id: 'dio', x: W * 0.66, y: H * 0.87, vx: 0, vy: 0, r: 22, tonto: 0, solido: true, golpes: 0 },
     canhao: { x: m, y: m, r: 34, ang: 0.8, recarga: 3 },
     fixos: [
       { tipo: 'planta', x: W - m, y: m, r: 30 },
@@ -38,8 +39,20 @@ function criarMundo(W, H) {
     novoDestino(w, p);
     w.pessoas.push(p);
   }
+  for (const s of stands(w)) novoDestino(w, s);
   posicionarCarrinho(w);
   return w;
+}
+
+const stands = w => [w.jogador, w.dio];
+const maisPerto = (w, o) => stands(w).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0];
+
+// Passeio de quem não está sendo controlado.
+function passear(w, s, dt) {
+  const dx = s.dx - s.x, dy = s.dy - s.y, d = Math.hypot(dx, dy);
+  s.prazo -= dt;
+  if (d < 12 || s.prazo < 0) { novoDestino(w, s); return { x: 0, y: 0 }; }
+  return { x: dx / d * 0.45, y: dy / d * 0.45 };
 }
 
 function novoDestino(w, p) {
@@ -87,20 +100,22 @@ function mover(o, dir, dt, W, H) {
   o.y = limitar(o.y + o.vy * dt, o.r, H - o.r);
 }
 
-function golpear(w, nx, ny) {
-  const j = w.jogador;
+function golpear(j, nx, ny) {
   if (j.tonto > 0) return;
   j.vx = nx * 520; j.vy = ny * 520; j.tonto = 0.5; j.golpes++;
 }
 
-// Avança o mundo um passo. `dir` é a direção do corpo da bolinha neste mundo.
-function passo(w, dir, dt = DT) {
+// Avança o mundo um passo. `dirs` tem a direção de cada Stand; null deixa passear.
+function passo(w, dirs, dt = DT) {
   w.t += dt;
-  const j = w.jogador;
-  j.tonto = Math.max(0, j.tonto - dt);
-  mover(j, dir, dt, w.W, w.H);
   const obstaculos = [...w.fixos, w.canhao];
-  if (j.solido) for (const f of obstaculos) separar(j, f);
+  for (const j of stands(w)) {
+    j.tonto = Math.max(0, j.tonto - dt);
+    mover(j, dirs[j.id] || passear(w, j, dt), dt, w.W, w.H);
+    if (j.solido) for (const f of obstaculos) separar(j, f);
+  }
+  const solidos = stands(w).filter(j => j.solido);
+  if (solidos.length === 2) separar(w.dio, w.jogador);
 
   const c = w.carrinho, parada = Math.atan2(w.trilho.rx, w.trilho.ry);
   const falta = ((parada - c.a) % 6.2832 + 6.2832) % 6.2832;
@@ -114,7 +129,7 @@ function passo(w, dir, dt = DT) {
     b.vx *= nv / v; b.vy *= nv / v;
     b.x += b.vx * dt; b.y += b.vy * dt;
     for (const f of [...obstaculos, c]) { const n = separar(b, f); if (n) rebater(b, n); }
-    if (j.solido) { const n = separar(b, j); if (n) rebater(b, n, j.vx, j.vy); }
+    for (const j of solidos) { const n = separar(b, j); if (n) rebater(b, n, j.vx, j.vy); }
     dentroDoMapa(w, b, true);
   }
   for (let i = 0; i < w.bolas.length; i++) for (let k = i + 1; k < w.bolas.length; k++) {
@@ -130,14 +145,14 @@ function passo(w, dir, dt = DT) {
     const dx = p.dx - p.x, dy = p.dy - p.y, d = Math.hypot(dx, dy);
     if (d < 6 || p.prazo < 0) { p.espera -= dt; if (p.espera < 0) novoDestino(w, p); }
     else if (!p.confusa) { p.x += dx / d * 62 * dt; p.y += dy / d * 62 * dt; }
-    const perto = Math.hypot(j.x - p.x, j.y - p.y) < 270;
+    const j = maisPerto(w, p), perto = Math.hypot(j.x - p.x, j.y - p.y) < 270;
     p.olhar = perto ? Math.atan2(j.y - p.y, j.x - p.x) : Math.atan2(dy, dx);
     for (const f of [...obstaculos, c]) separar(p, f);
-    if (j.solido) separar(p, j);
+    for (const j of solidos) separar(p, j);
     dentroDoMapa(w, p);
   }
 
-  const k = w.canhao, quer = Math.atan2(j.y - k.y, j.x - k.x);
+  const k = w.canhao, mira = maisPerto(w, k), quer = Math.atan2(mira.y - k.y, mira.x - k.x);
   const dif = Math.atan2(Math.sin(quer - k.ang), Math.cos(quer - k.ang));
   k.ang += limitar(dif, -2.6 * dt, 2.6 * dt);
   k.recarga -= dt;
@@ -148,26 +163,50 @@ function passo(w, dir, dt = DT) {
   }
   w.tiros = w.tiros.filter(s => {
     s.x += s.vx * dt; s.y += s.vy * dt;
-    if (j.solido && Math.hypot(s.x - j.x, s.y - j.y) < s.r + j.r) { golpear(w, s.vx / 330, s.vy / 330); return false; }
+    for (const j of solidos) if (Math.hypot(s.x - j.x, s.y - j.y) < s.r + j.r) { golpear(j, s.vx / 330, s.vy / 330); return false; }
     if (w.fixos.some(f => Math.hypot(s.x - f.x, s.y - f.y) < s.r + f.r)) return false;
     return s.x > -20 && s.y > -20 && s.x < w.W + 20 && s.y < w.H + 20;
   });
 
-  if (j.solido) {
+  for (const j of solidos) {
     const n = separar(j, c);
-    if (n) golpear(w, n.x, n.y);
+    if (n) golpear(j, n.x, n.y);
     dentroDoMapa(w, j);
   }
 }
 
-const moveis = w => [w.jogador, w.carrinho, ...w.bolas, ...w.pessoas, ...w.tiros];
+// Tempo parado: só o The World anda, e o relógio do mundo não avança. Ele pode
+// empurrar as coisas; o impulso fica guardado nelas até o tempo voltar.
+function passoParado(w, dir, dt = DT) {
+  const d = w.dio, j = w.jogador;
+  d.tonto = Math.max(0, d.tonto - dt);
+  mover(d, dir || passear(w, d, dt), dt, w.W, w.H);
+  for (const f of [...w.fixos, w.canhao, w.carrinho]) separar(d, f);
+  const tocar = (o, forca) => {
+    const n = separar(o, d);
+    if (!n) return null;
+    dentroDoMapa(w, o);
+    if (forca) { o.vx = n.x * forca; o.vy = n.y * forca; }
+    separar(d, o);
+    return n;
+  };
+  for (const b of w.bolas) tocar(b, 300);
+  for (const s of w.tiros) tocar(s, 330);
+  for (const p of w.pessoas) tocar(p);
+  if (j.solido) { const n = tocar(j); if (n) golpear(j, n.x, n.y); }
+  dentroDoMapa(w, d);
+}
+
+const moveis = w => [w.jogador, w.dio, w.carrinho, ...w.bolas, ...w.pessoas, ...w.tiros];
 
 // Previsão: copia o mundo e deixa a cópia correr na frente.
-function prever(w, dir, segundos) {
+// `parado` é quanto falta de um tempo parado que faz parte do destino.
+function prever(w, dirs, segundos, parado = 0) {
   const f = clonar(w), rastros = {}, golpes = f.jogador.golpes, n = Math.round(segundos / DT);
   let impacto = null;
+  for (; parado > 1e-6; parado -= DT) passoParado(f, dirs.dio);
   for (let i = 0; i <= n; i++) {
-    if (i) passo(f, dir);
+    if (i) passo(f, dirs);
     if (!impacto && f.jogador.golpes > golpes) impacto = { x: f.jogador.x, y: f.jogador.y, em: i * DT };
     if (i % 6 === 0 || i === n) for (const o of moveis(f)) (rastros[o.id] ||= { r: o.r, pontos: [] }).pontos.push({ x: o.x, y: o.y, i });
   }
@@ -175,20 +214,39 @@ function prever(w, dir, segundos) {
 }
 
 function criarExperimento(W, H) {
-  return { mundo: criarMundo(W, H), real: null, memoria: null, resta: 0, total: 0, destino: null, recarga: 0, apagado: 0, cortes: [] };
+  return {
+    mundo: criarMundo(W, H), escolhido: 'jogador',
+    regra: 'primeiro', // quem ganha quando os poderes se cruzam: primeiro, jogador ou dio
+    real: null, resta: 0, destino: null, recarga: 0, cortes: [],
+    parado: 0, recargaParar: 0, pausas: [],
+    memoria: null, vivido: { jogador: 0, dio: 0, outros: 0 },
+  };
+}
+
+// The World só fica livre no tempo parado se este não estiver dentro de um tempo apagado.
+const dioLivre = e => e.parado > 0 && (!e.real || e.regra === 'dio');
+const controlado = e => dioLivre(e) ? 'dio' : e.real ? 'jogador' : e.escolhido;
+const direcoes = (e, dir) => ({ jogador: null, dio: null, [e.escolhido]: { x: dir.x, y: dir.y } });
+const lembrar = e => { e.memoria ||= clonar(e.mundo); };
+function esquecer(e) {
+  if (e.real || e.parado > 0) return;
+  e.memoria = null;
+  for (const p of e.mundo.pessoas) p.confusa = 1.8;
 }
 
 // No tempo apagado, o corpo "destinado" segue no mundo com o último movimento,
 // e a bolinha de verdade (`real`) sai da simulação: nada a toca, ela não toca em nada.
 function apagarTempo(e, dir, segundos) {
   if (e.real || e.recarga > 0) return false;
+  if (e.parado > 0 && e.regra !== 'jogador') return false; // King Crimson está parado
   const j = e.mundo.jogador;
-  e.memoria = clonar(e.mundo);
+  lembrar(e);
   e.real = { x: j.x, y: j.y, vx: j.vx, vy: j.vy, r: j.r, tonto: 0 };
-  e.destino = { x: dir.x, y: dir.y };
+  e.destino = direcoes(e, dir);
   j.solido = false;
-  e.resta = e.total = segundos;
-  e.cortes.push({ de: e.mundo.t, ate: e.mundo.t });
+  e.resta = segundos;
+  e.cortes.push({ de: e.mundo.t, ate: e.mundo.t, dur: 0 });
+  if (e.parado > 0) soltarTempo(e); // o tempo parado é apagado junto
   return true;
 }
 
@@ -196,24 +254,51 @@ function devolverTempo(e) {
   if (!e.real) return;
   const j = e.mundo.jogador;
   Object.assign(j, { x: e.real.x, y: e.real.y, vx: e.real.vx, vy: e.real.vy, tonto: 0, solido: true });
-  for (const p of e.mundo.pessoas) p.confusa = 1.8;
-  e.real = e.memoria = e.destino = null;
+  e.real = e.destino = null;
   e.resta = 0;
   e.recarga = RECARGA;
+  if (e.parado > 0 && e.regra === 'jogador') soltarTempo(e);
+  esquecer(e);
+}
+
+function pararTempo(e, segundos) {
+  if (e.parado > 0 || e.recargaParar > 0) return false;
+  lembrar(e);
+  e.parado = segundos;
+  e.pausas.push({ em: e.mundo.t, dur: 0, apagada: !!e.real && e.regra !== 'dio' });
+  return true;
+}
+
+function soltarTempo(e) {
+  if (!(e.parado > 0)) return;
+  e.parado = 0;
+  e.recargaParar = RECARGA;
+  esquecer(e);
 }
 
 function avancar(e, dir) {
-  if (!e.real) {
-    e.recarga = Math.max(0, e.recarga - DT);
-    passo(e.mundo, dir);
-    return;
+  const livre = dioLivre(e), parado = e.parado > 0, v = e.vivido;
+  if (livre) v.dio += DT;
+  else if (e.real) v.jogador += DT;
+  else { v.jogador += DT; v.dio += DT; v.outros += DT; }
+
+  if (parado) {
+    passoParado(e.mundo, livre ? dir : e.destino.dio);
+    e.pausas[e.pausas.length - 1].dur += DT;
+  } else {
+    if (!e.real) e.recarga = Math.max(0, e.recarga - DT);
+    e.recargaParar = Math.max(0, e.recargaParar - DT);
+    passo(e.mundo, e.real ? e.destino : direcoes(e, dir));
   }
-  passo(e.mundo, e.destino);
-  mover(e.real, dir, DT, e.mundo.W, e.mundo.H);
-  e.resta -= DT;
-  e.apagado += DT;
-  e.cortes[e.cortes.length - 1].ate = e.mundo.t;
-  if (e.resta <= 1e-6) devolverTempo(e);
+  const apagando = e.real && !livre;
+  if (apagando) {
+    mover(e.real, dir, DT, e.mundo.W, e.mundo.H);
+    const c = e.cortes[e.cortes.length - 1];
+    c.ate = e.mundo.t; c.dur += DT;
+    e.resta -= DT;
+  }
+  if (parado && (e.parado -= DT) <= 1e-6) { e.parado = 1; soltarTempo(e); }
+  if (apagando && e.resta <= 1e-6) devolverTempo(e);
 }
 
-if (typeof module !== 'undefined') module.exports = { DT, RECARGA, criarExperimento, avancar, apagarTempo, devolverTempo, prever, clonar, moveis };
+if (typeof module !== 'undefined') module.exports = { DT, RECARGA, criarExperimento, avancar, apagarTempo, devolverTempo, pararTempo, soltarTempo, controlado, prever, clonar, moveis };

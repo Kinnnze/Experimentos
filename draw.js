@@ -64,6 +64,68 @@ function kingCrimson(c, x, y, r, vx, vy, t, o = {}) {
   c.restore();
 }
 
+function coracao(c, x, y, r, cor) {
+  c.fillStyle = cor; c.beginPath(); c.moveTo(x, y + r);
+  c.bezierCurveTo(x - r * 1.7, y - r * 0.2, x - r * 0.8, y - r * 1.3, x, y - r * 0.4);
+  c.bezierCurveTo(x + r * 0.8, y - r * 1.3, x + r * 1.7, y - r * 0.2, x, y + r); c.fill();
+}
+
+// The World em versão bolinha: dourado, tanques nas costas, faixa e corações verdes.
+function theWorld(c, x, y, r, vx, vy, t, o = {}) {
+  const v = Math.hypot(vx, vy), k = calmo ? 0 : Math.min(v / 235, 1.3), ang = Math.atan2(vy, vx);
+  const pulo = calmo ? 0 : k > 0.1 ? Math.abs(Math.sin(t * 11)) * r * 0.16 * k : Math.sin(t * 2.6 + 1) * r * 0.04;
+  const dx = v > 8 ? vx / v : 0, dy = v > 8 ? vy / v : 0;
+  sombra(c, x, y, r);
+  c.save(); c.translate(x, y - pulo);
+  c.rotate(ang); c.scale(1 + k * 0.1, 1 - k * 0.08); c.rotate(-ang);
+  for (const s of [-1, 1]) { caixa(c, s * r * 0.86 - r * 0.27, -r * 0.95, r * 0.54, r * 1.1, r * 0.25, TINTA); caixa(c, s * r * 0.86 - r * 0.19, -r * 0.87, r * 0.38, r * 0.94, r * 0.18, '#fff'); caixa(c, s * r * 0.86 - r * 0.19, -r * 0.6, r * 0.38, r * 0.14, 0, '#1fb573'); }
+  disco(c, 0, 0, r * 1.07, TINTA); disco(c, 0, 0, r, '#ffb400');
+  c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip();
+  oval(c, 0, -r * 0.95, r * 0.95, r * 0.5, '#ffe56b');
+  oval(c, dx * r * 0.2, r * 0.2 + dy * r * 0.14, r * 0.8, r * 0.56, '#fff0b3');
+  c.strokeStyle = '#1fb573'; c.lineWidth = r * 0.2; c.beginPath(); c.ellipse(dx * r * 0.14, -r * 0.05 + dy * r * 0.1, r * 1.05, r * 0.42, 0, Math.PI, TAU); c.stroke();
+  oval(c, -r * 0.4, -r * 0.74, r * 0.24, r * 0.1, '#ffffffcc', -0.6);
+  c.restore();
+  coracao(c, dx * r * 0.14, -r * 0.5 + dy * r * 0.1, r * 0.27, TINTA); coracao(c, dx * r * 0.14, -r * 0.51 + dy * r * 0.1, r * 0.19, '#35e08f');
+  c.save(); c.translate(0, r * 0.2);
+  rosto(c, r * 0.95, dx, dy, t, { olho: '#c4102f', bochecha: '#ff8a4c99', surpresa: o.tonto, bravo: !o.tonto, fase: 1.7 });
+  if (!o.tonto) { const px = dx * r * 0.19 + r * 0.06, py = dy * r * 0.15 + r * 0.27; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(px - r * 0.05, py); c.lineTo(px + r * 0.06, py); c.lineTo(px + r * 0.01, py + r * 0.13); c.fill(); }
+  c.restore(); c.restore();
+}
+
+// Tira a cor de tudo o que já foi desenhado, dentro ou fora de um círculo.
+function recorte(c, W, H, x, y, r, dentro, f) {
+  c.save(); c.beginPath(); if (!dentro) c.rect(0, 0, W, H);
+  c.arc(x, y, Math.max(0, r), 0, TAU, !dentro); c.clip(); f(); c.restore();
+}
+function semCor(c, W, H) {
+  c.save();
+  c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'multiply'; c.fillStyle = '#a9b4ee'; c.fillRect(0, 0, W, H);
+  c.restore();
+}
+function negativo(c, W, H) { c.save(); c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.restore(); }
+
+// k de 0 a 1: a esfera cresce em negativo e, ao recolher, deixa o mundo sem cor.
+function esferaParando(c, W, H, x, y, k) {
+  const R = Math.hypot(W, H), r = R * (k < 0.5 ? k * 2 : 2 - k * 2);
+  if (k >= 0.5) recorte(c, W, H, x, y, r, false, () => semCor(c, W, H));
+  recorte(c, W, H, x, y, r, true, () => negativo(c, W, H));
+  c.strokeStyle = '#ffdf7e'; c.lineWidth = 9; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+}
+function esferaVoltando(c, W, H, x, y, k) {
+  const r = Math.hypot(W, H) * k;
+  recorte(c, W, H, x, y, r, false, () => semCor(c, W, H));
+  c.strokeStyle = '#fff'; c.lineWidth = 9 * (1 - k); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+}
+
+function grito(c, W, H, texto, k) {
+  const s = calmo ? 1 : 1 + Math.max(0, 0.2 - k) * 4;
+  c.save(); c.globalAlpha = Math.min(1, (1 - k) * 4); c.translate(W / 2, H * 0.24); c.rotate(-0.06); c.scale(s, s);
+  c.font = Math.min(W * 0.115, 76) + 'px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.strokeStyle = TINTA; c.lineWidth = 16; c.strokeText(texto, 0, 0); c.fillStyle = '#ffd52e'; c.fillText(texto, 0, 0); c.restore();
+}
+
 const pisos = {};
 function piso(W, H) {
   const chave = W + 'x' + H;
@@ -200,6 +262,8 @@ function desenharMundo(c, w, o = {}) {
   ];
   const j = w.jogador;
   if (!o.semJogador) itens.push([j.y, () => kingCrimson(c, j.x, j.y, j.r, j.vx, j.vy, w.t, { tonto: j.tonto > 0 })]);
+  const d = w.dio;
+  if (!o.semDio) itens.push([d.y, () => theWorld(c, d.x, d.y, d.r, d.vx, d.vy, w.t, { tonto: d.tonto > 0 })]);
   itens.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
   for (const s of w.tiros) tiro(c, s, w.t);
 }
@@ -209,7 +273,7 @@ function desenharPrevisao(c, p, t, apagado) {
   c.lineCap = c.lineJoin = 'round';
   for (const [id, { r, pontos }] of Object.entries(p.rastros)) {
     if (apagado && id === 'jogador') continue;
-    const meu = id === 'jogador', cor = meu ? '#ff2f7e' : id.startsWith('tiro') ? '#ff3b1f' : apagado ? '#ffd9e6' : '#8a3cff', u = pontos[pontos.length - 1];
+    const meu = id === 'jogador', cor = meu ? '#ff2f7e' : id.startsWith('tiro') ? '#ff3b1f' : id === 'dio' ? '#d98200' : apagado ? '#ffd9e6' : '#8a3cff', u = pontos[pontos.length - 1];
     c.strokeStyle = cor; c.globalAlpha = 0.65; c.lineWidth = meu ? 5 : 3; c.setLineDash([2, 9]); c.lineDashOffset = calmo ? 0 : -t * 30;
     c.beginPath(); pontos.forEach(q => c.lineTo(q.x, q.y)); c.stroke(); c.setLineDash([]);
     for (const q of pontos) if (q.i && q.i % 30 === 0) { c.globalAlpha = 0.1 + 0.16 * (1 - q.i / p.passos); disco(c, q.x, q.y, r, cor); }
@@ -239,9 +303,9 @@ function desenharDestino(c, j, t, W, H) {
   c.fillStyle = '#fff'; c.font = '16px ' + FONTE; c.textAlign = 'center'; c.fillText('destino', limitar(j.x, 40, W - 40), j.y + j.r + (j.y > H - 60 ? -58 : 26));
 }
 
-function ameaca(c, x, y, t) {
+function ameaca(c, x, y, t, letra = 'ゴ') {
   c.fillStyle = '#ffdf7e'; c.strokeStyle = '#7a0f3a'; c.lineWidth = 6; c.lineJoin = 'round'; c.textAlign = 'center';
-  [[-52, -34, 30], [-78, 4, 23], [54, -40, 26]].forEach(([dx, dy, s], i) => { c.font = s + 'px ' + FONTE; const q = calmo ? 0 : Math.sin(t * 9 + i * 2) * 2.5; c.strokeText('ゴ', x + dx + q, y + dy); c.fillText('ゴ', x + dx + q, y + dy); });
+  [[-52, -34, 30], [-78, 4, 23], [54, -40, 26]].forEach(([dx, dy, s], i) => { c.font = s + 'px ' + FONTE; const q = calmo ? 0 : Math.sin(t * 9 + i * 2) * 2.5; c.strokeText(letra, x + dx + q, y + dy); c.fillText(letra, x + dx + q, y + dy); });
 }
 
 // Quebra a imagem `fonte` em triângulos. k: 0 inteira, 1 toda espalhada.
