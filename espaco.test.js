@@ -12,7 +12,7 @@ function vazio(...ficam) {
   Object.assign(w.carrinho, { fora: true, solto: true, x: -9999, y: -9999, vx: 0, vy: 0 });
   return e;
 }
-const por = (o, x, y) => Object.assign(o, { x, y, vx: 0, vy: 0, tonto: 0 });
+const por = (o, x, y) => Object.assign(o, { x, y, z: 0, vx: 0, vy: 0, vz: 0, ar: false, tonto: 0 });
 
 test('cidade: ninguém fica dentro de prédio, e a visão acerta com tudo funcionando', () => {
   const e = novo();
@@ -23,7 +23,7 @@ test('cidade: ninguém fica dentro de prédio, e a visão acerta com tudo funcio
     const q = p.rastros[o.id]?.pontos.at(-1);
     if (q) assert.ok(Math.hypot(o.x - q[0], o.y - q[1]) < 1e-6, o.id);
   }
-  correr(e, direita, 20, () => { for (const o of S.moveis(e.mundo)) assert.ok(!temPredio(e.mundo, o.x, o.y), o.id); });
+  correr(e, direita, 20, () => { for (const o of S.moveis(e.mundo)) assert.ok(!temPredio(e.mundo, o.x, o.y, (o.z || 0) + o.r), o.id); });
 });
 
 test('parede: bola devagar quica, bola rápida abre caminho', () => {
@@ -170,7 +170,7 @@ test('Love Train: soco, bala, carro e explosão vão para outra pessoa; o ACT 4 
   w.jogador.longe = true; w.jogador.solido = false;
   const arruma = () => { por(w.d4c, 1720, 960); por(w.dio, 1450, 960); por(w.tusk, 1720, 300); por(w.kq, 2300, 300); for (const i of ['dio', 'tusk', 'kq']) { doeu ||= w[i].hp < 100 || w[i].mortes > 0; Object.assign(w[i], { hp: 100, morto: 0, roda: 0 }); } };
   arruma(); S.alternarTrem(e);
-  const jogar = (tipo, m, v, r) => w.tiros.push({ id: 'x' + id++, tipo, dono: 'dio', x: 1560, y: 960, vx: v, vy: 0, r, m, vida: 2 });
+  const jogar = (tipo, m, v, r) => w.tiros.push({ id: 'x' + id++, tipo, dono: 'dio', x: 1560, y: 960, z: 16, vx: v, vy: 0, vz: 70, r, m, vida: 2 });
   for (let k = 0; k < 24; k++) { arruma(); jogar(k % 2 ? 'bala' : 'faca', 0.3, 1200, 6); correr(e, parada, 0.5); }
   w.carros = [{ id: 'carro0', via: 1, solto: true, a: 0, v: 0, base: 0, x: 1520, y: 960, ang: 0, vx: 900, vy: 0, r: 26, m: 14, cor: 1, hp: 130 }];
   arruma(); correr(e, parada, 0.4);
@@ -186,7 +186,7 @@ test('as leis se misturam: Infinito contra tudo ao mesmo tempo', () => {
   const e = vazio('gojo', 'dio', 'kq', 'wou'), w = e.mundo; e.escolhido = 'gojo';
   por(w.gojo, 1720, 960); w.gojo.infinito = true; w.wou.ativo = true;
   for (let i = 0; i < 240; i++) {
-    if (i % 12 === 0) for (const tipo of ['faca', 'bomba', 'bala', 'unha']) { const a = i * 0.7 + tipo.length; w.tiros.push({ id: `x${i}${tipo}`, tipo, dono: 'kq', x: 1720 + Math.cos(a) * 260, y: 960 + Math.sin(a) * 260, vx: -Math.cos(a) * 900, vy: -Math.sin(a) * 900, r: 7, m: 0.4, vida: 2, lado: 1, resta: 260 }); }
+    if (i % 12 === 0) for (const tipo of ['faca', 'bomba', 'bala', 'unha']) { const a = i * 0.7 + tipo.length; w.tiros.push({ id: `x${i}${tipo}`, tipo, dono: 'kq', x: 1720 + Math.cos(a) * 260, y: 960 + Math.sin(a) * 260, z: 16, vz: 140, vx: -Math.cos(a) * 900, vy: -Math.sin(a) * 900, r: 7, m: 0.4, vida: 2, lado: 1, resta: 260 }); }
     if (i === 60) S.pararTempo(e, 1);
     w.gojo.azar = 1; S.avancar(e, direita);
   }
@@ -256,4 +256,70 @@ test('visão da rua: apagar ou parar o tempo é um teleporte de um instante', ()
   const e = novo(); correr(e, parada, 7);
   S.apagarTempo(e, direita, 5); S.pararTempo(e, 5); S.saltar(e, direita);
   assert.ok(!e.real && !e.parado && e.eventos.some(v => v.tipo === 'colapso'));
+});
+
+// ---------- três dimensões ----------
+test('peso: a queda dura √(2h/g), e o pulo sobe v²/2g', () => {
+  const e = vazio('jogador'), w = e.mundo, j = w.jogador;
+  por(j, 1720, 960); j.z = 490; j.ar = true;
+  let n = 0; while (j.z > 0 && n++ < 200) S.avancar(e, parada);
+  assert.ok(Math.abs(n * S.DT - Math.sqrt(2 * 490 / GRAV)) < 0.04, String(n * S.DT));
+  j.tonto = 0; let alto = 0; S.avancar(e, { ...parada, pulo: true }); correr(e, parada, 1, () => { alto = Math.max(alto, j.z); });
+  assert.ok(Math.abs(alto - PULO ** 2 / 2 / GRAV) < 6 && j.z === 0, String(alto));
+});
+
+test('queda: as pernas aguentam 2 metros, 6 metros machucam', () => {
+  for (const [h, doi] of [[200, false], [600, true]]) {
+    const e = vazio('jogador'), j = e.mundo.jogador; por(j, 1720, 960); j.z = h; j.ar = true;
+    correr(e, parada, 2); assert.strictEqual(j.hp < 100, doi, `${h}: ${j.hp}`);
+  }
+});
+
+test('prédio: dá para ficar em cima; sem apoio, o de cima desaba com peso', () => {
+  const e = vazio('jogador'), w = e.mundo, P = plantaDe(w.W, w.H), i = P.celulas.findIndex(c => c.n === 4), c = P.celulas[i], j = w.jogador;
+  por(j, c.x + 40, c.y + 40); j.z = 330; j.ar = true; correr(e, parada, 0.6);
+  assert.strictEqual(j.z, 320);
+  const l = P.predios[c.predio], total = l.length;
+  for (const q of l) if (P.celulas[q].k === 0) S.quebrarCelula(w, q, 1e3);
+  S.pararTempo(e, 1); S.soltarTempo(e);
+  correr(e, parada, 3);
+  assert.strictEqual(l.filter(q => w.celulas[q] > 0).length, 0, 'tudo caiu de ' + total);
+  assert.ok(j.z < 100 && w.cacos.length > 10);
+});
+
+test('prédio: perder um bloco não derruba o resto', () => {
+  const e = vazio('jogador'), w = e.mundo, P = plantaDe(w.W, w.H), l = P.predios.find(l => l.length === 27 || l.length >= 12);
+  const antes = l.filter(q => w.celulas[q] > 0).length;
+  S.quebrarCelula(w, l[0], 1e3); correr(e, parada, 1);
+  assert.strictEqual(l.filter(q => w.celulas[q] > 0).length, antes - 1);
+});
+
+test('tempo parado: o que estava no ar fica no ar, e cai quando ele volta', () => {
+  const e = vazio('dio', 'kq'), w = e.mundo; por(w.dio, 1500, 960); por(w.kq, 1900, 960); w.kq.z = 300; w.kq.ar = true;
+  S.pararTempo(e, 2); correr(e, parada, 1); assert.strictEqual(w.kq.z, 300);
+  S.soltarTempo(e); correr(e, parada, 1); assert.strictEqual(w.kq.z, 0);
+});
+
+test('Infinito vale por cima: o que cai no Gojo nunca chega', () => {
+  const e = vazio('gojo'), w = e.mundo; por(w.gojo, 1720, 960); w.gojo.infinito = true;
+  w.gojo.dx = 1720; w.gojo.dy = 960; w.gojo.prazo = 99;
+  w.cacos = [{ id: 'bloco0', bloco: true, x: 1721, y: 960, z: 500, vx: 0, vy: 0, vz: 0, ar: true, r: 34, m: 10, vida: 14, cor: 0 }];
+  let perto = 1e9; correr(e, parada, 3, () => { const b = w.cacos[0]; if (b) perto = Math.min(perto, Math.hypot(...vetor(b, w.gojo)) - 56); });
+  assert.ok(perto > 0 && w.gojo.hp === 100, String(perto));
+});
+
+test('Azul levanta do chão; Mandom devolve a altura de antes', () => {
+  const e = vazio('gojo', 'kq', 'mandom'), w = e.mundo; por(w.gojo, 1400, 960); por(w.mandom, 1000, 1700); por(w.kq, 1900, 960); w.kq.dx = 1900; w.kq.dy = 960;
+  w.campos.push({ tipo: 'azul', dono: 'gojo', x: 1900, y: 960, z: 200, r: 10, vida: 3 });
+  let alto = 0; correr(e, parada, 2, () => { alto = Math.max(alto, w.kq.z); }); assert.ok(alto > 60, String(alto));
+  const g = vazio('mandom', 'kq'), k = () => g.mundo.kq; por(k(), 1720, 960); por(g.mundo.mandom, 1400, 960); correr(g, parada, 1);
+  k().z = 2000; k().ar = true; S.avancar(g, parada); const z = k().z; correr(g, parada, 6); S.voltarNoTempo(g);
+  assert.ok(Math.abs(k().z - z) < 20, `${k().z} ${z}`);
+});
+
+test('tiro em arco: acerta quem está em cima do prédio', () => {
+  const e = vazio('jogador', 'kq'), w = e.mundo, P = plantaDe(w.W, w.H), c = P.celulas.find(c => c.n === 1 && [120, 200, 280, 330, 360].every(y => !temPredio(w, c.x + 40, c.y + y)));
+  por(w.kq, c.x + 40, c.y + 40); w.kq.z = 80; w.kq.dx = w.kq.x; w.kq.dy = w.kq.y; w.kq.prazo = 99; por(w.jogador, c.x + 40, c.y + 330); w.pessoas = [];
+  for (let i = 0; i < 90; i++) { por(w.jogador, c.x + 40, c.y + 330); S.avancar(e, { ...parada, tiro: i < 5 }); }
+  assert.ok(w.kq.hp < 100, String(w.kq.hp));
 });

@@ -131,32 +131,11 @@ function madeInHeaven(c, x, y, r, vx, vy, t, o = {}) {
 }
 
 const PINTORES = { jogador: kingCrimson, dio: theWorld, mandom, ceu: madeInHeaven, ger: requiem, kq: killerQueen };
-function desenharStand(c, s, t, o = {}) { PINTORES[s.copia || s.id](c, s.x, s.y, s.r, s.vx, s.vy, t, { tonto: s.tonto > 0, ...o }); }
 
 // Tira a cor de tudo o que já foi desenhado, dentro ou fora de um círculo.
 function recorte(c, W, H, x, y, r, dentro, f) {
   c.save(); c.beginPath(); if (!dentro) c.rect(-4000, -4000, W + 8000, H + 8000);
   c.arc(x, y, Math.max(0, r), 0, TAU, !dentro); c.clip(); f(); c.restore();
-}
-function semCor(c, W, H) {
-  c.save();
-  c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(-4000, -4000, W + 8000, H + 8000);
-  c.globalCompositeOperation = 'multiply'; c.fillStyle = '#a9b4ee'; c.fillRect(-4000, -4000, W + 8000, H + 8000);
-  c.restore();
-}
-function negativo(c, W, H) { c.save(); c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(-4000, -4000, W + 8000, H + 8000); c.restore(); }
-
-// k de 0 a 1: a esfera cresce em negativo e, ao recolher, deixa o mundo sem cor.
-function esferaParando(c, W, H, x, y, k) {
-  const R = Math.hypot(W, H), r = R * (k < 0.5 ? k * 2 : 2 - k * 2);
-  if (k >= 0.5) recorte(c, W, H, x, y, r, false, () => semCor(c, W, H));
-  recorte(c, W, H, x, y, r, true, () => negativo(c, W, H));
-  c.strokeStyle = '#ffdf7e'; c.lineWidth = 9; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
-}
-function esferaVoltando(c, W, H, x, y, k) {
-  const r = Math.hypot(W, H) * k;
-  recorte(c, W, H, x, y, r, false, () => semCor(c, W, H));
-  c.strokeStyle = '#fff'; c.lineWidth = 9 * (1 - k); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
 }
 
 function grito(c, W, H, texto, k) {
@@ -219,43 +198,11 @@ function vazio(c, W, H, t, cacos) {
   c.globalAlpha = 1;
 }
 
-function planta(c, f, t) {
-  const k = (t % 40) / 40, cresce = Math.min(k / 0.45, 1), abre = limitar((k - 0.4) / 0.2, 0, 1), murcha = limitar((k - 0.85) / 0.15, 0, 1);
-  sombra(c, f.x, f.y, f.r);
-  const bal = calmo ? 0 : Math.sin(t * 1.7) * 3, alt = 8 + cresce * 48 * (1 - murcha * 0.8), tx = f.x + bal + murcha * 14, ty = f.y - 6 - alt;
-  c.strokeStyle = '#3aa35b'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(f.x, f.y); c.quadraticCurveTo(f.x - bal, f.y - alt * 0.6, tx, ty); c.stroke();
-  oval(c, f.x - 11 * cresce, f.y - alt * 0.45, 12 * cresce, 6 * cresce, '#5cc77a', 0.5); oval(c, f.x + 11 * cresce, f.y - alt * 0.55, 12 * cresce, 6 * cresce, '#5cc77a', -0.5);
-  if (abre) { const r = 25 * abre * (1 - murcha * 0.7); flor(c, tx, ty, r, murcha ? '#d79a8f' : '#ff5fa2', '#ffdf7e'); if (abre > 0.8) { c.save(); c.translate(tx, ty); rosto(c, r * 0.42, 0, 0, t); c.restore(); } }
-  else disco(c, tx, ty, 6 + cresce * 5, '#5cc77a');
-  caixa(c, f.x - 26, f.y - 8, 52, 34, 13, '#a56bff'); caixa(c, f.x - 30, f.y - 13, 60, 13, 7, '#bf92ff');
-  c.save(); c.translate(f.x, f.y + 10); rosto(c, 21, 0, 0, t, { fase: 1 }); c.restore();
-}
-
-function vela(c, f, t) {
-  const alt = 62 * (1 - (t % 30) / 30) + 14, y = f.y + 16;
-  sombra(c, f.x, f.y, f.r); oval(c, f.x, y, 34, 13, '#ff8f5a'); oval(c, f.x, y - 4, 27, 9, '#ffb38a');
-  caixa(c, f.x - 18, y - alt - 4, 36, alt, 11, '#fff'); caixa(c, f.x - 18, y - alt - 4, 36, 10, 6, '#ffd3e2'); caixa(c, f.x - 13, y - alt, 9, Math.min(17, alt), 5, '#ffd3e2');
-  const ch = calmo ? 0 : Math.sin(t * 13) * 2, fy = y - alt - 17;
-  disco(c, f.x, fy, 26, '#ff9a2e33'); oval(c, f.x + ch * 0.5, fy, 9, 14 + ch, '#ff8a1f'); oval(c, f.x, fy + 4, 5, 7, '#fff2b8');
-  if (alt > 26) { c.save(); c.translate(f.x, y - alt / 2 - 2); rosto(c, 17, 0, 0, t, { fase: 2 }); c.restore(); }
-}
-
 function semaforo(c, f, t) {
   const fase = faseSemaforo(t);
   sombra(c, f.x, f.y, f.r); caixa(c, f.x - 5, f.y - 20, 10, 42, 5, TINTA);
   caixa(c, f.x - 20, f.y - 76, 40, 78, 19, '#7a3cff');
   ['#ff3b5c', '#ffc21f', '#24c98b'].forEach((cor, i) => { const on = 2 - i === fase, y = f.y - 60 + i * 23; disco(c, f.x, y, 10, on ? cor : '#4d1fae'); if (on) { disco(c, f.x, y, 16, cor + '44'); c.save(); c.translate(f.x, y); rosto(c, 12, 0, 0, t, { pisca: false }); c.restore(); } });
-}
-
-// Pessoas são gatinhos que acompanham a bolinha com os olhos.
-function gatinho(c, p, i, t) {
-  const cor = ['#fff', '#ffb066', '#6b5a7d'][i], pulo = calmo || p.confusa ? 0 : Math.abs(Math.sin(t * 6 + i)) * 4, r = p.r + 3;
-  sombra(c, p.x, p.y, r); c.save(); c.translate(p.x, p.y - pulo);
-  c.strokeStyle = cor; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(r * 0.7, r * 0.5); c.quadraticCurveTo(r * 1.6, r * 0.4, r * 1.35, -r * 0.3 + Math.sin(t * 3 + i) * 3); c.stroke();
-  for (const s of [-1, 1]) { c.fillStyle = cor; c.beginPath(); c.moveTo(s * r * 0.95, -r * 1.15); c.lineTo(s * r * 0.15, -r * 0.8); c.lineTo(s * r * 0.95, -r * 0.2); c.fill(); c.fillStyle = '#ff9ec4'; c.beginPath(); c.moveTo(s * r * 0.8, -r * 0.9); c.lineTo(s * r * 0.4, -r * 0.75); c.lineTo(s * r * 0.8, -r * 0.45); c.fill(); }
-  oval(c, 0, 0, r * 1.05, r * 0.95, cor); rosto(c, r, Math.cos(p.olhar), Math.sin(p.olhar), t, { fase: i, surpresa: p.confusa > 0, olho: i === 2 ? '#2a0f33' : TINTA });
-  c.restore();
-  if (p.confusa) { const s = Math.min(1, (1.8 - p.confusa) * 7); c.save(); c.translate(p.x + 20, p.y - 34); c.scale(s, s); disco(c, 0, 0, 17, '#fff'); c.fillStyle = '#d4123c'; c.font = '22px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, 1); c.restore(); }
 }
 
 // Cor de corpo quente: vermelho, amarelo, branco.
@@ -273,53 +220,6 @@ function bola(c, b, i, t, ritmo = 1) {
 
 // Quanto do chão o tempo já comeu: começa em 1 ano e termina perto de 10 trilhões.
 const desgaste = t => limitar((Math.log10(Math.max(1, t)) - 7.5) / 13, 0, 1);
-
-// Aura do Epitaph: a visão selada, do instante atual até a hora dela.
-// Azul quando o Mandom desfez o passado em que ela foi vista.
-function desenharPrevisao(c, p, agora, t, apagado) {
-  c.lineCap = c.lineJoin = 'round';
-  const i = Math.max(0, Math.round((agora - p.de) / DT));
-  for (const [id, { r, i0, pontos }] of Object.entries(p.rastros)) {
-    const a = Math.max(0, i - i0), n = pontos.length - 1;
-    if (a >= n) continue;
-    const meu = id === 'jogador', cor = p.refeita ? '#0092c7' : meu ? '#ff2f7e' : id.startsWith('tiro') ? '#ff3b1f' : apagado ? '#ffd9e6' : IDS.includes(id) ? '#d98200' : '#8a3cff', u = pontos[n];
-    c.strokeStyle = cor; c.globalAlpha = meu ? 0.75 : 0.5; c.lineWidth = meu ? 5 : 3; c.setLineDash([2, 9]); c.lineDashOffset = calmo ? 0 : -t * 30;
-    c.beginPath(); for (let k = a; k < n; k += 6) c.lineTo(...pontos[k]); c.lineTo(...u); c.stroke(); c.setLineDash([]);
-    for (let k = Math.ceil((a + i0) / 45) * 45 - i0; k < n; k += 45) if (k >= 0) { c.globalAlpha = 0.16; disco(c, ...pontos[k], r, cor); }
-    if (n + i0 < p.n) continue;
-    c.globalAlpha = 0.22; disco(c, ...u, r * 1.12, cor); c.globalAlpha = 0.95; c.lineWidth = 3; c.beginPath(); c.arc(...u, r * 1.12, 0, TAU); c.stroke();
-  }
-  c.globalAlpha = 1;
-  if (p.impacto && !p.impacto.feito) { const q = p.impacto; estrela(c, q.x, q.y, 25, '#fff', 0.2); estrela(c, q.x, q.y, 18, '#ff2f1f', 0.2); c.fillStyle = '#fff'; c.font = '20px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', q.x, q.y + 1); }
-}
-
-// Fio que liga a bolinha ao lugar onde o destino a quer.
-function fioDoDestino(c, w, p, t) {
-  const q = p.rastros.jogador, k = q?.pontos[Math.round((w.t - p.de) / DT) - q.i0], j = w.jogador;
-  if (!k || p.refeita || !j.solido || Math.hypot(k[0] - j.x, k[1] - j.y) < 14) return;
-  const n = 9, dx = k[0] - j.x, dy = k[1] - j.y, d = Math.hypot(dx, dy);
-  c.strokeStyle = '#ff2f7e'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(j.x, j.y);
-  for (let i = 1; i < n; i++) { const s = (i % 2 ? 1 : -1) * 7; c.lineTo(j.x + dx * i / n - dy / d * s, j.y + dy * i / n + dx / d * s); }
-  c.lineTo(...k); c.stroke();
-  c.globalAlpha = 0.4; disco(c, k[0], k[1], j.r, '#ff2f7e'); c.globalAlpha = 1;
-}
-
-// Rastro dos movimentos que aconteceram dentro do tempo apagado.
-function desenharRastros(c, hist) {
-  c.lineCap = c.lineJoin = 'round';
-  for (const [id, { r, pontos }] of Object.entries(hist)) {
-    if (id === 'jogador') continue;
-    c.strokeStyle = '#ff6d90'; c.globalAlpha = 0.45; c.lineWidth = 4; c.beginPath(); pontos.forEach(q => c.lineTo(q.x, q.y)); c.stroke();
-    pontos.forEach((q, i) => { if (i % 4 === 0) { c.globalAlpha = 0.22; disco(c, q.x, q.y, r, '#ff6d90'); } });
-  }
-  c.globalAlpha = 1;
-}
-
-function desenharDestino(c, j, t, W, H) {
-  c.globalAlpha = 0.45; kingCrimson(c, j.x, j.y, j.r, j.vx, j.vy, t, { semSombra: true }); c.globalAlpha = 1;
-  c.setLineDash([5, 7]); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(j.x, j.y, j.r + 7, 0, TAU); c.stroke(); c.setLineDash([]);
-  c.fillStyle = '#fff'; c.font = '16px ' + FONTE; c.textAlign = 'center'; c.fillText('destino', limitar(j.x, 40, W - 40), j.y + j.r + (j.y > H - 60 ? -58 : 26));
-}
 
 function ameaca(c, x, y, t, letra = 'ゴ') {
   c.fillStyle = '#ffdf7e'; c.strokeStyle = '#7a0f3a'; c.lineWidth = 6; c.lineJoin = 'round'; c.textAlign = 'center';
@@ -351,13 +251,6 @@ function estilhacar(c, fonte, W, H, k) {
 }
 
 // ---------- paradoxos ----------
-// Chama `f` recortado em parte dos cacos. `parte` e `fase` escolhem quais.
-function emCacos(c, W, H, fase, parte, f) {
-  const malha = fazerMalha(W, H);
-  c.save(); c.beginPath();
-  malha.tri.forEach((m, i) => { if (acaso(i * 7 + fase * 131) < parte) { c.moveTo(...m.q[0]); c.lineTo(...m.q[1]); c.lineTo(...m.q[2]); c.closePath(); } });
-  c.clip(); f(); c.restore();
-}
 const acaso = n => { const q = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return q - Math.floor(q); };
 
 function rachaduras(c, W, H, f) {
@@ -365,17 +258,6 @@ function rachaduras(c, W, H, f) {
   c.strokeStyle = '#fff'; c.globalAlpha = Math.min(1, f * 1.3); c.lineWidth = 1 + f * 3; c.beginPath();
   malha.tri.forEach((m, i) => { if (acaso(i * 3 + 1) < f * 1.2) { c.moveTo(...m.q[0]); c.lineTo(...m.q[1]); c.lineTo(...m.q[2]); } });
   c.stroke(); c.globalAlpha = 1;
-}
-
-// O ritmo de cada coisa, escrito em cima dela.
-function etiquetas(c, w) {
-  c.font = '15px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle';
-  for (const o of moveis(w)) {
-    if (o.mult === undefined || o.id.startsWith('tiro')) continue;
-    const txt = '×' + String(Math.round(o.mult * 10) / 10).replace('.', ',').replace('-', '−'), l = c.measureText(txt).width + 12, y = o.y - o.r - 20;
-    caixa(c, o.x - l / 2, y - 11, l, 22, 9, o.mult === 0 ? '#5a66b8' : o.mult < 0 ? '#0092c7' : o.mult > 1 ? '#ff8a1f' : '#d4123c');
-    c.fillStyle = '#fff'; c.fillText(txt, o.x, y + 1);
-  }
 }
 
 // A própria imagem falha: faixas e blocos fora do lugar.

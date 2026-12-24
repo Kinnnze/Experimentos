@@ -1,5 +1,5 @@
 // A cidade: geometria fixa, calculada uma vez. O que muda (o dano) fica no mundo.
-const LOTE = 80, RESISTE = 90; // lado de um pedaço de prédio, em px, e energia que ele aguenta, em J
+const LOTE = 80, ANDAR = 80, RESISTE = 90; // lado de um pedaço de prédio, em px, e energia que ele aguenta, em J
 
 // Quarteirões de 5×4 lotes. Cada letra é um prédio; ponto é chão livre.
 const QUADRAS = {
@@ -12,13 +12,14 @@ const QUADRAS = {
   o: ['.....', '.....', '.....', '.....'], // praça central
 };
 const BAIRRO = ['acpbd', 'epoca', 'bdaep'];
-const ALTURAS = [58, 84, 46, 70, 98, 52];
+const ANDARES = [2, 3, 1, 3, 4, 2]; // de cada prédio
+const ALTO = { arvore: 125, poste: 150, semaforo: 125, planta: 60, vela: 60 };
 
 const plantas = {};
 function plantaDe(W, H) {
   const chave = W * 10000 + H;
   if (plantas[chave]) return plantas[chave];
-  const P = plantas[chave] = { nx: Math.ceil(W / LOTE), ny: Math.ceil(H / LOTE), celulas: [], quadras: [], fixos: [], vias: [] };
+  const P = plantas[chave] = { nx: Math.ceil(W / LOTE), ny: Math.ceil(H / LOTE), celulas: [], predios: [], quadras: [], fixos: [], vias: [] };
   P.grade = new Int16Array(P.nx * P.ny);
   if (W < 3000) {
     P.vias.push(via(W * 0.2, H * 0.2, W * 0.8, H * 0.8, 90));
@@ -33,14 +34,19 @@ function plantaDe(W, H) {
     QUADRAS[tipo].forEach((fila, y) => [...fila].forEach((l, x) => {
       if (l === '.') return;
       const n = donos[l] ??= predio++;
-      P.celulas.push({ tx: cx + x, ty: cy + y, x: (cx + x) * LOTE, y: (cy + y) * LOTE, predio: n, h: ALTURAS[n % ALTURAS.length], porta: false });
-      P.grade[(cy + y) * P.nx + cx + x] = P.celulas.length;
+      // Cada coluna é uma pilha de blocos, do chão para cima. A grade guarda o primeiro.
+      const alto = ANDARES[n % ANDARES.length];
+      P.grade[(cy + y) * P.nx + cx + x] = P.celulas.length + 1;
+      for (let k = 0; k < alto; k++) { (P.predios[n] ||= []).push(P.celulas.length); P.celulas.push({ tx: cx + x, ty: cy + y, k, n: alto, x: (cx + x) * LOTE, y: (cy + y) * LOTE, z: k * ANDAR, predio: n, porta: false }); }
     }));
     const X = cx * LOTE, Y = cy * LOTE;
     if (tipo === 'p') for (const [a, b] of [[0.14, 0.2], [0.5, 0.14], [0.86, 0.22], [0.2, 0.82], [0.8, 0.8]]) P.fixos.push(['arvore', X + a * 400, Y + b * 320, 24]);
     else if (tipo !== 'o') P.fixos.push(['poste', X - 26, Y + 346, 9], ['poste', X + 426, Y - 26, 9], ['arvore', X + 426, Y + 200, 18]);
   }));
-  P.celulas.forEach(c => { const v = P.grade[(c.ty + 1) * P.nx + c.tx], e = P.grade[c.ty * P.nx + c.tx - 1]; c.porta = !v && (!e || P.celulas[e - 1].predio !== c.predio); });
+  P.celulas.forEach((c, i) => {
+    c.lados = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => { const q = P.grade[(c.ty + b) * P.nx + c.tx + a] - 1; return q >= 0 && P.celulas[q].predio === c.predio ? q + c.k : -1; });
+    if (c.k) return;
+    const v = P.grade[(c.ty + 1) * P.nx + c.tx], e = P.grade[c.ty * P.nx + c.tx - 1]; c.porta = !v && (!e || P.celulas[e - 1].predio !== c.predio); });
   // Cantos da praça: árvores, e semáforos.
   P.fixos.push(['arvore', 1555, 835, 24], ['arvore', 1885, 1085, 24], ['semaforo', 1935, 775, 14], ['semaforo', 1290, 640, 14], ['semaforo', 2570, 80, 14]);
   // O bonde dá a volta na praça; os carros, nos quarteirões. As voltas são retângulos de cantos redondos.
@@ -70,7 +76,8 @@ function pontoDaVia(v, s) {
   return { x: v.x0 + v.R, y: v.y0, ang: vira, curva: false };
 }
 
-const celulaEm = (P, x, y) => { const tx = Math.floor(x / LOTE), ty = Math.floor(y / LOTE); return tx < 0 || ty < 0 || tx >= P.nx || ty >= P.ny ? -1 : P.grade[ty * P.nx + tx] - 1; };
-const temPredio = (w, x, y) => { const i = celulaEm(plantaDe(w.W, w.H), x, y); return i >= 0 && w.celulas[i] > 0; };
+const colunaEm = (P, x, y) => { const tx = Math.floor(x / LOTE), ty = Math.floor(y / LOTE); return tx < 0 || ty < 0 || tx >= P.nx || ty >= P.ny ? -1 : P.grade[ty * P.nx + tx] - 1; };
+const celulaEm = (P, x, y, z = 0) => { const i = colunaEm(P, x, y), k = Math.max(0, Math.floor(z / ANDAR)); return i < 0 || k >= P.celulas[i].n ? -1 : i + k; };
+const temPredio = (w, x, y, z = 0) => { const i = celulaEm(plantaDe(w.W, w.H), x, y, z); return i >= 0 && w.celulas[i] > 0; };
 
-if (typeof module !== 'undefined') module.exports = { LOTE, RESISTE, plantaDe, pontoDaVia, celulaEm, temPredio };
+if (typeof module !== 'undefined') module.exports = { LOTE, ANDAR, ALTO, RESISTE, plantaDe, pontoDaVia, colunaEm, celulaEm, temPredio };

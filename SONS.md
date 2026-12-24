@@ -10,6 +10,6 @@ Todos são CC0 (uso livre, sem precisar de crédito). Foram cortados e alguns ti
 | buzina | [BigSoundBank 0258](https://bigsoundbank.com/recent-car-horn-2-s0258.html) |
 | miau | [BigSoundBank 0494](https://bigsoundbank.com/little-meow-of-a-cat-s0494.html) |
 | cidade | [BigSoundBank 3576](https://bigsoundbank.com/birds-in-the-city-2-s3576.html), pássaros na cidade |
-| vidro, baque, batida, zero, soco, arremesso, trem, desviou | [Kenney, Impact Sounds](https://kenney.nl/assets/impact-sounds) |
-| vizinho, morreu, nasceu | [Kenney, Digital Audio](https://kenney.nl/assets/digital-audio) |
+| vidro, baque, batida, zero, soco, arremesso, trem, desviou, desaba | [Kenney, Impact Sounds](https://kenney.nl/assets/impact-sounds) |
+| vizinho, morreu, nasceu, pulo | [Kenney, Digital Audio](https://kenney.nl/assets/digital-audio) |
 | os demais | [Kenney, Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) |
