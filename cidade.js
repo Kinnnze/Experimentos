@@ -18,13 +18,12 @@ const plantas = {};
 function plantaDe(W, H) {
   const chave = W * 10000 + H;
   if (plantas[chave]) return plantas[chave];
-  const P = plantas[chave] = { nx: Math.ceil(W / LOTE), ny: Math.ceil(H / LOTE), celulas: [], quadras: [], fixos: [], canhoes: [], vias: [] };
+  const P = plantas[chave] = { nx: Math.ceil(W / LOTE), ny: Math.ceil(H / LOTE), celulas: [], quadras: [], fixos: [], vias: [] };
   P.grade = new Int16Array(P.nx * P.ny);
   if (W < 3000) {
     P.vias.push(via(W * 0.2, H * 0.2, W * 0.8, H * 0.8, 90));
     const m = 92;
     P.fixos.push(['planta', W - m, m, 30], ['vela', m, H - m, 26], ['semaforo', W - m, H - m, 24]);
-    P.canhoes.push([m, m, 0.8, 3], [W - m, H / 2, 3.1, 4.3]);
     return P;
   }
   let predio = 0;
@@ -42,9 +41,8 @@ function plantaDe(W, H) {
     else if (tipo !== 'o') P.fixos.push(['poste', X - 26, Y + 346, 9], ['poste', X + 426, Y - 26, 9], ['arvore', X + 426, Y + 200, 18]);
   }));
   P.celulas.forEach(c => { const v = P.grade[(c.ty + 1) * P.nx + c.tx], e = P.grade[c.ty * P.nx + c.tx - 1]; c.porta = !v && (!e || P.celulas[e - 1].predio !== c.predio); });
-  // Cantos da praça: árvores, semáforos e os hidrantes que miram quem passa.
+  // Cantos da praça: árvores, e semáforos.
   P.fixos.push(['arvore', 1555, 835, 24], ['arvore', 1885, 1085, 24], ['semaforo', 1935, 775, 14], ['semaforo', 1290, 640, 14], ['semaforo', 2570, 80, 14]);
-  P.canhoes.push([1560, 1085, 0.8, 3], [1885, 835, 3.1, 4.3], [1080, 1590, 0, 5], [2300, 330, 2, 3.6]);
   // O bonde dá a volta na praça; os carros, nos quarteirões. As voltas são retângulos de cantos redondos.
   P.vias.push(via(1400, 680, 2040, 1240, 90), via(70, 70, 3370, 1850, 80, -1), via(820, 740, 1340, 1740, 70), via(2100, 180, 2620, 1180, 70), via(180, 180, 700, 620, 70), via(2740, 1300, 3260, 1740, 70));
   return P;

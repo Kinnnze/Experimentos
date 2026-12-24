@@ -6,15 +6,16 @@
   const camada = document.createElement('canvas'), ck = camada.getContext('2d'); // a outra realidade
   const cam = { x: 0, y: 0, esc: 1 }, DUR = { zero: 1, bum: 1.1 };
   const teclas = new Set(), manche = { x: 0, y: 0 };
-  // `rua`: a visão de quem mora na cidade. Para eles, tempo apagado ou parado não existe.
-  let exp, dentro = false, rua = false, testemunha = null, balao = null, segura = 0, sobra = 0, antes = 0, cena = 0;
+  // `rua`: controlar alguém que mora na cidade. Para essa pessoa, tempo apagado ou parado não existe.
+  let exp, dentro = false, rua = false, numeros = [], dicas = {}, balao = null, segura = 0, sobra = 0, antes = 0, cena = 0;
   let esfera = null, berro = null, recado = null, volta = null, clarao = 0, faseCeu = 0, contaQuadros = 0, estavaParado = false;
   let efeitos = [], ultimoBum = -9, tVis = 0, zoom = 1, vw = 1, vh = 1, visto = {};
   let quebra = null, historico = {}, passos = 0, ultimaLinha = -1;
 
   // ---------- estado ----------
   function novo() {
-    exp = criarExperimento(3440, 1920); exp.fatias = 30; testemunha = balao = null; segura = 0;
+    exp = criarExperimento(3440, 1920); exp.fatias = 30; balao = null; segura = 0; numeros = [];
+    if (rua) virarGente();
     cam.x = exp.mundo.jogador.x; cam.y = exp.mundo.jogador.y;
     efeitos = []; visto = {}; tVis = 0;
     exp.regra = $('regra').value; exp.alcance = num('alcance');
@@ -28,7 +29,7 @@
     x += t('KeyD', 'ArrowRight') - t('KeyA', 'ArrowLeft');
     y += t('KeyS', 'ArrowDown') - t('KeyW', 'ArrowUp');
     const n = Math.max(1, Math.hypot(x, y));
-    return { x: x / n, y: y / n };
+    return { x: x / n, y: y / n, soco: teclas.has('KeyJ'), tiro: teclas.has('KeyK') };
   }
   function fotografar() {
     foto.width = mapa.width; foto.height = mapa.height; cf.drawImage(mapa, 0, 0);
@@ -45,11 +46,25 @@
     if (exp.parado > 0) return soltarTempo(exp);
     prepararParar(exp, num('parada'));
   }
-  const mudar = () => { if (dentro) trocar(exp); };
+  // Pessoa mais perto de um ponto; `menos` deixa pular a atual.
+  function virarGente(x = corpo(controlado(exp)).x, y = corpo(controlado(exp)).y, menos) {
+    const l = gente(exp.mundo).filter(p => !p.copia && p.id !== menos).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    exp.npc = l[0]?.id || null;
+  }
+  const eu = () => exp.mundo.pessoas.find(p => p.id === exp.npc);
+  let vez = 0;
+  const mudar = () => { if (!dentro) return; if (!rua) return trocar(exp); const l = gente(exp.mundo).filter(p => !p.copia); if (l.length) exp.npc = l[(l.findIndex(p => p.id === exp.npc) + 1) % l.length].id; };
+  const provocarAlgum = () => {
+    if (!dentro) return;
+    const p = rua ? eu() : corpo(controlado(exp)), l = IDS.filter(i => !(exp.mundo[i].morto > 0) && livres(exp).includes(i)).sort((a, b) => Math.hypot(exp.mundo[a].x - p.x, exp.mundo[a].y - p.y) - Math.hypot(exp.mundo[b].x - p.x, exp.mundo[b].y - p.y));
+    if (l.length) provocar(exp, l[vez++ % Math.min(5, l.length)]);
+  };
   const voltar = () => { if (dentro) prepararVoltar(exp); };
   const acelerar = () => { if (dentro) { alternarCeu(exp); if (exp.ceu.ativo) Som.tocar('acelerar'); } };
-  const usar = f => () => { if (dentro) f(exp); };
-  const olhar = () => { rua = !rua; quebra = esfera = berro = volta = balao = null; estava = !!exp.real; estavaParado = exp.parado > 0; $('visao').setAttribute('aria-pressed', rua); };
+  const usar = (f, id) => () => { if (dentro) { f(exp); dica(id); } };
+  // Na primeira vez, o poder se explica.
+  const dica = id => { if (DICAS[id] && !dicas[id]) { dicas[id] = 1; recado = { txt: DICAS[id], t: 4.5 }; } };
+  const olhar = () => { if (!dentro) return; rua = !rua; if (rua) virarGente(); else exp.npc = null; document.body.classList.toggle('npc', rua); numeros = []; recado = null; quebra = esfera = berro = volta = balao = null; estava = !!exp.real; estavaParado = exp.parado > 0; $('visao').setAttribute('aria-pressed', rua); };
   function todos() {
     if (!dentro) return;
     const antes = exp.real;
@@ -65,15 +80,17 @@
   function contas() { $('contas').hidden = !$('contas').hidden; $('fx').setAttribute('aria-pressed', !$('contas').hidden); contar(); }
 
   // ---------- entrada ----------
-  const NOVOS = { atravessar, vizinho: trazerVizinho, unha: atirarUnha, act4: atirarAct4, calamidade: alternarCalamidade, infinito: alternarInfinito, azul: lancarAzul, vermelho: lancarVermelho, roxo: lancarRoxo };
-  const TECLAS = Object.fromEntries([...'HJKLUIOPN'].map((k, i) => ['Key' + k, usar(Object.values(NOVOS)[i])]));
+  const NOVOS = { atravessar, vizinho: trazerVizinho, trem: alternarTrem, act4: atirarAct4, calamidade: alternarCalamidade, infinito: alternarInfinito, azul: lancarAzul, vermelho: lancarVermelho, roxo: lancarRoxo, vazio: abrirVazio };
+  const TECLAS = Object.fromEntries([...'HMYLUIOPNZ'].map((k, i) => ['Key' + k, usar(Object.values(NOVOS)[i], Object.keys(NOVOS)[i])]));
   addEventListener('keydown', e => {
     if (e.target.matches('input,select') || e.ctrlKey || e.metaKey || e.altKey || !dentro) return;
-    if (/^(Space|Arrow|Key[WASDQECRFTXGBHJKLUIOPNV]|Digit[0-9])/.test(e.code)) {
+    if (/^(Space|Arrow|Key[WASDQECRFTXGBHJKLUIOPNVMYZ]|Digit[0-9])/.test(e.code)) {
       if (e.code === 'Space' && e.target.closest('summary,#reiniciar')) return;
       e.preventDefault();
       teclas.add(e.code);
       if (e.repeat) return;
+      if (rua && !/Key[WASDJKVCXT]|Arrow/.test(e.code)) return;
+      if (rua && e.code === 'KeyT') return provocarAlgum();
       if (e.code === 'Space') apagar();
       if (e.code === 'KeyQ') prever_();
       const f = { KeyE: parar, KeyC: mudar, KeyR: voltar, KeyF: acelerar, KeyT: todos, KeyX: contas, KeyG: zerar, KeyB: bomba, KeyV: olhar, ...TECLAS }[e.code];
@@ -118,6 +135,7 @@
       if (e.pointerId !== dedo) return;
       if (!centro && ev === 'pointerup' && performance.now() - inicio < 280 && Math.hypot(e.clientX - ox, e.clientY - oy) < 9) {
         const x = (e.clientX - vw / 2) / cam.esc + cam.x, y = (e.clientY - vh / 2) / cam.esc + cam.y;
+        if (rua) { const p = gente(exp.mundo).filter(q => !q.copia).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (p && Math.hypot(p.x - x, p.y - y) < 50) exp.npc = p.id; return soltar(); }
         const perto = IDS.map(i => [Math.hypot(corpo(i).x - x, corpo(i).y - y), i]).sort((a, b) => a[0] - b[0])[0];
         if (perto[0] < 60) escolher(perto[1]);
       }
@@ -130,7 +148,15 @@
   botao('prever', prever_); botao('apagar', apagar); botao('parar', parar); botao('trocar', mudar);
   botao('voltar', voltar); botao('acelerar', acelerar); botao('todos', todos); botao('fx', contas); botao('zerar', zerar); botao('explodir', bomba); botao('tela', telaCheia);
   if (!document.fullscreenEnabled) $('tela').hidden = true;
-  botao('visao', olhar); for (const id in NOVOS) botao(id, usar(NOVOS[id]));
+  botao('visao', olhar); for (const id in NOVOS) botao(id, usar(NOVOS[id], id));
+  botao('provocar', provocarAlgum);
+  for (const [id, tecla] of [['soco', 'KeyJ'], ['tiro', 'KeyK']]) { // segurar repete
+    const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); teclas.add(tecla); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => teclas.delete(tecla));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  const guia = () => { $('guia').hidden = !$('guia').hidden; $('ajustes').open = false; };
+  for (const id of ['ajuda', 'ajuda2', 'fecharGuia']) botao(id, guia);
   for (const id of ['tempo', 'espaco']) botao('aba-' + id, () => { document.body.classList.toggle('espaco', id === 'espaco'); for (const q of ['tempo', 'espaco']) $('aba-' + q).setAttribute('aria-pressed', q === id); });
   botao('reiniciar', () => { novo(); $('ajustes').open = false; });
   botao('entrar', () => { $('entrada').hidden = true; novo(); dentro = true; Som.ligar(); });
@@ -155,20 +181,11 @@
   // Onde está cada um: o King Crimson fora do tempo e o D4C em outra dimensão não estão no mundo.
   const corpo = id => id === 'jogador' && exp.real ? exp.real : id === 'd4c' && exp.paralelo && !rua ? exp.paralelo.mundo.d4c : exp.mundo[id];
   const outraDimensao = () => !rua && exp.paralelo && controlado(exp) === 'd4c' ? exp.paralelo : null;
-  function acharTestemunha() {
-    const s = exp.mundo[controlado(exp)], d = p => Math.hypot(p.x - s.x, p.y - s.y), l = exp.mundo.pessoas.filter(p => !p.copia).sort((a, b) => d(a) - d(b)), atual = l.find(p => p.id === testemunha);
-    if (!l.length) return testemunha = null;
-    if (!atual || !segura && d(atual) > 420 && d(l[0]) < d(atual) - 90) testemunha = l[0].id;
-    return l.find(p => p.id === testemunha);
-  }
-  // A câmera segue quem está sendo controlado. Na rua, fica entre ele e quem está vendo:
-  // se ele some e aparece longe, o olhar demora um instante para achar.
+  // A câmera segue quem está sendo controlado. Ela nunca congela: se a pessoa pulou de lugar, a câmera pula junto.
   function filmar(dt) {
     const { W, H } = exp.mundo, id = controlado(exp); let s = corpo(id);
-    if (rua) {
-      const p = acharTestemunha(); segura = Math.max(0, segura - dt);
-      if (p && (s.longe || Math.hypot(p.x - s.x, p.y - s.y) < 520)) { const f = s.longe ? 1 : 0.32; s = { x: s.x + (p.x - s.x) * f, y: s.y + (p.y - s.y) * f }; }
-    }
+    segura = Math.max(0, segura - dt);
+    if (rua) s = eu() || s;
     cam.esc = Math.max(limitar(Math.sqrt(vw * vh) / 1000, 0.6, 1.25) * zoom, Math.min((vw - 24) / W, (vh - 24) / H));
     const faixa = (v, T, tela, a, b) => { const m = tela / 2 / cam.esc, i = m - a / cam.esc, f = T - m + b / cam.esc; return i > f ? (i + f) / 2 : limitar(v, i, f); };
     const baixo = vh < 520 ? 24 : 185, x = faixa(s.x, W, vw, 24, 24), y = faixa(s.y + (baixo - 24) / 4 / cam.esc, H, vh, vh < 520 ? 24 : 135, baixo), k = segura > 0 ? 0 : dt ? 1 - Math.exp(-(rua ? 5 : 7) * dt) : 1;
@@ -184,7 +201,7 @@
       const d = dim.mundo.d4c; seta(c, d); return;
     }
     const { W, H } = w, real = exp.real, parado = exp.parado > 0, L = livres(exp), cs = exp.conflitos, visao = visaoAtiva(exp);
-    const soltos = parado ? L.filter(i => i !== 'jogador') : [], fase = Math.floor(cena * (calmo ? 0.5 : 2.5));
+    const soltos = parado ? L.filter(i => i !== 'jogador' && !(w[i].morto > 0) && !w[i].longe) : [], fase = Math.floor(cena * (calmo ? 0.5 : 2.5));
     desenharMundo(c, w, { ...jeito(), apagado: !!real, fora: real ? ['jogador', ...soltos] : soltos, noChao() {
       if (real && parado && cs.length) emCacos(c, W, H, fase + 5, 0.4, () => c.drawImage(piso(W, H), 0, 0, W, H));
       if (real) desenharRastros(c, historico);
@@ -202,30 +219,31 @@
     for (const [id, cor] of [['dio', '#ffb400'], ['mandom', '#8a6fd6'], ['kq', '#ff4d9d']]) if (exp.carga[id] > 0) anelDeCarga(c, w[id], 1 - exp.carga[id], cor);
     desenharPoderes(c, w, cena);
     if (cs.length) etiquetas(c, w);
-    vulto(c, w); seta(c, corpo(controlado(exp)));
+    vulto(c, w); if (!(corpo(controlado(exp)).morto > 0)) seta(c, corpo(controlado(exp)));
     if (exp.fratura > 0) rachaduras(c, W, H, exp.fratura);
     for (const f of efeitos) f.tipo === 'zero' ? voltarAoZero(c, w.ger.x, w.ger.y, f.t / DUR.zero) : explosao(c, f.x, f.y, f.t / DUR.bum);
   }
   function seta(c, s) { const y = s.y - s.r - 34 + (calmo ? 0 : Math.sin(cena * 5) * 3); c.fillStyle = TINTA; c.beginPath(); c.moveTo(s.x - 9, y); c.lineTo(s.x + 9, y); c.lineTo(s.x, y + 11); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.stroke(); c.fill(); }
   // Quem está atrás de um prédio aparece como um vulto.
   function vulto(c, w) {
+    if (rua) { const p = eu(); if (p && !(p.morto > 0) && (temPredio(w, p.x, p.y + 40) || temPredio(w, p.x, p.y + 80))) { c.globalAlpha = 0.45; gatinho(c, p, p.pelo, cena); c.globalAlpha = 1; } return; }
     const id = controlado(exp), s = corpo(id);
-    if (s.longe || !(temPredio(w, s.x, s.y + 40) || temPredio(w, s.x, s.y + 80))) return;
+    if (s.longe || s.morto > 0 || !(temPredio(w, s.x, s.y + 40) || temPredio(w, s.x, s.y + 80))) return;
     c.globalAlpha = 0.45; desenharStand(c, { ...s, id }, cena); c.globalAlpha = 1;
   }
   // A cidade como quem mora nela vê: sem aura, sem contagem, sem aviso.
   function visaoDaRua(c, w) {
     desenharMundo(c, w, { ...jeito(), zero: false, armada: false });
-    vulto(c, w); const s = w[controlado(exp)]; if (!s.longe) seta(c, s);
-    const p = w.pessoas.find(q => q.id === (balao ? balao.id : testemunha));
+    vulto(c, w); const p = eu();
     if (!p) return;
+    if (!(p.morto > 0) && !balao) seta(c, p);
     const y = p.y - p.r - 30;
     if (balao) {
       const k = calmo ? 1 : Math.min(1, balao.t * 9); c.save(); c.translate(p.x, y - 8); c.scale(k, k); c.font = '22px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle';
       const l = c.measureText(balao.txt).width + 30; caixa(c, -l / 2 - 3, -25, l + 6, 44, 21, TINTA); caixa(c, -l / 2, -22, l, 38, 18, '#fff'); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-7, 14); c.lineTo(7, 14); c.lineTo(0, 25); c.fill(); c.fillStyle = '#d4123c'; c.fillText(balao.txt, 0, -2); c.restore();
-    } else { c.fillStyle = TINTA; c.beginPath(); c.moveTo(p.x - 17, y); c.quadraticCurveTo(p.x, y - 19, p.x + 17, y); c.quadraticCurveTo(p.x, y + 19, p.x - 17, y); c.fill(); disco(c, p.x, y, 7, '#fff'); disco(c, p.x, y, 4, '#2563c9'); }
+    }
   }
-  const jeito = () => ({ vista: vista(), poderes: !rua, ritmo: exp.ceu.ritmo, tv: tVis, zero: exp.ger.ativo, armada: !!exp.bomba });
+  const jeito = () => ({ vista: vista(), poderes: !rua, meu: rua ? exp.npc : controlado(exp), ritmo: exp.ceu.ritmo, tv: tVis, zero: exp.ger.ativo, armada: !!exp.bomba });
 
   // O que fica por cima de tudo, em medidas de tela.
   function sobrepor(c) {
@@ -260,12 +278,13 @@
       ck.font = '19px ' + FONTE; ck.textAlign = 'center'; ck.textBaseline = 'middle'; caixa(ck, j.x - 86, j.y + 42, 172, 30, 14, TINTA); ck.fillStyle = '#ffcf3d'; ck.fillText('outra realidade', j.x, j.y + 58);
       cm.setTransform(1, 0, 0, 1, 0, 0); cm.globalAlpha = 0.5 * Math.min(1, o.resta * 1.5); cm.drawImage(camada, 0, 0); cm.globalAlpha = 1;
     }
+    for (const q of numeros) { const k = q.t / 0.8; cm.globalAlpha = 1 - k * k; cm.font = `${q.n > 15 ? 30 : 21}px ` + FONTE; cm.textAlign = 'center'; cm.textBaseline = 'middle'; cm.lineJoin = 'round'; cm.lineWidth = 6; cm.strokeStyle = '#fff'; const y = q.y - 34 - (calmo ? 10 : k * 34); cm.strokeText(q.n, q.x, y); cm.fillStyle = '#d4123c'; cm.fillText(q.n, q.x, y); } cm.globalAlpha = 1;
     naTela(cm, mapa);
     if (!rua) sobrepor(cm); else if (acelerado(exp)) ceuCorrendo(cm, vw, vh, exp.ceu.ritmo, faseCeu);
     if (contaMini++ % 3 === 0) {
       // Na visão do Stand, o quadrinho mostra o que os outros lembram: enquanto o tempo não volta, nada mudou.
       const k = mini.width / W, dim = outraDimensao(); cn.setTransform(k, 0, 0, k, 0, 0);
-      miniatura(cn, dim ? dim.mundo : !rua && exp.memoria || w, controlado(exp), dim ? dim.mundo.cor : undefined);
+      miniatura(cn, dim ? dim.mundo : !rua && exp.memoria || w, rua ? exp.npc : controlado(exp), dim ? dim.mundo.cor : undefined);
     }
   }
   let contaMini = 0;
@@ -288,18 +307,30 @@
   const NOMES = { jogador: ['King Crimson', 'KC'], dio: ['The World', 'ZW'], mandom: ['Mandom', 'Mandom'], ceu: ['Made in Heaven', 'MiH'], ger: ['Requiem', 'GER'], kq: ['Killer Queen', 'KQ'], d4c: ['D4C', 'D4C'], tusk: ['Tusk ACT 4', 'Tusk'], wou: ['Wonder of U', 'WoU'], gojo: ['Gojo', 'Gojo'] };
   const MOTIVOS = { impasse: 'o tempo apagado parou', contra: 'parar contra acelerar', origem: 'o poder veio antes do início', buraco: 'este tempo já foi apagado', eterno: 'zero contra início', laco: 'o laço não cabe no tempo', giro: 'giro infinito contra zero' };
 
-  const DONO = { atravessar: 'd4c', vizinho: 'd4c', unha: 'tusk', act4: 'tusk', calamidade: 'wou', infinito: 'gojo', azul: 'gojo', vermelho: 'gojo', roxo: 'gojo' };
-  const ROTULO = { atravessar: 'Dimensão', vizinho: 'Outro eu', unha: 'Unha', act4: 'ACT 4', calamidade: 'Calamidade', infinito: 'Infinito', azul: 'Azul', vermelho: 'Vermelho', roxo: 'Roxo' };
+  const DONO = { atravessar: 'd4c', vizinho: 'd4c', trem: 'd4c', act4: 'tusk', calamidade: 'wou', infinito: 'gojo', azul: 'gojo', vermelho: 'gojo', roxo: 'gojo', vazio: 'gojo' };
+  const ROTULO = { atravessar: 'Dimensão', vizinho: 'Outro eu', trem: 'Love Train', act4: 'ACT 4', calamidade: 'Calamidade', infinito: 'Infinito', azul: 'Azul', vermelho: 'Vermelho', roxo: 'Roxo', vazio: 'Vazio' };
+  const TIRO = { jogador: 'Pedra', dio: 'Facas', mandom: 'Revólver', ceu: 'Faca', ger: 'Raio', kq: 'Bomba', d4c: 'Revólver', tusk: 'Unha', wou: 'Pedra', gojo: 'Energia' };
+  const DICAS = {
+    calamidade: 'Quem andar ou atirar na direção do Wonder of U junta azar, e o que estiver solto cai em cima',
+    trem: 'Tudo que entra na luz sai na frente de outra pessoa', infinito: 'O caminho até o Gojo se divide sem fim: nada chega',
+    azul: 'O espaço encolhe para este ponto. Vermelho em cima dele vira Roxo', vermelho: 'O espaço estica para longe, com o dobro da força do Azul',
+    roxo: 'Azul e Vermelho no mesmo ponto: o que toca deixa de existir', vazio: 'Quem está dentro recebe informação sem fim e não consegue agir',
+    act4: 'Rotação infinita: atravessa parede, luz, Infinito e tempo parado', vizinho: 'Se os dois iguais se tocarem, somem juntos',
+  };
+  const nomeDe = id => NOMES[id]?.[0] || (id === exp.npc ? 'Você' : 'Um morador');
 
   function avisar() {
     const cs = exp.conflitos, v = visaoAtiva(exp), parado = exp.parado > 0;
     if (recado) return recado.txt;
+    const quem = rua ? eu() : corpo(controlado(exp));
+    if (quem?.morto > 0) return `Renasce em ${virgula(quem.morto)} s`;
     if (rua) return acelerado(exp) ? 'As coisas estão rápidas demais' : '';
     if (outraDimensao()) return `Dimensão ${exp.dims}: aqui o tempo é outro`;
     if (cs.length) return `Paradoxo ${Math.round(exp.fratura * 100)}%: ${MOTIVOS[cs[Math.floor(cena / 1.5) % cs.length]]}`;
     if (parado) return exp.real && exp.regra !== 'dio' ? 'Tempo parado dentro do tempo apagado' : `Tempo parado, volta em ${virgula(exp.parado)} s`;
     if (exp.real) return `Tempo apagado, volta em ${virgula(exp.resta)} s`;
-    if ([...veiculos(exp.mundo), ...exp.mundo.bolas, ...exp.mundo.tiros].some(o => o.praga && o.alvo === controlado(exp))) return 'Calamidade a caminho';
+    if (quem?.vazio > 0) return 'Informação sem fim: impossível agir';
+    if (quem?.azar > 0.35) return `Azar em ${Math.round(quem.azar * 100)}%: pare de perseguir o Wonder of U`;
     if (acelerado(exp)) return `O mundo corre a ×${grandeza(exp.ceu.ritmo)}`;
     if (v && exp.ger.ativo) return 'O futuro existe, mas nunca chega';
     if (exp.bomba) return `Explode de novo em ${virgula(Math.max(0, exp.bomba.t - exp.mundo.t))} s (volta ${exp.loops})`;
@@ -310,6 +341,7 @@
     return '';
   }
 
+  let golpe = null;
   function contar() {
     const m = medir(exp), n = grandeza, l = [], base = [
       ['Energia cinética', 'K = Σ ½·m·v²', n(m.K) + ' J'],
@@ -328,8 +360,12 @@
       l.push(['Aceleração', 'r = 2^(t/1,6 s)', '×' + n(m.gama)]);
     }
     if (m.aniquilada) l.push(['Energia da aniquilação', 'E = (m₁ + m₂)·c²', n(m.aniquilada * 9e16) + ' J']);
+    if (m.desviados) l.push(['Golpes que o Love Train desviou', 'saem com a mesma velocidade', String(m.desviados)]);
+    if (exp.mundo.campos.some(f => f.tipo === 'azul')) l.push(['Azul: o espaço corre a', 'u = −5,2·(1 − d/4,2) m/s', '−5,2 m/s']);
+    if (exp.mundo.campos.some(f => f.tipo === 'vermelho')) l.push(['Vermelho: o espaço corre a', 'u = +10,4·(1 − d/3,3) m/s', '+10,4 m/s']);
+    if (golpe) l.push([`Último golpe: ${golpe.quem}`, 'dano = 0,6·(½·μ·v² − 2,5 J)', golpe.n + ' = ' + n(golpe.n / 0.6 + 2.5) + ' J']);
     if (m.predios) l.push(['Pedaços de prédio no chão', 'caem com ½·m·v² > 90 J', String(m.predios)]);
-    if (m.azar !== null) l.push(['Maior azar', '∫ v·cosθ·f(d) dt', n(m.azar * 100, 0) + '%']);
+    if (m.azar !== null) l.push(['Maior azar', '∫ v·cosθ·f(d) dt, puxa com a = 19·azar² m/s²', n(m.azar * 100, 0) + '%']);
     if (m.zeno) l.push(['Metades já andadas', 'log₂(D/g), sem última', n(m.zeno.metades)], ['Falta para tocar', 'g = g₀·e^(−s/D), D = 1,7 m', m.zeno.g < 0.01 ? grandeza2(m.zeno.g) + ' m' : n(m.zeno.g, 2) + ' m']);
     if (m.unha) l.push(['Curva da unha', 'R = s·2·ln φ/π (espiral áurea)', n(m.unha.R, 2) + ' m']);
     if (exp.ger.ativo && v) l.push(['Passo rumo ao futuro', 'ritmo do KC = 1 − u', '×' + n(1 - m.u, 2)]);
@@ -369,8 +405,9 @@
     cl.toggle('parado', visto && parado && !(exp.real && L.includes('jogador')));
     cl.toggle('acelerado', visto && !exp.real && !parado && acelerado(exp));
     cl.toggle('bug', !calmo && bug > 0.15);
-    rotulo('trocar', NOMES[quem][1], false, L.length < 2); $('trocar').className = quem; $('trocar').title = NOMES[quem][0];
-    for (const id in DONO) { const falta = exp.espera[id] || 0; rotulo(id, falta > 0.95 ? Math.ceil(falta) + ' s' : ROTULO[id], id === 'atravessar' && exp.paralelo || id === 'infinito' && exp.mundo.gojo.infinito || id === 'calamidade' && exp.mundo.wou.ativo, falta > 0 || !L.includes(DONO[id])); }
+    rotulo('trocar', rua ? 'Morador' : NOMES[quem][1], false, !rua && L.length < 2); $('trocar').className = rua ? 'morador' : quem; $('trocar').title = rua ? 'Trocar de morador' : NOMES[quem][0];
+    rotulo('tiro', rua ? 'Chinelo' : TIRO[quem]);
+    for (const id in DONO) { const falta = exp.espera[id] || 0; rotulo(id, falta > 0.95 ? Math.ceil(falta) + ' s' : ROTULO[id], id === 'atravessar' && exp.paralelo || id === 'infinito' && exp.mundo.gojo.infinito || id === 'calamidade' && exp.mundo.wou.ativo || id === 'trem' && exp.mundo.d4c.trem, falta > 0 || !L.includes(DONO[id])); }
     if (exp.paralelo) rotulo('atravessar', 'Voltar', true);
     rotulo('zerar', exp.ger.ativo ? 'Soltar' : 'Zerar', exp.ger.ativo);
     rotulo('explodir', k.kq > 0 ? virgula(k.kq) + ' s' : exp.bomba ? 'Desarmar' : 'Explodir', exp.bomba);
@@ -379,21 +416,21 @@
     rotulo('parar', k.dio > 0 ? virgula(k.dio) + ' s' : parado ? 'Soltar' : 'Parar', parado, !parado && (exp.recargaParar > 0 || k.dio > 0));
     rotulo('voltar', k.mandom > 0 ? virgula(k.mandom) + ' s' : exp.recargaVoltar > 0 ? Math.ceil(exp.recargaVoltar) + ' s' : 'Voltar 6 s', false, k.mandom > 0 || exp.recargaVoltar > 0);
     rotulo('acelerar', exp.ceu.ativo ? 'Frear' : 'Acelerar', exp.ceu.ativo);
-    por($('visaoT'), rua ? 'Ver como Stand' : 'Ver da rua');
+    por($('visaoT'), rua ? 'Virar Stand' : 'Virar NPC');
     if (!$('contas').hidden && ++contaQuadros % 6 === 0) contar();
   }
 
   // O que aconteceu na simulação e merece efeito.
   function reagir() {
     const w = exp.mundo, marcos = { trem: [w.carrinho.solto, 'O bonde saiu do trilho'], cerca: [w.paredes.some(d => d >= 1), 'O muro da cidade não aguentou'], metade: [w.celulas.length && w.celulas.filter(q => q <= 0).length * 2 > w.celulas.length, 'Metade da cidade já caiu'], ruina: [!w.celulas.length, 'Um século passou: só restou ruína'], bolas: [!w.bolas.length, 'Tudo que se movia foi embora'], chao: [w.t > 3e14, 'O próprio chão está se desfazendo'] };
-    for (const k in marcos) { if (marcos[k][0] && !visto[k]) recado = { txt: marcos[k][1], t: 2.6 }; visto[k] = marcos[k][0]; }
+    for (const k in marcos) { if (marcos[k][0] && !visto[k] && !recado) recado = { txt: marcos[k][1], t: 2.6 }; visto[k] = marcos[k][0]; }
     if (efeitos.length > 4) efeitos.splice(0, efeitos.length - 4);
     ouvir(w);
     const SOM = { parou: 'parar', volta: 'voltar', zerou: 'zero', inalcancavel: 'zero', explosao: 'bomba', atravessou: 'dimensao', puxado: 'dimensao', colapso: 'calamidade', copia: 'vizinho' };
     for (const v of exp.eventos.splice(0)) {
       const dizer = (txt, t = 2) => { if (!rua) recado = { txt, t }; };
       if (SOM[v.tipo] && !rua) Som.tocar(SOM[v.tipo], { livre: true });
-      if (rua) { if (v.tipo === 'volta') falar('De novo?!'); continue; }
+      if (rua) { if (v.tipo === 'volta') falar('De novo?!');  continue; }
       if (v.tipo === 'colapso') Som.tocar('apagar', { livre: true });
       if (v.tipo === 'preso') dizer(`${NOMES[v.id][0]} não consegue agir agora`, 1.6);
       if (v.tipo === 'puxado') dizer('O ACT 4 atravessou a dimensão');
@@ -411,13 +448,17 @@
     }
   }
 
-  const falar = txt => { balao = { txt, t: 0, id: testemunha }; segura = 0.7; };
+  const falar = txt => { balao = { txt, t: 0 }; };
   // Fatos do mundo que fazem barulho: mais baixo de longe, no lado certo da tela.
   function ouvir(w) {
     const dim = outraDimensao(), lista = (dim ? dim.mundo : w).fatos.splice(0); w.fatos.length = 0;
-    for (const f of lista.slice(-6)) {
+    for (const f of lista) {
+      if (f.tipo === 'dano' && numeros.length < 24) { numeros.push({ x: f.x + (Math.random() - 0.5) * 22, y: f.y, n: f.n, t: 0 }); golpe = { n: f.n, quem: nomeDe(f.quem) }; }
+      if (f.tipo === 'morreu') { const meu = rua ? exp.npc : controlado(exp); if (f.quem === meu || f.por === meu || !recado && NOMES[f.quem]) recado = { txt: f.por && f.por !== f.quem ? `${nomeDe(f.por)} derrotou ${f.quem === exp.npc ? 'você' : nomeDe(f.quem).replace('Um', 'um')}` : `${nomeDe(f.quem)} caiu`, t: 2 }; }
+    }
+    for (const f of lista.filter(f => f.tipo !== 'dano').slice(-6)) {
       const dx = (f.x - cam.x) * cam.esc / vw, d = Math.hypot(f.x - cam.x, f.y - cam.y), forca = f.forca * limitar(1.15 - d / 1300, 0, 1);
-      Som.tocar(f.tipo === 'girou' ? 'zero' : f.tipo, { forca: forca * (rua && f.tipo === 'infinito' ? 0 : 0.8), lado: dx * 1.6, vel: (0.92 + Math.random() * 0.16) * Math.min(1.8, exp.ceu.ritmo ** 0.12) });
+      Som.tocar(f.tipo === 'girou' ? 'zero' : f.tipo, { forca: forca * (rua && f.tipo === 'infinito' ? 0 : 0.7), lado: dx * 1.6, vel: (0.92 + Math.random() * 0.16) * Math.min(1.8, exp.ceu.ritmo ** 0.12) });
       if (rua) continue;
       if (f.tipo === 'girou') recado = { txt: 'Rotação infinita: não para mais', t: 2 };
       if (f.tipo === 'aniquilar') recado = { txt: 'As duas versões se destruíram', t: 2 };
@@ -446,12 +487,16 @@
     sobra += dt;
     while (sobra >= DT) {
       sobra -= DT;
-      const tinha = exp.real, dir = direcao(), antes = rua && IDS.map(i => [exp.mundo[i].x, exp.mundo[i].y, exp.mundo[i].longe]);
+      if (rua && !eu()) virarGente(cam.x, cam.y);
+      const tinha = exp.real, dir = direcao(), antes = rua && IDS.map(i => [exp.mundo[i].x, exp.mundo[i].y, exp.mundo[i].longe, exp.mundo[i].morto]), p0 = rua && { ...eu() };
       avancar(exp, dir);
       if (rua) {
-        saltar(exp, dir); // o tempo apagado ou parado inteiro cabe entre dois quadros
-        const some = IDS.findIndex((i, k) => { const s = exp.mundo[i], [x, y, l] = antes[k]; return Math.hypot(cam.x - x, cam.y - y) < 700 && (s.longe && !l || Math.hypot(s.x - x, s.y - y) > 130); });
-        if (some >= 0 && !exp.eventos.some(v => v.tipo === 'explosao')) { falar(['!?', 'Cadê?', 'Sumiu!'][Math.floor(cena) % 3]); Som.tocar('miau', { forca: 0.5 }); }
+        const n = saltar(exp, dir), p1 = eu(); // o tempo apagado ou parado inteiro cabe entre dois quadros
+        const pulou = p1 && p0 && !(p0.morto > 0) && Math.hypot(p1.x - p0.x, p1.y - p0.y) > 70;
+        if (pulou) { cam.x += p1.x - p0.x; cam.y += p1.y - p0.y; }
+        const some = IDS.findIndex((i, k) => { const s = exp.mundo[i], [x, y, l, mt] = antes[k]; return !(mt > 0) && Math.hypot(cam.x - x, cam.y - y) < 700 && (s.longe && !l || Math.hypot(s.x - x, s.y - y) > 130); });
+        if (pulou && n) falar('Como vim parar aqui?!');
+        else if (some >= 0 && !exp.eventos.some(v => v.tipo === 'explosao')) { falar(['!?', 'Cadê?', 'Sumiu!'][Math.floor(cena) % 3]); Som.tocar('miau', { forca: 0.5 }); }
       }
       if (tinha && exp.real && (!(exp.parado > 0) || exp.conflitos.length) && passos++ % 6 === 0) for (const o of moveis(exp.mundo)) (historico[o.id] ||= { r: o.r, pontos: [] }).pontos.push({ x: o.x, y: o.y });
     }
@@ -463,6 +508,7 @@
     estavaParado = parado;
     reagir();
 
+    numeros = numeros.filter(q => (q.t += dt) < 0.8);
     if (balao && (balao.t += dt) > 1.5) balao = null;
     Som.ambiente({ ritmo: exp.ceu.ritmo, apagado, parado: parado && !exp.conflitos.length }, dt);
     filmar(dt); pintarTudo();
@@ -483,7 +529,7 @@
   // Se a página for atualizada com alguém dentro, o experimento continua de onde estava.
   function iniciar(d) {
     novo();
-    if (d?.exp?.espera) { exp = d.exp; estava = !!exp.real; estavaParado = exp.parado > 0; dentro = true; $('entrada').hidden = true; ajeitar(); }
+    if (d?.exp?.agenda) { exp = d.exp; rua = !!exp.npc; document.body.classList.toggle('npc', rua); estava = !!exp.real; estavaParado = exp.parado > 0; dentro = true; $('entrada').hidden = true; ajeitar(); }
     requestAnimationFrame(t => { antes = t; quadro(t); });
   }
   const hot = window.claude?.hot;

@@ -17,14 +17,25 @@ Para abrir: `index.html` em qualquer navegador.
 | Levar a zero (Requiem) | G | Botão Zerar |
 | Bites the Dust | B | Botão Explodir (de novo desarma) |
 | Todos juntos | T | Botão Todos |
-| D4C: trocar de dimensão, trazer outro eu | H, J | Aba Espaço |
-| Tusk: unha, ACT 4 | K, L | Aba Espaço |
+| Soco, ataque de longe | J, K (segurar repete) | Botões Soco e o do lado |
+| D4C: dimensão, outro eu, Love Train | H, M, Y | Aba Espaço |
+| Tusk: ACT 4 (a unha é o ataque de longe) | L | Aba Espaço |
 | Wonder of U: calamidade | U | Aba Espaço |
-| Gojo: Infinito, Azul, Vermelho, Roxo | I, O, P, N | Aba Espaço |
-| Ver da rua | V | Tocar no mapa pequeno |
+| Gojo: Infinito, Azul, Vermelho, Roxo, Vazio | I, O, P, N, Z | Aba Espaço |
+| Virar NPC, ou voltar a Stand | V | Tocar no mapa pequeno |
+| Como NPC: provocar um Stand | T | Botão Provocar |
 | Trocar de bolinha | C, ou 1 a 0 | Tocar no Stand, ou no botão ao lado das abas |
 | Zoom | Roda do mouse | Dois dedos |
 | Cálculos ao vivo | X | Botão ƒ(t) |
+
+### Física
+
+Quatro leis valem para tudo. Os poderes só mexem nelas, então vários podem agir ao mesmo tempo.
+
+1. **Espaço:** todo movimento passa por `deslocar`. O Infinito divide o caminho, Azul encolhe, Vermelho estica e o Love Train fura.
+2. **Contato:** todo choque conserva momento, com energia ½·μ·v².
+3. **Dano:** vida perdida = 0,6 × (energia − 2,5 J), seja soco, carro, entulho ou explosão.
+4. **Ritmo:** cada coisa tem o próprio tempo. Com ritmo zero, ela guarda o impulso que recebe.
 
 ### Regras
 
@@ -34,18 +45,20 @@ Para abrir: `index.html` em qualquer navegador.
 - **Requiem:** o futuro visto acontece de verdade, mas em outra realidade, e o King Crimson volta ao ponto de partida. Apagar, parar e acelerar também voltam ao zero.
 - **Bites the Dust:** tudo volta ao início, e a explosão se repete sempre na mesma hora. Escapa quem apagar essa hora com o King Crimson, ou quem desarmar. Contra o Requiem, zero e início se anulam num vaivém cada vez mais rápido.
 - **Paradoxos:** parar o tempo apagado, parar contra acelerar, voltar para antes de um poder ativo e entrar num tempo já apagado. Cada coisa ganha o próprio ritmo, até a realidade quebrar.
-- **Ver da rua:** a visão de quem mora na cidade. O tempo apagado ou parado é calculado inteiro entre dois quadros, então quem usou o poder parece teleportar.
-- **D4C:** a outra dimensão tem tempo próprio e não sente o que acontece nesta. Duas versões da mesma coisa se atraem e, se encostam, somem: E = 2·m·c².
-- **Tusk:** a unha faz uma espiral áurea até o alvo, encolhendo φ vezes a cada quarto de volta. O ACT 4 tem rotação infinita: atravessa prédio, Infinito, tempo parado e dimensão. Contra o Requiem, é paradoxo.
-- **Wonder of U:** andar na direção dele junta azar. Quando enche, o carro, a bola ou o poste mais perto vira um acidente.
-- **Infinito:** o espaço até o Gojo se divide sem parar. A distância segue g = g₀·e^(−s/D) e nunca chega a zero, em qualquer velocidade e até com o tempo parado.
+- **Vida:** quem cai renasce em 5 segundos, em outro lugar. Os Stands lutam entre si.
+- **NPC:** controla um morador. O tempo apagado ou parado é calculado inteiro entre dois quadros, e os Stands usam os poderes sozinhos.
+- **D4C:** a outra dimensão tem tempo próprio. Duas versões da mesma coisa se atraem e, se encostam, somem: E = 2·m·c². No Love Train, o que entra na luz sai na frente de outra pessoa, com a mesma velocidade.
+- **Tusk:** a unha faz uma espiral áurea, encolhendo φ vezes a cada quarto de volta, e passa fraca pelo Love Train. O ACT 4 atravessa prédio, luz, Infinito, tempo parado e dimensão. Contra o Requiem, é paradoxo.
+- **Wonder of U:** andar ou atirar na direção dele junta azar. O azar puxa o que estiver solto por perto, com força que cresce com o quadrado dele.
+- **Gojo:** no Infinito, a distância segue g = g₀·e^(−s/D). Azul e Vermelho fazem o espaço escorrer, para dentro e para fora, igual para qualquer massa. Quando os dois se encontram, nasce o Roxo. O Vazio paralisa quem está dentro.
 - **Cidade:** cada pedaço de prédio aguenta 90 J de batida (½·m·v²).
 - **Física:** massa pela área, choques elásticos, impulso guardado no tempo parado e tempo próprio de cada coisa.
 
 ### Arquivos
 
 - `cidade.js`: ruas, prédios e trilhos
-- `sim.js`: regras do mundo e dos poderes
+- `fisica.js`: as quatro leis, calamidade e luta
+- `sim.js`: mundo, tempo e poderes
 - `draw.js` e `draw-cidade.js`: desenho
 - `sons.js` e `sons-dados.js`: sons, com a origem em `SONS.md`
 - `main.js`: controles e tela

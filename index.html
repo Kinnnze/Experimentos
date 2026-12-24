@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Experimento temporal</title>
-<meta name="claude:search" content="Experimento interativo sobre Stands de tempo de JoJo. Numa cidade fofa que quebra, a bolinha King Crimson prevê o futuro e apaga o tempo, e The World (Za Warudo) para o tempo, Mandom volta 6 segundos, Made in Heaven acelera sem limite, Gold Experience Requiem leva a zero e Killer Queen (Bites the Dust) explode o tempo. D4C troca de dimensão, Tusk ACT 4 gira sem fim, Wonder of U traz calamidade e o Infinito do Gojo nunca deixa encostar. Tem a visão de quem mora na cidade. Cruzar os poderes cria paradoxos que quebram a realidade, com cálculos ao vivo. Simulador, jogo de poderes temporais.">
+<meta name="claude:search" content="Experimento interativo sobre Stands de tempo de JoJo. Numa cidade fofa que quebra, a bolinha King Crimson prevê o futuro e apaga o tempo, e The World (Za Warudo) para o tempo, Mandom volta 6 segundos, Made in Heaven acelera sem limite, Gold Experience Requiem leva a zero e Killer Queen (Bites the Dust) explode o tempo. D4C troca de dimensão e tem o Love Train, Tusk ACT 4 gira sem fim, Wonder of U traz calamidade e o Infinito do Gojo nunca deixa encostar. Tem combate e dá para jogar como NPC. Cruzar os poderes cria paradoxos, com cálculos ao vivo. Simulador, jogo.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stands do tempo">
@@ -17,7 +17,7 @@
 <body>
 <canvas id="mapa" aria-label="Mapa do experimento"></canvas>
 <header>
-  <button id="visao" type="button"><canvas id="mini"></canvas><span id="visaoT">Ver da rua</span></button>
+  <button id="visao" type="button"><canvas id="mini"></canvas><span id="visaoT">Virar NPC</span></button>
   <div id="meio">
     <div id="relogio" role="timer" aria-label="Relógio do experimento">00:00,0</div>
     <div id="linha" role="img" aria-label="Último minuto; os buracos são o tempo apagado"></div>
@@ -40,6 +40,7 @@
       <input id="volume" type="range" min="0" max="100" step="5" value="70">
       <label for="regra">King Crimson contra The World</label>
       <select id="regra"><option value="paradoxo">Paradoxo</option><option value="primeiro">Vale quem usou primeiro</option><option value="jogador">King Crimson vence</option><option value="dio">The World vence</option></select>
+      <button id="ajuda2" type="button">Como funciona</button>
       <button id="reiniciar" type="button">Recomeçar</button>
     </div>
   </details>
@@ -66,17 +67,62 @@
 </div>
 <div id="g-espaco">
   <button id="atravessar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5V27M26 5V27M11 16H21M17 11L22 16L17 21" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Dimensão</span><kbd>H</kbd></button>
-  <button id="vizinho" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="11" cy="16" r="7" fill="currentColor"/><circle cx="21" cy="16" r="7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/></svg><span>Outro eu</span><kbd>J</kbd></button>
-  <button id="unha" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24C4 8 28 4 28 17C28 27 13 27 13 18C13 13 21 13 20 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Unha</span><kbd>K</kbd></button>
+  <button id="vizinho" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="11" cy="16" r="7" fill="currentColor"/><circle cx="21" cy="16" r="7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/></svg><span>Outro eu</span><kbd>M</kbd></button>
+  <button id="trem" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 28V10M12 28V5M18 28V8M24 28V4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="16" r="2" fill="currentColor"/></svg><span>Love Train</span><kbd>Y</kbd></button>
   <button id="act4" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3L19 12L29 13L21 18L24 28L16 22L8 28L11 18L3 13L13 12Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg><span>ACT 4</span><kbd>L</kbd></button>
   <button id="calamidade" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 18A6 6 0 0 1 9 7A8 8 0 0 1 24 9A5 5 0 0 1 25 18M17 14L12 21H19L14 29" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Calamidade</span><kbd>U</kbd></button>
   <button id="infinito" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16C12 9 4 10 4 16C4 22 12 23 16 16C20 9 28 10 28 16C28 22 20 23 16 16Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Infinito</span><kbd>I</kbd></button>
   <button id="azul" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M3 16H9M29 16H23M16 3V9M16 29V23" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Azul</span><kbd>O</kbd></button>
   <button id="vermelho" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5" fill="currentColor"/><path d="M8 8L4 4M24 8L28 4M8 24L4 28M24 24L28 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Vermelho</span><kbd>P</kbd></button>
   <button id="roxo" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Roxo</span><kbd>N</kbd></button>
+  <button id="vazio" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="currentColor"/><circle cx="16" cy="16" r="5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="9" cy="11" r="1.5" fill="#fff"/><circle cx="23" cy="21" r="1.5" fill="#fff"/></svg><span>Vazio</span><kbd>Z</kbd></button>
+  <button id="ajuda" type="button"><span>Como funciona</span></button>
+</div>
+</div>
+<div id="ataques">
+  <button id="soco" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 14Q7 9 12 9H22Q27 9 27 15V19Q27 26 19 26H13Q7 26 7 20ZM12 9V16M17 9V16M22 9V16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Soco</span><kbd>J</kbd></button>
+  <button id="tiro" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3V11M16 21V29M3 16H11M21 16H29" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pedra</span><kbd>K</kbd></button>
+  <button id="provocar" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M18 3L7 18H15L13 29L25 13H17Z" fill="currentColor"/></svg><span>Provocar</span><kbd>T</kbd></button>
 </div>
 </div>
 </div>
+<div id="guia" role="dialog" aria-label="Como funciona" hidden>
+  <section>
+    <h2>Como funciona</h2>
+    <h3>Calamidade <small>Wonder of U</small></h3>
+    <p>Andar na direção dele, ou atirar nele, junta azar. O círculo em cima da cabeça mostra quanto. Com azar, tudo que está solto por perto (carro, bola, entulho, bala) começa a cair para o lado do azarado, e postes e paredes se soltam. O que machuca é a batida. Para se livrar, pare de perseguir e espere o azar baixar.</p>
+    <h3>Love Train <small>D4C</small></h3>
+    <p>Uma cortina de luz em volta dele, feita de vãos entre dimensões. O golpe que entra sai na frente de outra pessoa, com a mesma velocidade. Às vezes essa pessoa está em outra dimensão, e o golpe some daqui. O giro da unha passa fraco. O ACT 4 passa inteiro.</p>
+    <h3>Dimensão e Outro eu <small>D4C</small></h3>
+    <p>Dimensão leva o D4C para uma cidade parecida, com tempo próprio. Outro eu traz uma segunda versão de quem está perto. As duas se atraem e, se encostam, somem.</p>
+    <h3>Infinito <small>Gojo</small></h3>
+    <p>Cada passo na direção dele rende menos que o anterior. A distância diminui para sempre e nunca acaba. Vale para soco, bala, carro e explosão, até com o tempo parado.</p>
+    <h3>Azul e Vermelho <small>Gojo</small></h3>
+    <p>Azul encolhe o espaço, e tudo escorre para um ponto. Vermelho estica o espaço, com o dobro da força. O dano vem do que bate no quê.</p>
+    <h3>Roxo <small>Gojo</small></h3>
+    <p>Nasce quando Vermelho encosta em Azul. Dá para fazer sem o botão: lance Azul e depois Vermelho. O que ele cobre deixa de existir.</p>
+    <h3>Vazio <small>Gojo</small></h3>
+    <p>O domínio. Quem está dentro recebe informação sem fim e não consegue agir por 4 segundos.</p>
+    <h3>ACT 4 e Unha <small>Tusk</small></h3>
+    <p>A unha gira numa espiral áurea até o alvo e fura parede. No ACT 4 o giro não acaba: passa por luz, Infinito, dimensão e tempo parado, e quem é atingido continua girando.</p>
+    <h3>Prever e Apagar <small>King Crimson</small></h3>
+    <p>O que foi previsto acontece. Só apagar o tempo escapa. Enquanto apaga, ele não toca em nada e nada toca nele.</p>
+    <h3>Parar <small>The World</small></h3>
+    <p>Tudo fica com ritmo zero, menos ele. Os golpes dados ficam guardados e aparecem quando o tempo volta. As facas congelam no ar.</p>
+    <h3>Voltar 6 s <small>Mandom</small></h3>
+    <p>Desfaz os últimos 6 segundos. Quem é vivo lembra.</p>
+    <h3>Acelerar <small>Made in Heaven</small></h3>
+    <p>As coisas aceleram sem limite, os vivos não. Uma bola que passa a ×10 bate com 100 vezes a energia.</p>
+    <h3>Zerar <small>Requiem</small></h3>
+    <p>Leva os poderes dos outros a zero, um por vez. O golpe que chega nele perde toda a velocidade.</p>
+    <h3>Explodir <small>Killer Queen</small></h3>
+    <p>Tudo volta ao início e repete, até desarmar.</p>
+    <h3>Dano <small>todos</small></h3>
+    <p>Vida perdida = 0,6 × (½·μ·v² − 2,5 J). Vale para soco, carro, queda de parede e explosão. Quem cai renasce em 5 segundos, em outro lugar.</p>
+    <h3>NPC <small>modo morador</small></h3>
+    <p>Você controla um morador, e os Stands usam os poderes sozinhos. O tempo parado ou apagado passa sem você perceber. Provocar faz um Stand próximo usar um poder.</p>
+    <button id="fecharGuia" type="button">Voltar ao experimento</button>
+  </section>
 </div>
 <div id="entrada">
   <section>
@@ -84,13 +130,14 @@
     <h1>Stands do tempo</h1>
     <p><b>King Crimson, The World, Mandom, Made in Heaven, Requiem</b> e <b>Killer Queen</b> mexem no tempo.</p>
     <p><b>D4C, Tusk, Wonder of U</b> e <b>Gojo</b> mexem no espaço e no acaso.</p>
-    <p>Poderes que se contradizem quebram a realidade.</p>
-    <p id="teclas">WASD ou setas movem. C troca de bolinha. V mostra a visão da rua.</p>
-    <p id="toque">Arraste para mover. Toque num Stand para trocar. Dois dedos dão zoom.</p>
+    <p>Todos têm vida, lutam e renascem em 5 segundos.</p>
+    <p id="teclas">WASD ou setas movem. J dá soco, K ataca de longe. C troca de bolinha. V vira um NPC.</p>
+    <p id="toque">Arraste para mover. Toque num Stand para trocar. Toque no mapa pequeno para virar um NPC.</p>
     <button id="entrar" type="button">Entrar no experimento</button>
   </section>
 </div>
 <script src="cidade.js"></script>
+<script src="fisica.js"></script>
 <script src="sim.js"></script>
 <script src="draw.js"></script>
 <script src="draw-cidade.js"></script>

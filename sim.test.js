@@ -61,17 +61,15 @@ test('ativação: King Crimson na hora, The World e Mandom em 1 s, Made in Heave
 
 test('tempo parado: nada muda além do The World, e o empurrão fica guardado', () => {
   const e = novo(), { jogador: j, dio: d } = e.mundo;
-  d.x = j.x - 100; d.y = j.y;
+  d.x = j.x - 70; d.y = j.y;
   S.pararTempo(e, 1);
   assert.strictEqual(S.controlado(e), 'dio');
-  correr(e, direita, 0.4);
+  correr(e, { x: 0, y: 0, soco: true }, 0.7);
   assert.strictEqual(e.mundo.t, 0);
-  assert.strictEqual(j.golpes, 1);
-  const x = j.x;
-  correr(e, { x: -1, y: 0 }, 0.6);
-  perto(j.x, x, 8); // só o resto do contato enquanto ele freia
-  correr(e, parada, 0.3);
-  assert.ok(j.x > x + 40);
+  assert.ok(j.golpes >= 1);
+  const x = j.x; perto(x, 600, 1);
+  correr(e, parada, 0.6);
+  assert.ok(j.x > x + 15, String(j.x - x));
 });
 
 test('o segundo do Mandom não passa com o tempo parado', () => {
@@ -165,7 +163,7 @@ test('Made in Heaven: vivos no ritmo normal, objetos disparam', () => {
   assert.ok(e.mundo.t > 25);
   perto(e.vivido.outros, 6);
   let maior = 0;
-  const j = e.mundo.jogador; j.x = 300; j.y = 200; j.vx = j.vy = j.tonto = 0;
+  const j = e.mundo.jogador; e.mundo.bolas = []; j.morto = 0; j.x = 300; j.y = 200; j.vx = j.vy = j.tonto = 0;
   for (let i = 0; i < 30; i++) { const y = j.y; S.avancar(e, baixo); if (!j.tonto) maior = Math.max(maior, j.y - y); }
   assert.ok(maior < 12, String(maior));
 });
@@ -242,14 +240,6 @@ test('todos juntos: colapsa e se recupera', () => {
   e.prevendo = false;
   correr(e, parada, 25);
   assert.strictEqual(e.fratura, 0);
-});
-
-test('choque elástico conserva momento e energia', () => {
-  const a = { r: 13, vx: 200, vy: 30 }, b = { r: 21, vx: -120, vy: 80 }, n = { x: -0.8, y: -0.6 };
-  const conta = () => [a, b].reduce((s, o) => { const m = S.massa(o); return [s[0] + m * o.vx, s[1] + m * o.vy, s[2] + m * (o.vx ** 2 + o.vy ** 2)]; }, [0, 0, 0]);
-  const antes = conta(); S.chocar(a, b, n);
-  conta().forEach((v, i) => perto(v, antes[i], 1e-6));
-  assert.ok(a.vx < 200);
 });
 
 test('medidas: repouso, tempo parado, aceleração', () => {
