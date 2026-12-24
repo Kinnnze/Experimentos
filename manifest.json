@@ -1,0 +1,9 @@
+{
+  "name": "Stands do tempo",
+  "short_name": "Stands",
+  "start_url": ".",
+  "display": "fullscreen",
+  "background_color": "#ff9ec4",
+  "theme_color": "#ff9ec4",
+  "icons": [{ "src": "icone.png", "sizes": "512x512", "type": "image/png" }]
+}
