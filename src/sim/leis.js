@@ -20,7 +20,11 @@ export function ritmoDe(w, e) { let r = 1; for (const f of leis.ritmo) r = f(w, 
 export function consciente(w, l) { for (const f of leis.consciencia) if (f(w, l) === false) return false; return true; }
 // `camada`: dimensão onde a coisa está (ausente = a de todos). Camadas diferentes não se tocam nem se veem.
 export const mesmaCamada = (a, b) => (a.camada || 0) === (b.camada || 0);
-export function podeTocar(w, a, b, c) { if (!mesmaCamada(a, b)) return false; for (const f of leis.contato) if (f(w, a, b, c) === false) return false; return true; }
+// Quem só pergunta "encostou?" pode mandar apenas { E }: o rumo (de a para b) e o ponto saem daqui. Uma lei que desvia o golpe usa os dois, e sem eles o empurrão viraria NaN.
+export function podeTocar(w, a, b, c) {
+  if (!mesmaCamada(a, b)) return false; if (c.nx === undefined) { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, d = Math.hypot(x, y, z) || 1; c.nx = x / d; c.ny = y / d; c.nz = z / d; c.x ??= a.x; c.y ??= a.y; c.z ??= a.z; }
+  for (const f of leis.contato) if (f(w, a, b, c) === false) return false; return true;
+}
 // Distância que o mundo realmente cobra entre dois pontos. Explosão, atração e alcance usam esta, não a reta:
 // um espaço esticado (Infinito) enfraquece tudo que o atravessa, sem regra especial.
 export function distReal(w, a, b) { let d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); for (const f of leis.metrica) d = f(w, a, b, d); return d; }
