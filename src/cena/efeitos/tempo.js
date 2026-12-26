@@ -150,7 +150,7 @@ if (l.raizes && ve({ x: cx, y: cy, z: cz, camada: l.camada }) === true) { let g 
     }
   }
   return {
-    limpar() { solto.length = 0; }, // mudou de lugar: o que era do outro não vem junto
+    limpar(tudo) { solto.length = 0; if (!tudo) return; for (const m of [H, rastroMiH, quadros, presos]) m.clear(); rebob = relogio = null; cosmo = zero = tunel = 0; tH = -9; U.uCosmo.value = U.uZero.value = U.uRebobina.value = V.uTunel.value = 0; V.uRelogio.value.set(0, 0); }, // mudou de lugar: o que era do outro não vem junto. `tudo`: partida nova
     passo(w, { eu, camera, linhaNova }, dt, lista, ve) {
       olho = camera.position; if (linhaNova > 0) voltar(w, eu, '#ffb0dc'); memoria(w);
       for (const e of lista) if (FATO[e.t] && e.x !== undefined) FATO[e.t](w, e, eu);

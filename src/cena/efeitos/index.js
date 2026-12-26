@@ -28,6 +28,8 @@ export function criarEfeitos(THREE, cena, renderer) {
   // Letra nunca em cima da mira: se cairia no meio da tela, sobe até passar dela
   const PV = new T.Vector3(); function subir(f, cam) { const g = (f[4].tam || .3) * letras.escala, n = [...f[0]].length, larg = f[4].vertical ? g : n * g * .86, alt = f[4].vertical ? n * g * .86 : g; PV.set(f[1], f[2], f[3]).applyMatrix4(cam.matrixWorldInverse); const z = -PV.z, P = cam.projectionMatrix.elements; if (z < .5) return; const kx = P[0] / z, ky = P[5] / z, x = Math.abs(PV.x * kx) - larg * kx, y = PV.y * ky; if (x < .10 && y - alt * ky < .20 && y + alt * ky > -.30) f[2] += Math.min(3.5, (.24 + alt * ky - y) / ky); }
   const falar = cam => { let m = null; for (const f of fila) if (!m || (f[4].tam || .3) > (m[4].tam || .3)) m = f; const t = U.uT.value, g = m?.[4].tam || .3; if (m) for (const f of fila) if (f[0] === m[0]) subir(f, cam); if (m && !(t >= ult && t - ult < 1 && g <= tamU)) { ult = t; tamU = g; for (const f of fila) if (f[0] === m[0] && (f === m || f[4].vertical)) escreve(...f); } fila.length = 0; };
+  // Partida nova: nada da anterior (tempo parado, Vazio aberto, marcas em paredes que não existem mais, caminho de quem voltou) vem junto.
+  let mundo = null; const zerar = w => { mundo = w; U.uT.value = U.uTp.value = 0; part.limpar(); for (const k of [frag, marcas, letras]) k.esquecer(-1e9); pod.limpar(); esp.limpar(); tmp.limpar(true); mun.limpar(true); fila.length = 0; ult = -9; camAnt = resta = 0; tEntrou = tAnt = linha = null; };
   const ef = {
     U, tratar, ritmo: 1, lente: pod.lente,
     // Quem está fora das leis do tempo agora (para o `livre` dos bonecos).
@@ -36,7 +38,7 @@ export function criarEfeitos(THREE, cena, renderer) {
     gostar(o) { if (o.letras !== undefined) letras.escala = o.letras; if (o.vivo) U.uVivo.value.fromArray(o.vivo); if (o.vulto !== undefined) U.uVultoC.value = o.vulto; },
     get calmo() { return !!U.uCalmo.value; }, set calmo(v) { U.uCalmo.value = v ? 1 : 0; U.calmo = !!v; },
     atualizar(w, { eu = null, camera, dt = 1 / 60, fatos = w.eventos, pulados = 0, enxerga = null }) {
-      camera.updateMatrixWorld(); dt = Math.min(dt, .1); U.uT.value = (U.uT.value + dt) % 3600; const ve = (c, dono) => enxerga ? enxerga(c, dono) : enxergaLei(w, eu, dono ? { ...c, deStand: true, quem: dono.id } : c), olho = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+      if (w !== mundo) zerar(w); camera.updateMatrixWorld(); dt = Math.min(dt, .1); U.uT.value = (U.uT.value + dt) % 3600; const ve = (c, dono) => enxerga ? enxerga(c, dono) : enxergaLei(w, eu, dono ? { ...c, deStand: true, quem: dono.id } : c), olho = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
       if (eu) U.uAlvo.value.set(eu.x, eu.y + .15, eu.z); U.uFura.value = eu && !eu.esconder ? 1 : 0;
       // Mudou de lugar (entrou ou saiu do Vazio): o que flutuava no outro fica lá. As marcas da cidade esperam a volta; as de dentro somem com ele.
       const cam = eu?.camada || 0, fechado = !!w.camadas?.[cam]?.semCenario; if (cam !== camAnt) { for (const k of [part, frag, letras]) k.esquecer(-1e9); tmp.limpar(); mun.limpar(); if (fechado) tEntrou = U.uTp.value; else if (tEntrou !== null) { marcas.esquecer(tEntrou); tEntrou = null; } camAnt = cam; } marcas.ver(!fechado);
@@ -51,7 +53,7 @@ export function criarEfeitos(THREE, cena, renderer) {
       pod.desenhar(w, { eu, camera }, dt, ve); esp.passo(w, { eu, camera }, dt, lista, ve, () => { coisas.atualizar(w, { eu, camera }, ve); tmp.passo(w, { eu, camera, linhaNova }, dt, lista, ve); mun.passo(w, { eu, camera }, dt, lista, ve); }); falar(camera); coisas.enviar(); part.enviar(); frag.enviar(); marcas.enviar(); letras.enviar(); fitas.enviar(); esferas.enviar(camera); placas.enviar(camera);
     },
     acabou: () => pos.acabou(),
-    aquecer(c, camera, anda) { return pos.aquecer(c || cena, camera, anda); },
+    aquecer(c, camera, anda) { zerar(null); return pos.aquecer(c || cena, camera, anda); },
     desenhar(c, camera) { renderer.info.reset(); pos.desenhar(c || cena, camera); },
     ajustar(l, a, qualidade = 1) { FARTURA.n = [.45, .75, 1][qualidade] ?? 1; pos.ajustar(qualidade); },
     kit, dia, descartar() { for (const k of [part, frag, marcas, letras, fitas, esferas, placas, pos, coisas]) k.descartar(); },

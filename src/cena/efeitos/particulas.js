@@ -71,7 +71,7 @@ class Reserva { // linhas fixas, reescritas em roda
   get viva() { return U.uTp.value < this.ate || U.uT.value < this.ateT; }
   linha() { const i = this.i; this.i = (i + 1) % this.n; this.a++; return i; }
   // O futuro foi desfeito: some tudo que nasceu depois de `t`. nasce, real, vida: [atributo, posição]
-  esquecer(t, nasce, real, vida) { const N = this.at[nasce[0]].array, V = this.at[vida[0]], R = real && this.at[real[0]].array; let n = 0; for (let i = 0; i < this.n * 4; i += 4) if (N[i + nasce[1]] > t && !(R && R[i + real[1]] > .5) && V.array[i + vida[1]]) { V.array[i + vida[1]] = 0; n++; } if (n) { V.clearUpdateRanges(); V.needsUpdate = true; } if (n) this.a = this.n; }
+  esquecer(t, nasce, real, vida) { if (t < -1e8) this.ate = this.ateT = -1; const N = this.at[nasce[0]].array, V = this.at[vida[0]], R = real && this.at[real[0]].array; let n = 0; for (let i = 0; i < this.n * 4; i += 4) if (N[i + nasce[1]] > t && !(R && R[i + real[1]] > .5) && V.array[i + vida[1]]) { V.array[i + vida[1]] = 0; n++; } if (n) { V.clearUpdateRanges(); V.needsUpdate = true; } if (n) this.a = this.n; }
   enviar() { if (!this.a) return; const m = Math.min(this.a, this.n), ini = (this.i - m + this.n) % this.n; for (const b of this.at) { if (b.updateRanges.length > 12) { b.clearUpdateRanges(); b.addUpdateRange(0, this.n * 4); } else if (ini + m <= this.n) b.addUpdateRange(ini * 4, m * 4); else { b.addUpdateRange(ini * 4, (this.n - ini) * 4); b.addUpdateRange(0, (ini + m - this.n) * 4); } b.needsUpdate = true; } this.a = 0; }
 }
 const NADA = [0, 0, 0];
@@ -87,7 +87,7 @@ export function criarParticulas(cena, n = 1400) {
     e[i] = o.tam || .2; e[i + 1] = (o.fim ?? e[i]) * (poupa ? 1.18 : 1); e[i + 2] = o.freio || 0; e[i + 3] = o.peso || 0; f[i] = tipo; f[i + 1] = o.semente ?? acaso(); f[i + 2] = o.chao ?? -1e4; f[i + 3] = o.real ? 1 : 0;
     g[i] = c[0]; g[i + 1] = c[1]; g[i + 2] = c[2]; g[i + 3] = o.soma ?? 1; h[i] = d[0]; h[i + 1] = d[1]; h[i + 2] = d[2]; h[i + 3] = o.op ?? 1;
   }
-  return { por, enviar() { for (const c of camadas) { c.m.visible = c.r.viva; c.r.enviar(); } }, esquecer(t) { for (const c of camadas) c.r.esquecer(t, [0, 3], [3, 3], [1, 3]); }, limpar() { for (const c of camadas) { for (const b of c.r.at) { b.array.fill(0); b.clearUpdateRanges(); b.needsUpdate = true; } } }, descartar() { for (const c of camadas) { cena.remove(c.m); c.m.geometry.dispose(); } mat.dispose(); } };
+  return { por, enviar() { for (const c of camadas) { c.m.visible = c.r.viva; c.r.enviar(); } }, esquecer(t) { for (const c of camadas) c.r.esquecer(t, [0, 3], [3, 3], [1, 3]); }, limpar() { for (const c of camadas) { c.r.ate = c.r.ateT = -1; for (const b of c.r.at) { b.array.fill(0); b.clearUpdateRanges(); b.needsUpdate = true; } } }, descartar() { for (const c of camadas) { cena.remove(c.m); c.m.geometry.dispose(); } mat.dispose(); } };
 }
 
 // Fragmentos sólidos: voam, giram, batem no chão, quicam uma vez e param. Tudo é conta fechada no shader.

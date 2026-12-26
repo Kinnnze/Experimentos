@@ -128,7 +128,7 @@ export function criarEspaco({ part, frag, letras, fitas, esferas, placas, dia, p
     if (flash) { const u = flash.t / .42, e = flash.e; if (flash.tela && flash.t < .075) V.uInverte.value = 1; if (u >= 1) flash = null; else { for (let i = 0; i < 9; i++) { const a = h1(i * 7) * TAU, y = (h1(i * 5 + 1) - .45) * 1.5, d = [Math.cos(a) + e.dx * .8, y, Math.sin(a) + e.dz * .8], n = Math.hypot(...d); raioTorto(e, d.map(v => v / n), (1.1 + 1.7 * h1(i)) * Math.min(1, .4 + u * 4), i * 23, '#e00c10', .10 * (1 - u) + .012, 1, 4); } luz(e, 9, '#ff1010', 4 * (1 - u)); placas.por(PL.clarao, e.x, e.y, e.z, .9 * (1 - u), { cor: '#ff2a20', livre: 1 }); flash.t += dt; } }
   }
   return {
-    luz, tomar, raioTorto, quedas, claro(k, c) { if (k > branco) { branco = k; brancoC = c; } },
+    luz, tomar, raioTorto, quedas, limpar() { rastros.clear(); solto.length = vala.length = 0; abre = flash = null; ultimoFlash = -9; fecha = branco = cheia = escuro = tinge.f = 0; U.uDominio.value.w = U.uTinge.value.w = U.uEscuro.value = U.uEstica.value = U.uAbre.value = V.uInverte.value = 0; V.uClarao.value.w = 0; for (const v of U.uValaA.value) v.w = 0; }, claro(k, c) { if (k > branco) { branco = k; brancoC = c; } },
     passo(w, { eu, camera }, dt, lista, ve, extra) { // extra: outros poderes que também acendem luzes e tingem o ar
       camPos = camera.position; luzes.length = 0; tinge.alvo = 0; escuroA = 0; U.uDominio.value.w = 0; V.uInverte.value = 0; if (abre) abre.visto = false; branco = Math.max(0, branco - dt * 5.5); cheia = Math.max(0, cheia - dt * 1.6);
       for (const e of lista) if (e.t === 'tiro') nasceTiro(w, e, lista); else if (FATO[e.t] && e.x !== undefined) FATO[e.t](w, e, eu);

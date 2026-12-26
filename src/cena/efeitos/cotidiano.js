@@ -32,7 +32,9 @@ export function criarCotidiano({ part, frag, marcas, letras, cor }) {
       const k = limitar(Math.cbrt((e.E || 400) / 1000), .5, 2.2), c = e.stand ? cor(e.stand) : '#fff4dc', dx = e.dx || 0, dy = e.dy || 0, dz = e.dz || 0, real = e.livre, sx = ao(-.35, .35), sy = ao(-.3, .4); e.k = k;
       if (e.stand) part.por(P.risco, e.x + dz * sx - dx * .3, e.y + sy, e.z - dx * sx - dz * .3, { v: [dx * 9, dy * 9, dz * 9], vida: .13, tam: .075 * k, fim: .95 * k, cor: c, real });
       if (e.pegou) {
-        const x = e.x + dz * sx, y = e.y + sy, z = e.z - dx * sx; part.por(P.estouro, x, y, z, { vida: .15, tam: .34 * k, fim: .62 * k, cor: c, real }); part.por(P.fios, x, y, z, { vida: .17, tam: .7 * k, fim: 1.5 * k, cor: '#ffffff', real }); part.por(P.brilho, x, y, z, { vida: .16, tam: .9 * k, cor: c, real, op: 1 });
+        // o contato é dentro do corpo de quem apanhou: vem para perto do olho, senão ninguém vê. Golpe avulso é maior; na rajada vêm muitos, e cada um fica pequeno
+        const so = !e.stand || e.E > 1800, g = so ? 1.35 : 1; let x = e.x + dz * sx, y = e.y + sy, z = e.z - dx * sx; { const D = longe({ x, y, z }) || 1, q = Math.min(.75, D * .3) / D; x += (olho.x - x) * q; y += (olho.y - y) * q; z += (olho.z - z) * q; }
+        part.por(P.estouro, x, y, z, { vida: so ? .2 : .15, tam: .34 * k * g, fim: .62 * k * g, cor: c, real }); part.por(P.fios, x, y, z, { vida: .17, tam: .7 * k * g, fim: 1.5 * k, cor: '#ffffff', real }); part.por(P.brilho, x, y, z, { vida: .16, tam: .9 * k, cor: c, real, op: 1 });
         for (let i = 0; i < 3; i++) part.por(P.faisca, x, y, z, { v: [ao(-6, 6) + dx * 7, ao(-2, 6), ao(-6, 6) + dz * 7], vida: ao(.18, .4), tam: .03 * k, freio: 2, peso: 6, cor: '#fff0c4', real }); if (k > 1.3) part.por(P.anel, x, y, z, { v: [dx, dy, dz], vida: .32, tam: .3, fim: 1.9 * k, cor: '#ffffff', real });
       }
       const h = alturaEm(w, e.x, e.z); if (e.y - h < 1.2 && acaso() < .35) poeira(e.x, h + .1, e.z, 1, 1.4, .5 * k, PISO[superficieEm(w, e.x, e.z)] || PADRAO, .6, .8);

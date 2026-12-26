@@ -69,6 +69,14 @@ Os desenhos partem de duas fontes: **estado** (`w.campos`, `l.stand.d`, `l.raize
 14. **Comentário `//` em GLSL de uma linha só** apaga o resto do shader. Use `/* */`.
 15. Envio de dados à placa: muitas faixas de atualização falham sem avisar. As reservas já mandam tudo quando passam de 12; mantenha isso.
 
+16. **Os efeitos sobrevivem à partida.** `ef` e `luz` são criados uma vez; a cidade, os bonecos e `w` são novos a cada partida. Todo estado guardado entre quadros entra em `limpar`, chamado por `zerar` em `index.js`. Sem isso a segunda partida nasce com o tempo parado, a poeira ou o céu da primeira.
+17. **Vazio não é ausente.** `w.tempo.apagado` e `w.tempo.parado` viram `{}` depois do uso, e `{}` vale como verdadeiro. Conte as chaves. Foi assim que o Requiem ficou preso na tela preta do King Crimson.
+18. **Solte por estado, não por contagem.** Um efeito com fechamento animado precisa acabar também quando o poder some antes, ou quando a animação já terminou. A aura dourada do tempo parado ficava para sempre por isso.
+19. **Todo material transparente obedece às leis.** Feixe, cortina e halo também passam por `leis(...)` e somem com `uApaga`. Um que escape pinta o vazio preto.
+20. **A sombra tem desenho próprio.** `aquecer` prepara também quem está escondido ou longe, e segura os programas (`usedTimes++`) para o three não jogar fora quando o último dono some.
+21. **Impacto nasce dentro do corpo.** O ponto do soco fica atrás de quem bate ou dentro de quem apanha. Puxe para perto do olho, senão ninguém vê.
+22. **Névoa rala com a altura.** `nevoa`, em `glsl.js`, vale para a rua; do alto ela abre, e bem longe fecha para o mar emendar no céu.
+
 # Como trabalhar
 
 1. **Leia** o Stand em `src/stands/` e o que já existe do efeito. Rode `git status`: outras pessoas podem estar mexendo ao lado. Fique nos arquivos que lhe deram.
@@ -77,7 +85,8 @@ Os desenhos partem de duas fontes: **estado** (`w.campos`, `l.stand.d`, `l.raize
 4. **Confira no jogo montado**, com a interface por cima: cena montada engana. Para fotografar o instante certo, controle os quadros à mão em vez de esperar o relógio.
 5. **Passe pelas três qualidades e por `calmo`**, e procure erro no console. Conte as chamadas em `renderer.info`.
 6. Rode `node --check` nos arquivos mexidos e `node --test testes/efeitos.test.js`. Montagem: `npm run montar`.
-7. **Não deixe nada pela metade.** Se pedirem pressa, entregue menos coisas inteiras.
+7. **Cace efeito preso sem navegador.** Os efeitos rodam em Node com uma tela de mentira (veja o começo de `testes/efeitos.test.js`). Para cada botão de cada Stand: deixe acabar, mate o dono no meio, tire o Stand no meio; depois confira se `U`, `V` e as reservas voltaram a zero. Repita com vários Stands juntos, na mesma partida e em duas seguidas, trocando quem se assiste.
+8. **Não deixe nada pela metade.** Se pedirem pressa, entregue menos coisas inteiras.
 8. Rascunhos, roteiros e capturas ficam fora do repositório. Commit e envio só quando pedirem.
 
 **Relatório:** curto, em português simples, com 2 a 6 capturas e o caminho completo de cada uma. Diga o que mudou para quem joga, o que não foi verificado e o que foi forçado por roteiro. Medida em computador sem placa não vale como prova de desempenho em celular.
