@@ -3,6 +3,7 @@ import * as T from 'three';
 import { DT } from './sim/base.js';
 import { porId, avancarPara, fotografar, restaurar, criarLutador } from './sim/mundo.js';
 import { alturaEm, lugarDe } from './sim/voxel.js';
+import { ferir } from './sim/fisicaBase.js';
 import { enxerga } from './sim/leis.js';
 import './sim/fisica.js';
 import * as C from './stands/index.js';
@@ -100,4 +101,4 @@ function quadro(agora) {
   ef.desenhar(cena, cam); medirQuadro(dt * 1000);
 }
 requestAnimationFrame(quadro);
-Object.defineProperty(window, '__jogo', { value: { get w() { return w; }, get eu() { return porId(w, euId); }, adiantar(n, cada) { const fs = []; for (let i = 0; i < n && w; i++) { const e = porId(w, euId); cada?.(e, i); const r = avancarPara(w, e, 1e9); fs.push(...r.fatos); } extra = fs; }, get media() { return media; }, get qual() { return [qual, escala]; }, tela, R, U, ef, cam, cena, C, F: { fotografar, restaurar }, alt: alturaEm, lut: criarLutador } });
+Object.defineProperty(window, '__jogo', { value: { get w() { return w; }, get eu() { return porId(w, euId); }, adiantar(n, cada) { const fs = []; for (let i = 0; i < n && w; i++) { const e = porId(w, euId); cada?.(e, i); const r = avancarPara(w, e, 1e9); fs.push(...r.fatos); } extra = fs; }, get media() { return media; }, get qual() { return [qual, escala]; }, tela, R, U, ef, cam, cena, C, F: { fotografar, restaurar, ferir }, alt: alturaEm, lut: criarLutador } });
