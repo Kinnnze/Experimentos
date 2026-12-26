@@ -36,3 +36,10 @@ test('malha: luz refeita aos pedaços é igual à do zero, e nada falta nem sobr
     let area = 0; for (let k = 0; k < so.n; k++) area += so.a2[k * 16 + 2] * so.a2[k * 16 + 3]; assert.equal(area, faces); assert.equal(sv.n, 0);
   }
 });
+
+test('nada fica no ar: prédio que cai leva as placas, cratera derruba o poste', () => {
+  const w = criarCidade({ semente: 4 }); for (const p of w.props) if (!['placa', 'relogio'].includes(p.tipo)) assert.ok(!solidoEm(w, p.x, p.y + .5, p.z), p.tipo + ' dentro de parede');
+  const p = w.props.find(p => p.est !== undefined), e = w.est.get(p.est), poste = w.props.find(p => p.tipo === 'poste'), k = Math.round(poste.z) * w.terreno.n + Math.round(poste.x);
+  e.mat[p.bloco] = 0; for (const d of [0, 1, -1, w.terreno.n, -w.terreno.n, w.terreno.n + 1, -w.terreno.n - 1, w.terreno.n - 1, 1 - w.terreno.n]) w.terreno.alt[k + d] -= 1.5; w.abalados = {};
+  for (let i = 0; i < 31; i++) { passo(w); passarTransito(w, 1 / 60); } assert.equal(p.vivo, false); assert.equal(poste.vivo, false); assert.ok(w.corpos.some(c => c.idProp === poste.id));
+});

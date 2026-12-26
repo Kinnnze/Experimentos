@@ -1,7 +1,7 @@
 // A cidade inteira a partir da semente. Só grava dado puro em `w`; o desenho é de src/cena/cidade.
-import { VOX, sorteio, limitar } from '../base.js';
+import { VOX, TAU, sorteio, limitar } from '../base.js';
 import { criarMundo } from '../mundo.js';
-import { SUP, criarEstrutura } from '../voxel.js';
+import { SUP, criarEstrutura, solidoEm } from '../voxel.js';
 import { predio, casa, torre, galpao, conteiner, nomear, letreiro } from './predios.js';
 import * as K from './marcos.js';
 import { V, D, T, R, J, C, A, E, F, B } from './pinturas.js';
@@ -149,7 +149,7 @@ export function criarCidade({ semente = 1, lado = 768 } = {}) {
     for (const x of fx) { const o = K.ponte(w, 0, 10, 32, 3, J.pedra, B.branco); por(o, x, a - 2, 'ponte', { semNivel: 1 }, h); } { const o = K.ponte(w, 0, 26, 28, 0, C.claro, C.branco); por(o, LX[4][0] - 2, a - 1, 'ponte', { semNivel: 1 }, h - .02); }
     for (let x = canalX + 4; x < c.x1 - 3; x += 11) for (const z of [a - .8, b + .8]) prop('lanterna', x, z, 0); for (let k = 0; k < 4; k++) { const z = k & 1 ? a + 2.5 : b - 5, x = canalX + 14 + k * 24; por(gondola(w), x, z, 'barco', { semNivel: 1 }, -.75, 0); } prop('banco', canalX - 4, a + 6, Math.PI / 2); prop('arvore', c.x0 + 12, a + 6); prop('arvore', c.x0 + 24, a + 6); lugar('Canal das Luzes', (canalX + c.x1) / 2, a + 6, 40); }
   { quarteiroes(cel(3, 3), it, quadraIt); const c = cel(3, 3); lugar('Vila Vento', (c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2, 60, 'bairro'); }
-  function gondola() { const o = K.muro(w, 14, 5, 0, D.escura, []); o.cx(0, 0, 0, 14, 4, 5, 0); o.cx(1, 0, 1, 13, 1, 4, D.escura); o.cx(1, 1, 0, 13, 2, 1, A.preto); o.cx(1, 1, 4, 13, 2, 5, A.preto); o.cx(1, 0, 0, 13, 1, 5, A.preto); o.cx(0, 0, 2, 1, 4, 3, A.preto); o.cx(13, 0, 2, 14, 3, 3, B.dourado); o.cx(5, 1, 2, 6, 2, 3, F.sofaVermelho); return o; }
+  function gondola() { const o = K.muro(w, 14, 5, 0, D.escura, []); o.cx(0, 0, 0, 14, 4, 5, 0); o.cx(1, 0, 1, 13, 2, 4, D.mel); for (const v of [0, 4]) o.cx(2, 0, v, 12, 3, v + 1, A.preto); for (const u of [1, 12]) o.cx(u, 0, 1, u + 1, 3, 4, A.preto); o.cx(0, 1, 2, 1, 4, 3, A.preto); o.cx(1, 3, 2, 2, 4, 3, A.preto); o.cx(13, 1, 2, 14, 4, 3, B.dourado); o.cx(4, 2, 1, 5, 3, 4, F.sofaVermelho); o.cx(9, 2, 1, 10, 3, 4, F.sofaVermelho); return o; }
 
   // ---------- Cairo ----------
   const casaEg = l => {
@@ -230,6 +230,9 @@ export function criarCidade({ semente = 1, lado = 768 } = {}) {
   const portas = new Uint8Array(lado * lado); for (const q of w.cidade.nosInt) if (q[3] === 3) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) portas[Math.floor(q[2] + j * .75) * lado + Math.floor(q[0] + k * .75)] = 1;
   let id = 0; for (const p of pend) {
     const [ag, r, al, m, copa] = PROPS[p.tipo]; const preso = p.est !== undefined; if (!preso) { if (p.x < 1 || p.z < 1 || p.x > lado - 1 || p.z > lado - 1) continue; const s = S(p.x, p.z), arv = al > 3 && ag > 3000; if (portas[(p.z | 0) * lado + (p.x | 0)] || s === SUP.agua || !livre(p.x, p.z, Math.max(r, .3) + (arv ? .5 : .15)) || (arv || p.tipo === 'banco') && (s === SUP.faixa || s === SUP.linha || s === SUP.trilho)) continue; p.y = alturaP(p.x, p.z); if (p.y < .15) continue; }
+    // o mapa de ocupação é grosso: aqui se confere no bloco. O que ficaria dentro de parede não entra; árvore espremida nasce menor
+    if (!preso) { const M = { bicicleta: [.1, .75], banco: [.85, .3], mesa: [.95, .4], maquina: [.5, .35], telefone: [.5, .5] }[p.tipo] || [.2, .2], sn = Math.sin(p.giro || 0), cs = Math.cos(p.giro || 0), Y = p.y ?? alturaP(p.x, p.z), topo = Math.min(p.alt || al, 5); let bate = false; for (let a = -1; a < 2 && !bate; a++) for (let b = -1; b < 2 && !bate; b++) for (const y of [.3, topo * .5, topo * .9]) if (solidoEm(w, p.x + cs * a * M[0] + sn * b * M[1], Y + y, p.z - sn * a * M[0] + cs * b * M[1])) { bate = true; break; } if (bate) continue;
+      if (copa && !p.pequeno) { let c = 0; for (let k = 0; k < 8; k++) if (solidoEm(w, p.x + Math.cos(k * TAU / 8) * 1.8, Y + (p.tipo === 'palmeira' ? 6.5 : 4), p.z + Math.sin(k * TAU / 8) * 1.8)) c++; if (c) { p.pequeno = 1; p.alt = al * .62; } } }
     const q = { id: id++, tipo: p.tipo, x: p.x, y: p.y, z: p.z, giro: p.giro || 0, vivo: true, r, h: p.alt || al, E: ag, m }; if (copa) q.copa = copa; for (const k of ['texto', 'larg', 'cor', 'flor', 'cova', 'dupla', 'sol', 'cruz', 'eixo', 'pequeno', 'linha']) if (p[k] !== undefined) q[k] = p[k]; if (preso) { q.est = p.est; const e = w.est.get(p.est), s = Math.sin(q.giro), c = Math.cos(q.giro); for (const d of [.3, .7, 1.1]) { const a = Math.floor((q.x - s * d - e.x) / VOX), b = Math.floor((q.y - e.y) / VOX), f = Math.floor((q.z - c * d - e.z) / VOX), i = (b * e.nz + f) * e.nx + a; if (a >= 0 && f >= 0 && a < e.nx && f < e.nz && b < e.ny && e.mat[i]) { q.bloco = i; break; } } if (q.bloco === undefined) { id--; continue; } }
     if (!preso) oc.marcar(p.x, p.z, r); p.id = q.id; if (p.antes?.id !== undefined && Math.hypot(p.antes.x - p.x, p.antes.z - p.z) < 40) q.fio = p.antes.id; w.props.push(q);
   }

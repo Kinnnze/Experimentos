@@ -11,9 +11,9 @@ import { criarLonge } from './longe.js';
 import { criarProps, materiaisProps } from './props.js';
 const CX = 24, CY = 21, K = 1 / 32, M = new T.Matrix4(), A = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), um = new T.Vector3(1, 1, 1);
 export function criarCenaCidade(THREE, cena, w0) {
-  let w = w0, pronto = false, tx, mats, mp, lote, lv, chao, capim, props, tc, longe; const S = new Map(), so = new Saida(16384), sv = new Saida(1024), un = { cNoite: { value: 0 }, cTempo: { value: 0 }, cHora: { value: .4 }, cBrilho: { value: 1 }, cLado: { value: w.lado }, cSup: { value: null }, cAlt: { value: null } }, dados = { fila: 0, tMalha: 0, refeitos: 0, tRefazer: 0 }, contato = new Map();
+  let w = w0, pronto = false, tx, mats, mp, lote, lv, chao, capim, props, tc, longe; const S = new Map(), so = new Saida(16384), sv = new Saida(1024), un = { cNoite: { value: 0 }, cTempo: { value: 0 }, cHora: { value: .4 }, cBrilho: { value: 1 }, cLado: { value: w.lado }, cSup: { value: null }, cAlt: { value: null }, cLuz: { value: null } }, dados = { fila: 0, tMalha: 0, refeitos: 0, tRefazer: 0 }, contato = new Map();
   function montar(tratar) {
-    pronto = true; tx = criarTexturas(); mats = criarMateriais(tx, un, tratar); tc = criarTexturasChao(w); un.cSup.value = tc.sup; un.cAlt.value = tc.alt; lote = new Lote(mats.predio, 3000, 150000); lv = new Lote(mats.vidro, 1500, 6000); lote.castShadow = lote.receiveShadow = true; lv.renderOrder = 2; lv.receiveShadow = true; cena.add(lote, lv);
+    pronto = true; tx = criarTexturas(); mats = criarMateriais(tx, un, tratar); tc = criarTexturasChao(w); un.cSup.value = tc.sup; un.cAlt.value = tc.alt; un.cLuz.value = tc.luz; lote = new Lote(mats.predio, 3000, 150000); lv = new Lote(mats.vidro, 1500, 6000); lote.castShadow = lote.receiveShadow = true; lv.renderOrder = 2; lv.receiveShadow = true; cena.add(lote, lv);
     chao = criarChao(cena, w, mats.chao, mats.agua); mp = materiaisProps(tx, un, mats, tratar); const mc = new T.MeshToonMaterial({ gradientMap: tx.tons, vertexColors: true, side: T.DoubleSide }); mats.capim = mats.vestir(mc, un, 'capim', { pre: 'uniform float cTempo;', pos: 'vec3 transformed = position; transformed.xz += vec2(sin(cTempo * 2.1 + instanceMatrix[3].x), cos(cTempo * 1.7 + instanceMatrix[3].z)) * .06 * step(.1, position.y);' }, { pre: '', cor: '' }, null, tratar, {}); capim = criarCapim(cena, w, mats.capim, tc.cob); props = criarProps(cena, w, mp, un, tratar); longe = criarLonge(cena, un, tratar);
   }
   // ---------- uma estrutura ----------
@@ -24,7 +24,8 @@ export function criarCenaCidade(THREE, cena, w0) {
   const malhaDe = (s, c, corpo) => { so.zerar(); sv.zerar(); malhar(s.e, s.L, c.b, s.nivelJ, so, sv); if (c.p) lote.tirar(c.p); if (c.g) lv.tirar(c.g); const m = matriz(s.e, corpo), r = raio(c.b); c.p = lote.por(so, m, centro(c.b), r); c.g = sv.n ? lv.por(sv, m, centro(c.b), r) : null; };
   function passoDe(s, corpo) { // um pedaço do trabalho de `s`; devolve true se acabou
     const e = s.e; if (!s.job) { s.nivelJ = s.quer; s.verJ = e.ver; s.L = iluminar(e, s.quer ? 3 : 15); s.job = s.quer ? [{ b: [0, 0, 0, e.nx, e.ny, e.nz] }] : caixas(e).map(b => ({ b })); s.iJ = 0; if (!s.quer) { s.cop = e.mat.slice(); s.copD = e.dano ? e.dano.slice() : null; } else s.cop = s.copD = null; return false; }
-    const c = s.job[s.iJ++]; malhaDe(s, c, corpo); if (s.iJ < s.job.length) { if (s.itens) { if (c.p) c.p.visivel = false; if (c.g) c.g.visivel = false; } return false; }
+    const c = s.job[s.iJ++]; malhaDe(s, c, corpo); if (s.iJ < s.job.length) { if (!corpo || s.itens) { // até ficar inteiro, continua à vista o que já estava (o desenho antigo ou a caixa de longe)
+      if (c.p) c.p.visivel = false; if (c.g) c.g.visivel = false; } return false; }
     soltar(s.itens); s.itens = s.job; for (const k of s.itens) { if (k.p) k.p.visivel = true; if (k.g) k.g.visivel = true; } s.nivel = s.nivelJ; s.ver = s.verJ; s.job = null; if (s.nivel) s.L = null; return true;
   }
   // O que mudou desde a última malha: só os pedaços de 12 m atingidos são refeitos.
@@ -38,7 +39,7 @@ export function criarCenaCidade(THREE, cena, w0) {
   function atualizar(w2, camera, dt = 1 / 60, op = {}) {
     if (!pronto) montar(op.tratar); w = w2; camera.updateMatrixWorld(); const t0 = performance.now(), qual = op.qualidade ?? 1, alc = op.alcance ?? [130, 200, 300][qual], perto = [22, 32, 52][qual], orc = op.orcamento ?? 5; un.cNoite.value = op.noite ?? 0; un.cTempo.value = (op.tempo ?? w.t) % 7200; un.cBrilho.value = op.brilho ?? 1; un.cHora.value = op.hora ?? .43; lote.sombraAte = qual ? 32 : 22;
     if (w.terreno.sujo.size) { let a = 1e9, b = 1e9, c = -1, d = -1; for (const s of w.terreno.sujo) { a = Math.min(a, s % 4096); c = Math.max(c, s % 4096); b = Math.min(b, s / 4096 | 0); d = Math.max(d, s / 4096 | 0); } tc.refazer(a * 32 - 1, b * 32 - 1, c * 32 + 33, d * 32 + 33); }
-    chao.atualizar(camera, orc * .4, alc, qual); w.terreno.sujo.clear(); capim.atualizar(camera, qual);
+    if (dados.quadro % 20 === 0) tc.postes(); chao.atualizar(camera, orc * .4, alc, qual); w.terreno.sujo.clear(); capim.atualizar(camera, qual);
     const corpos = new Map(); for (const c of w.corpos) if (c.est) corpos.set(c.est, c); const F = []; const cam = camera.position;
     for (const e of w.est.values()) {
       let s = S.get(e.id); const corpo = e.solta ? corpos.get(e.id) : null; if (e.solta && !corpo) { if (s) { soltar(s.itens); soltar(s.job); S.delete(e.id); } continue; } if (s && s.e !== e) { soltar(s.itens); soltar(s.job); S.delete(e.id); s = null; }

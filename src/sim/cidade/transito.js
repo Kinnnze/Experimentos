@@ -1,6 +1,6 @@
 // Carros parados e trânsito simples nas avenidas. Os carros são corpos da Física: aqui só se pisa no acelerador e no freio.
 import { sorteio } from '../base.js';
-import { alturaEm } from '../voxel.js';
+import { alturaEm, solidoEm } from '../voxel.js';
 import { criarCarro as corpoCarro, acordar } from '../fisicaBase.js';
 import { derrubarProp } from '../fisicaQuebra.js';
 // h: meias medidas [lado, alto, comprido] em m
@@ -17,6 +17,8 @@ const livreDeViaduto = (w, x, z) => { const v = w.cidade.viaduto; return !v || M
 let indice = new WeakMap();
 // Placa cujo bloquinho sumiu despenca (o corpo nasce pela Física).
 function soltarPresos(w) {
+  // ronda: um trinta avos por passo. Pega a placa cujo prédio sumiu sem aviso e o poste que ficou com o pé fora da terra.
+  for (let i = w.tick % 30; i < w.props.length; i += 30) { const p = w.props[i]; if (p.vivo === false) continue; const e = p.est !== undefined ? w.est.get(p.est) : null; if (p.est !== undefined ? !e || !e.mat[p.bloco] : p.y - alturaEm(w, p.x, p.z) > .3 && !solidoEm(w, p.x, p.y - .15, p.z)) derrubarProp(w, i); }
   if (!w.abalados) return; let I = indice.get(w.props); if (!I) { I = new Map(); w.props.forEach((p, i) => { if (p.est !== undefined) (I.get(p.est) || I.set(p.est, []).get(p.est)).push(i); }); indice.set(w.props, I); }
   for (const id in w.abalados) { const l = I.get(+id), e = w.est.get(+id); if (l) for (const i of l) { const p = w.props[i]; if (p.vivo !== false && (!e || !e.mat[p.bloco])) derrubarProp(w, i); } }
 }
