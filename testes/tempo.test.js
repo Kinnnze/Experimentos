@@ -1,6 +1,6 @@
 // Os seis Stands do tempo. Nenhum resultado aqui é um caso especial no código: tudo sai da soma das leis.
 import test from 'node:test'; import assert from 'node:assert';
-import { criarVila } from '../src/sim/vila.js'; import { passo, imaginar, porId, fotografar, voltarPara, fotoDe, fato } from '../src/sim/mundo.js'; import { consciente, enxerga, podeTocar, distReal, sabe } from '../src/sim/leis.js'; import { sorteio, dist, limitar } from '../src/sim/base.js';
+import { criarVila } from '../src/sim/vila.js'; import { passo, imaginar, porId, fotografar, voltarPara, restaurar, fotoDe, fato } from '../src/sim/mundo.js'; import { consciente, enxerga, podeTocar, distReal, sabe } from '../src/sim/leis.js'; import { sorteio, dist, limitar } from '../src/sim/base.js';
 import { alturaEm, solidoEm } from '../src/sim/voxel.js'; import * as F from '../src/sim/fisica.js';
 import { darStand, melhorar, botoesDe, STANDS, moduloDe } from '../src/stands/comum.js';
 import '../src/stands/kingcrimson.js'; import '../src/stands/theworld.js'; import '../src/stands/mandom.js'; import { lua } from '../src/stands/madeinheaven.js'; import '../src/stands/goldexperience.js'; import '../src/stands/killerqueen.js';
@@ -156,4 +156,9 @@ test('Quem volta ao zero larga o que ainda não tinha erguido', () => {
 test('Botão que não faria nada aparece bloqueado', () => {
   const { w, L: [k, a] } = arena(['killerqueen:1', null], 2.2), S = b => { const l = L(w, k); return !!moduloDe(l).situacao(w, l).find(q => q.botao === b)?.bloqueado; }; mirar(w, k, a); passo(w); assert.ok(!S('poeira')); assert.ok(!S('sheer')); tocar(w, k, 'poeira', a); assert.ok(L(w, k).stand.d.poeira); assert.ok(S('sheer') && S('rajada')); assert.ok(!S('poeira'));
   const q = arena(['goldexperience', 'theworld'], 40), v = (id, b) => { const l = L(q.w, id); return !!moduloDe(l).situacao(q.w, l).find(z => z.botao === b)?.bloqueado; }; andar(q.w, 0.2); assert.ok(v(q.L[0], 'curar')); L(q.w, q.L[0]).vida = 50; assert.ok(!v(q.L[0], 'curar')); F.criarCaixa(q.w, { x: 61, y: 0.6, z: 20, m: 200, h: [0.4, 0.4, 0.4] }); L(q.w, q.L[1]).cmd.mira = { x: 61, y: 0.6, z: 20 }; assert.ok(!v(q.L[1], 'carregar'));
+});
+test('Requiem: depois de voltar no tempo, o retorno ao zero se repete igual', () => {
+  const { w, L: [g, a] } = arena(['goldexperience:1', 'theworld'], 1.8); while (w.tick < 90) { L(w, a).cmd.mx = Math.sin(w.tick / 9) * 0.3; passo(w); } assert.equal(w.tick % 6, 0); mirar(w, a, g); L(w, a).cmd.b.rajada = true; const f = fotografar(w);
+  const rodar = () => { const r = []; andar(w, 1.5, () => { const l = L(w, a); r.push([l.x, l.y, l.z, l.zero ? [l.zero.dur, ...l.zero.poses] : 0]); }); return r; };
+  const um = rodar(); assert.ok(um.some(q => q[3]), 'zerou'); restaurar(w, f); assert.deepEqual(rodar(), um);
 });
