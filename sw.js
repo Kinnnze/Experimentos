@@ -1,5 +1,5 @@
 // Guarda o jogo no aparelho. A página é sempre conferida na internet (até 4 s); o que tem versão no nome não muda e sai direto da memória.
-const CAIXA = 'bolinhas-2';
+const CAIXA = 'bolinhas-3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('bolinhas-') && k !== CAIXA).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 async function guardar(c, req, r) { if (!r.ok) return; const u = new URL(req.url); if (u.searchParams.has('v')) for (const k of await c.keys()) { const q = new URL(k.url); if (q.pathname === u.pathname && q.search !== u.search) await c.delete(k); } await c.put(req, r); }
