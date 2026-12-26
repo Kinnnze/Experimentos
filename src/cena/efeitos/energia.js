@@ -1,7 +1,7 @@
 // Fitas (rastros, raios, fios no ar) e esferas de energia. Refeitas a cada quadro a partir do estado do mundo,
 // sempre nas mesmas reservas: uma chamada de desenho para todas as fitas e uma para todas as esferas.
 import * as T from 'three';
-import { U, UNI, LEIS } from './glsl.js';
+import { U, UNI, LEIS, SAIDA } from './glsl.js';
 import { PREMULT, rgb } from './particulas.js';
 export function criarFitas(cena, n = 3000) {
   const g = new T.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 4), D = new Float32Array(n * 4), I = new Uint16Array(n * 3); let v = 0, k = 0;
@@ -13,7 +13,7 @@ export function criarFitas(cena, n = 3000) {
       else if (t == 4) { a *= smoothstep(1., .8, x); c = mix(vec3(.004, 0., .003), c * 1.5, smoothstep(.42, .62, x)); }
       else { float n = rv2(vec2(vD.x * 3., vD.y * 3.)); a *= smoothstep(1., .4, x) * smoothstep(.2, .6, n + .35); }
       if (a < .004) discard; c = leis(c, vMundo, vD.w > 1.5 ? 1. : 0.); float soma = mod(vD.w, 2.); gl_FragColor = vec4(c * a, a * (1. - soma));
-      #include <colorspace_fragment>
+      ${SAIDA}
     }` });
   const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 25; cena.add(m); const olho = new T.Vector3();
   return {
@@ -59,7 +59,7 @@ export function criarEsferas(cena, n = 64) {
           vec3 ir = .5 + .5 * cos(6.283 * (f * 1.6 + rv3(vP * 1.8 + uT * .4) * .7 + vec3(0., .33, .67))); vec3 h = normalize(v + normalize(uSolDir)); float br = pow(max(0., dot(n, h)), 90.) + pow(max(0., dot(n, normalize(v + vec3(-.5, .6, .2)))), 60.) * .6; c = mix(ir, vC.rgb, .35); a *= .10 + .75 * pow(f, 2.2) + br; c += br * 2.; soma = .75; }
         else { a *= smoothstep(1., .75, f); c = mix(vec3(1.), c, smoothstep(.0, .55, f)); soma = .3; }
         if (a < .004) discard; c = leis(c, vMundo, vD.w); gl_FragColor = vec4(c * a, a * (1. - soma));
-        #include <colorspace_fragment>
+        ${SAIDA}
       }` });
   const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 24; cena.add(m);
   return {
@@ -127,7 +127,7 @@ export function criarPlacas(cena, n = 72) {
           c = mix(vec3(.05, .025, .01), c, nivel * step(d, -.07) * step(.38, r)); a = corpo; float mi = smoothstep(.24, .21, r); c = mix(c, vC.rgb * (.35 + .65 * q), mi * step(r, .17)); c = mix(c, vec3(.05, .025, .01), mi * step(.17, r)); a = max(a, mi); soma = 0.; }
         else { float k = pow(.5 + .5 * cos(A * 4. + s * 6.), 40.) * .8 + pow(.5 + .5 * cos(A * 6. - s * 9.), 60.) * .5; a = min(1., pow(1. - r, 3.) * 2.2 + k * pow(1. - r, 1.5)); c = mix(c, vec3(2.), smoothstep(.5, .1, r)); }
         a = min(a, 1.) * (t >= 4 && t <= 7 ? 1. : vC.a); if (a < .004) discard; c = leis(c, vMundo, vD.w); gl_FragColor = vec4(c * a, a * (1. - soma));
-        #include <colorspace_fragment>
+        ${SAIDA}
       }` });
   const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 26; cena.add(m);
   return {

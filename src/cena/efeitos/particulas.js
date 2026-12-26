@@ -2,7 +2,7 @@
 // hora de nascer: o lugar dela sai da conta no shader, a partir do relógio da poeira. Por isso ela para com o tempo
 // parado, corre com o tempo acelerado e refaz o caminho para trás quando o tempo volta, sem nenhum caso especial.
 import * as T from 'three';
-import { U, UNI, LEIS } from './glsl.js';
+import { U, UNI, LEIS, SAIDA } from './glsl.js';
 export const P = { fumaca: 0, fogo: 1, faisca: 2, tinta: 3, brilho: 4, estrela: 5, gota: 6, folha: 7, anel: 8, brasa: 9, raio: 10, estouro: 11, fios: 12, risco: 13 };
 const COR = new T.Color(); const RGB = new Map();
 export const rgb = c => { if (typeof c !== 'string') return c; let r = RGB.get(c); if (!r) { COR.set(c); RGB.set(c, r = [COR.r, COR.g, COR.b]); } return r; };
@@ -59,13 +59,16 @@ void main() {
   else { a = smoothstep(1., .2, abs(p.x)) * smoothstep(1., -.3, p.y) * smoothstep(-1., -.9, p.y) * (1. - u); }
   if (a < .004) discard; c = leis(c, vMundo, vI.w); a *= tipo == 0 || tipo == 4 ? smoothstep(.25, 1.6, distance(vMundo, cameraPosition)) : 1.;
   gl_FragColor = vec4(c * a, a * (1. - soma));
-  #include <colorspace_fragment>
+  ${SAIDA}
 }`;
 const quadro = () => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 export const PREMULT = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
 
+// Reserva sem nada vivo não é desenhada: no celular fraco, chamada vazia também custa
 class Reserva { // linhas fixas, reescritas em roda
-  constructor(geo, n, campos) { this.n = n; this.i = 0; this.a = 0; this.at = []; geo.instanceCount = n; for (const c of campos) { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); geo.setAttribute(c, b); this.at.push(b); } }
+  constructor(geo, n, campos) { this.n = n; this.i = 0; this.a = 0; this.ate = this.ateT = -1; this.at = []; geo.instanceCount = n; for (const c of campos) { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); geo.setAttribute(c, b); this.at.push(b); } }
+  acorda(vida) { this.ate = Math.max(this.ate, U.uTp.value + vida); this.ateT = Math.max(this.ateT, U.uT.value + vida); }
+  get viva() { return U.uTp.value < this.ate || U.uT.value < this.ateT; }
   linha() { const i = this.i; this.i = (i + 1) % this.n; this.a++; return i; }
   // O futuro foi desfeito: some tudo que nasceu depois de `t`. nasce, real, vida: [atributo, posição]
   esquecer(t, nasce, real, vida) { const N = this.at[nasce[0]].array, V = this.at[vida[0]], R = real && this.at[real[0]].array; let n = 0; for (let i = 0; i < this.n * 4; i += 4) if (N[i + nasce[1]] > t && !(R && R[i + real[1]] > .5) && V.array[i + vida[1]]) { V.array[i + vida[1]] = 0; n++; } if (n) { V.clearUpdateRanges(); V.needsUpdate = true; } if (n) this.a = this.n; }
@@ -80,11 +83,11 @@ export function criarParticulas(cena, n = 1400) {
   function por(tipo, x, y, z, o) {
     const poupa = tipo === P.fumaca && FARTURA.n < 1; if (poupa && acaso() > FARTURA.n) return;
     const { r } = camadas[tipo === P.fumaca || tipo === P.folha ? 0 : 1], i = r.linha() * 4, v = o.v || NADA, c = rgb(o.cor || '#ffffff'), d = rgb(o.cor2 || o.cor || '#ffffff'), [a, b, e, f, g, h] = r.at.map(q => q.array);
-    a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = o.t ?? (o.real ? U.uT.value : U.uTp.value); b[i] = v[0]; b[i + 1] = v[1]; b[i + 2] = v[2]; b[i + 3] = o.vida || 1;
+    a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = o.t ?? (o.real ? U.uT.value : U.uTp.value); b[i] = v[0]; b[i + 1] = v[1]; b[i + 2] = v[2]; b[i + 3] = o.vida || 1; r.acorda((o.vida || 1) + Math.max(0, o.t === undefined ? 0 : 6));
     e[i] = o.tam || .2; e[i + 1] = (o.fim ?? e[i]) * (poupa ? 1.18 : 1); e[i + 2] = o.freio || 0; e[i + 3] = o.peso || 0; f[i] = tipo; f[i + 1] = o.semente ?? acaso(); f[i + 2] = o.chao ?? -1e4; f[i + 3] = o.real ? 1 : 0;
     g[i] = c[0]; g[i + 1] = c[1]; g[i + 2] = c[2]; g[i + 3] = o.soma ?? 1; h[i] = d[0]; h[i + 1] = d[1]; h[i + 2] = d[2]; h[i + 3] = o.op ?? 1;
   }
-  return { por, enviar() { for (const c of camadas) c.r.enviar(); }, esquecer(t) { for (const c of camadas) c.r.esquecer(t, [0, 3], [3, 3], [1, 3]); }, limpar() { for (const c of camadas) { for (const b of c.r.at) { b.array.fill(0); b.clearUpdateRanges(); b.needsUpdate = true; } } }, descartar() { for (const c of camadas) { cena.remove(c.m); c.m.geometry.dispose(); } mat.dispose(); } };
+  return { por, enviar() { for (const c of camadas) { c.m.visible = c.r.viva; c.r.enviar(); } }, esquecer(t) { for (const c of camadas) c.r.esquecer(t, [0, 3], [3, 3], [1, 3]); }, limpar() { for (const c of camadas) { for (const b of c.r.at) { b.array.fill(0); b.clearUpdateRanges(); b.needsUpdate = true; } } }, descartar() { for (const c of camadas) { cena.remove(c.m); c.m.geometry.dispose(); } mat.dispose(); } };
 }
 
 // Fragmentos sólidos: voam, giram, batem no chão, quicam uma vez e param. Tudo é conta fechada no shader.
@@ -105,15 +108,15 @@ export function criarFragmentos(cena, tratar, n = 700) {
   }; mat.customProgramCacheKey = () => 'fragm'; tratar(mat, {});
   const m = new T.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; cena.add(m);
   return {
-    por(x, y, z, vx, vy, vz, tam, vida, chao, cor) { const i = r.linha() * 4, [a, b, c, d] = r.at.map(q => q.array); a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = U.uTp.value; b[i] = vx; b[i + 1] = vy; b[i + 2] = vz; b[i + 3] = vida; c[i] = tam; c[i + 1] = acaso(); c[i + 2] = chao + tam * .3; const k = rgb(cor), e = ao(.8, 1.12); d[i] = k[0] * e; d[i + 1] = k[1] * e; d[i + 2] = k[2] * e; d[i + 3] = acaso(); },
-    esquecer(t) { r.esquecer(t, [0, 3], null, [1, 3]); }, enviar() { r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
+    por(x, y, z, vx, vy, vz, tam, vida, chao, cor) { const i = r.linha() * 4, [a, b, c, d] = r.at.map(q => q.array); a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = U.uTp.value; b[i] = vx; b[i + 1] = vy; b[i + 2] = vz; b[i + 3] = vida; r.acorda(vida); c[i] = tam; c[i + 1] = acaso(); c[i + 2] = chao + tam * .3; const k = rgb(cor), e = ao(.8, 1.12); d[i] = k[0] * e; d[i + 1] = k[1] * e; d[i + 2] = k[2] * e; d[i + 3] = acaso(); },
+    esquecer(t) { r.esquecer(t, [0, 3], null, [1, 3]); }, enviar() { m.visible = r.viva; r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
   };
 }
 
 // Marcas no cenário: rachadura de soco, buraco de bala, queimado, sangue.
 export const MARCA = { racha: 0, bala: 1, queima: 2, sangue: 3 };
 export function criarMarcas(cena, n = 160) {
-  const g = quadro(), r = new Reserva(g, n, ['a0', 'a1', 'a2', 'a3']), donos = new Array(n).fill(null); let ronda = 0;
+  const g = quadro(), r = new Reserva(g, n, ['a0', 'a1', 'a2', 'a3']), donos = new Array(n).fill(null); let ronda = 0, mostra = true;
   const mat = new T.ShaderMaterial({ uniforms: U, ...PREMULT, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     vertexShader: `attribute vec4 a0, a1, a2, a3; varying vec2 vU; varying vec4 vC; varying vec3 vI, vMundo; ${UNI}
       void main() { float u = (uTp - a0.w) / a2.y; if (u < 0. || u >= 1. || a2.y <= 0.) { gl_Position = vec4(2.); return; } vec3 N = normalize(a1.xyz), x = normalize(cross(N, abs(N.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))), y = cross(N, x); float an = a2.w * 6.283, C = cos(an), S = sin(an); vec2 q = mat2(C, S, -S, C) * position.xy * a2.x; vU = position.xy; vC = a3; vI = vec3(u, a2.w, a2.z); vMundo = a0.xyz + x * q.x + y * q.y + N * .015; gl_Position = projectionMatrix * viewMatrix * vec4(vMundo, 1.); }`,
@@ -126,13 +129,13 @@ export function criarMarcas(cena, n = 160) {
           float k = A / 6.2832 * 11. + s * 11., i = floor(k), h = h21(vec2(mod(i, 11.), s * 70.)), f = abs(fract(k) - .5) * 2., R = .34 + .10 * rv2(vec2(cos(A), sin(A)) * 2. + s * 60.) + (.12 + .5 * h * h) * pow(1. - f, 2.4); float d = r - R;
           vec2 g = vec2(cos((i + .5 - s * 11.) / 11. * 6.2832), sin((i + .5 - s * 11.) / 11. * 6.2832)) * (.58 + .5 * h * h * .8); d = min(d, h > .45 ? length(p - g) - .05 - .05 * h : 1.); a = smoothstep(.012, -.012, d); c = mix(c, vec3(.030, .002, .008), smoothstep(-.055, -.035, d)); }
         a *= smoothstep(1., .8, vI.x) * vC.a; if (a < .01) discard; c = leis(nevoa(c * (1. - uNoite * .6), vMundo), vMundo, 0.); gl_FragColor = vec4(c * a, a);
-        #include <colorspace_fragment>
+        ${SAIDA}
       }` });
   const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 5; cena.add(m);
   return {
-    por(tipo, x, y, z, nx, ny, nz, tam, { vida = 40, cor = '#140a12', op = .9 } = {}) { const i = r.linha(), j = i * 4, [a, b, c, d] = r.at.map(q => q.array), k = rgb(cor); a[j] = x; a[j + 1] = y; a[j + 2] = z; a[j + 3] = U.uTp.value; b[j] = nx; b[j + 1] = ny; b[j + 2] = nz; c[j] = tam; c[j + 1] = vida; c[j + 2] = tipo; c[j + 3] = acaso(); d[j] = k[0]; d[j + 1] = k[1]; d[j + 2] = k[2]; d[j + 3] = op; donos[i] = ny > .7 ? null : [x - nx * .2, y - ny * .2, z - nz * .2]; },
+    por(tipo, x, y, z, nx, ny, nz, tam, { vida = 40, cor = '#140a12', op = .9 } = {}) { const i = r.linha(), j = i * 4, [a, b, c, d] = r.at.map(q => q.array), k = rgb(cor); a[j] = x; a[j + 1] = y; a[j + 2] = z; a[j + 3] = U.uTp.value; b[j] = nx; b[j + 1] = ny; b[j + 2] = nz; c[j] = tam; c[j + 1] = vida; r.acorda(vida); c[j + 2] = tipo; c[j + 3] = acaso(); d[j] = k[0]; d[j + 1] = k[1]; d[j + 2] = k[2]; d[j + 3] = op; donos[i] = ny > .7 ? null : [x - nx * .2, y - ny * .2, z - nz * .2]; },
     // A parede atrás sumiu? A marca some junto.
     conferir(solido) { for (let q = 0; q < 6; q++) { const i = ronda = (ronda + 1) % n, d = donos[i]; if (d && !solido(d[0], d[1], d[2])) { donos[i] = null; r.at[2].array[i * 4 + 1] = 0; r.at[2].addUpdateRange(i * 4, 4); r.at[2].needsUpdate = true; } } },
-    ver(v) { m.visible = v; }, esquecer(t) { r.esquecer(t, [0, 3], null, [2, 1]); }, enviar() { r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
+    ver(v) { mostra = v; }, esquecer(t) { r.esquecer(t, [0, 3], null, [2, 1]); }, enviar() { m.visible = mostra && r.viva; r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
   };
 }

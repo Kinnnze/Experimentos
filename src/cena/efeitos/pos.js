@@ -1,7 +1,7 @@
 // Pós-efeito em um passe só. A cena vai para um alvo do tamanho da tela; o brilho sai das cópias reduzidas dele
 // (mipmaps), sem passes extras. Qualidade 0 pula o alvo e desenha só o véu por cima.
 import * as T from 'three';
-import { U, RUIDO } from './glsl.js';
+import { U, RUIDO, SAIDA } from './glsl.js';
 export const NLENTE = 5;
 export const V = { // o que a tela inteira sente
   tela: { value: null }, uTam: { value: new T.Vector2(1, 1) }, uBloom: { value: .5 }, uAber: { value: 0 }, uVinheta: { value: .22 }, uSat: { value: 1.08 },
@@ -42,7 +42,7 @@ void main() { vec2 uv = vU, asp = vec2(uTam.x / uTam.y, 1.); float ab = uAber;
 }`;
 export function criarPos(renderer) {
   const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const vs = 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', un = { ...V, uT: U.uT };
-  const cheio = new T.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: FRAG, depthTest: false, depthWrite: false }), so = new T.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: `varying vec2 vU; ${RUIDO}${VEU} void main() { vec4 v = veu(vU); if (v.a < .004) discard; gl_FragColor = v;\n#include <colorspace_fragment>\n}`, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
+  const cheio = new T.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: FRAG, depthTest: false, depthWrite: false }), so = new T.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: `varying vec2 vU; ${RUIDO}${VEU} void main() { vec4 v = veu(vU); if (v.a < .004) discard; float a = v.a; gl_FragColor = v; ${SAIDA} }`, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
   const m = new T.Mesh(tri, cheio), sc = new T.Scene(), cam = new T.Camera(); m.frustumCulled = false; sc.add(m); let alvo = null, qual = 1; const t = new T.Vector2();
   function preparar() {
     renderer.getDrawingBufferSize(t); V.uTam.value.copy(t); if (!qual) { alvo?.dispose(); alvo = null; return; } const s = qual > 1 ? 4 : 2; if (alvo && alvo.width === t.x && alvo.height === t.y && alvo.samples === s) return; alvo?.dispose();
