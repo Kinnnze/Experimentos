@@ -43,7 +43,7 @@ function terminar(w, l) {
   fato(w, 'tempoApagado', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: 'fim', dur: a.dur }); if (!d) return;
   d.apagando = false; l.stand.rec.apagar = 3 + a.dur * 2; if (d.armado) { d.armado = false; if (d.sangueT) d.sangueT = 0; cortar(w, l); }
 }
-function cortar(w, l) { estocada(w, l, l.stand.nivel ? 7600 : 5600, { alcance: 3, tipo: 'corte' }); }
+function cortar(w, l) { estocada(w, l, l.stand.nivel ? 11000 : 8200, { alcance: 3, tipo: 'corte' }); }
 
 // ---------- destino ----------
 // Um fato visto puxa quem está nele até o ponto visto. Fora do tempo, ele não alcança a pessoa.

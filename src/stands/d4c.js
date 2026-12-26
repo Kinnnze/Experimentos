@@ -9,7 +9,7 @@
    CAMPO: lovetrain { dono, x,y,z (âncora), R: 25, r: 1.4, vida, total, dentro (bool), px,py,pz (onde o vão está), exposto: { x,y,z, ate } | null, ecos: [{ t, x,y,z, px,py,pz, alvo, E }], deStand }
    l.stand.d: { fora: { t, x,y,z } | null, dobra: { id, t } | null, balas, carregando, achatar: { t, nx,ny,nz } }
    EVENTOS: bandeira {quem} · atravessou {quem, entra, nx,ny,nz} · semSuperficie {quem, soDe} · trouxe {quem, copia, de, papel} · voltou {id} (duplicata devolvida)
-            desfazendo {a, b, x,y,z, px,py,pz} (cubos voando de uma para a outra) · aniquilou {x,y,z, E} · desviou {quem, alvo, E, x,y,z → px,py,pz} · trocouCorpo {quem, x,y,z → px,py,pz} */
+            desfazendo {a, b, x,y,z, px,py,pz} (cubos voando de uma para a outra) · aniquilou {x,y,z, E} · desviou {quem, alvo, E, x,y,z → px,py,pz} · trocouCorpo {quem, x,y,z → px,py,pz} · loveTrain {quem, ligado, x,y,z} */
 import { DT, limitar, sorteio, clonar } from '../sim/base.js';
 import { fato, novoId, vivos, criarLutador } from '../sim/mundo.js';
 import { lei, mesmaCamada } from '../sim/leis.js';

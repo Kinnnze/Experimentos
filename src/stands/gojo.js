@@ -7,18 +7,21 @@
      azul     { dono, x,y,z, r, GM, trab, total (J), vida, guiado, deStand }
      vermelho { dono, x,y,z, dx,dy,dz, tiro, E, deStand }       corpo dele é um tiro 'vermelho'
      roxo     { dono, x,y,z, vx,vy,vz, r, E, vida, k (força, 1 a 2), deStand }
-     vazio    { dono, x,y,z, r, vida, total, casca (0 a 60000), exp: {id: s} }
+     vazio    { dono, x,y,z, r (de fora), camada, desde, ate, vida, total, casca (0 a 1), exp: {id: s} }
+              Por fora é uma esfera opaca e sólida em (x,y,z). Quem está dentro mora em w.camadas[camada] = { chao, semCenario, porFora }: só um chão plano, sem fim.
+              Mesmas coordenadas dentro e fora; ao fechar cada um volta para R·tanh(d/R) do centro (posFora, em voxel.js).
+              Atravessa a casca por fora quem bate com 1500 J ou mais (correr basta). Por fora 6 kJ a quebram.
    l.stand.d: { soco (fase do punho), mao (±1), passo, carga (Roxo, s), queimado (s sem técnica), zona (s de Black Flash), olhos: [{ id, x,y,z, folego, stand, nivel, preparo }] (só dele), D }
    lutador atingido pelo Vazio: l.inundado = w.t do último instante exposto.
    EVENTOS: infinito {quem, ligado} · parouNoAr {quem, alvo, E, dx,dy,dz} · passoAzul {quem, dx,dy,dz, d} · azul / vermelho {quem} · repulsao {E, dx,dy,dz, autor}
-            roxoNasceu {r, k, autor} · dominio {quem, fase: 'abre'|'fecha'|'quebra', r} · blackflash {quem, dx,dy,dz} */
+            roxoNasceu {r, k, autor} · dominio {quem, fase: 'abre'|'fecha'|'quebra', r} · casca {quem, E, k, nx,ny,nz} (batida por fora) · blackflash {quem, dx,dy,dz} */
 import { DT, limitar, sorteio, TAU } from '../sim/base.js';
 import { fato, novoId, vivos } from '../sim/mundo.js';
 import { leis, lei, distReal, mesmaCamada, podeTocar } from '../sim/leis.js';
-import { raio, solidoEm, alturaEm } from '../sim/voxel.js';
+import { raio, solidoEm, alturaEm, posFora, noLugar, perto } from '../sim/voxel.js';
 import { MAT } from '../sim/materiais.js';
 import * as F from '../sim/fisica.js';
-import { registrar, rumo, miraDe } from './comum.js';
+import { registrar, rumo, miraDe, moduloDe } from './comum.js';
 
 const D0 = 1.2, D_MAX = 4, SEGURA = 60000, FILTRO = 25, PERTO = 0.12; // m, m, J por fôlego inteiro, J, m de onde nada passa
 const GM0 = 150, GM1 = 700, E_AZUL = 30000, E_VERMELHO = 60000, E_ROXO = 2e6, R_ROXO = 1.2, R_VAZIO = 9, CASCA = 60000;
@@ -143,47 +146,84 @@ function passoRoxo(w, c, dt) {
 }
 
 // ---------- Vazio Ilimitado ----------
-const dentro = (c, o, folga = 0) => (o.x - c.x) ** 2 + (o.y - c.y) ** 2 + (o.z - c.z) ** 2 < (c.r + folga) ** 2;
-const vazios = w => w.campos.some(c => c.tipo === 'vazio');
+const PASSA = 1500; // J para furar a casca com o corpo
+const dentro = (c, o) => o.camada === c.camada;
 function inundado(w, c, l) { if (l.id === c.dono || l.ritmo === 0 || !dentro(c, l)) return false; const g = achar(w, c.dono); return !(g && !g.morto && Math.hypot(g.x - l.x, g.y - l.y, g.z - l.z) < g.r + l.r + 0.14); }
 lei('comando', (w, l, cmd) => { // saber tudo ao mesmo tempo é não conseguir escolher nada
   for (const c of w.campos) if (c.tipo === 'vazio' && inundado(w, c, l)) { cmd.mx = cmd.mz = 0; cmd.pulo = cmd.corre = false; cmd.b = {}; const e = c.exp[l.id] = (c.exp[l.id] || 0) + DT; l.inundado = w.t; l.tonto = Math.max(l.tonto, 0.1 + e * 1.5); }
 }, 50);
-lei('espaco', (w, e, d) => { // a casca: segura quem quer sair e, por fora, é fraca
+// Muda uma coisa de lugar com tudo que é preso a ela.
+function mudar(w, o, camada, p) {
+  const dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, por = q => { if (camada) q.camada = camada; else delete q.camada; }; o.x = p.x; o.y = p.y; o.z = p.z; por(o); if (o.parado) F.acordar(o);
+  if (o.s) { o.s.x += dx; o.s.y += dy; o.s.z += dz; } if (o.giroInf) { o.giroInf.camada = camada || 0; o.giroInf.x += dx; o.giroInf.y += dy; o.giroInf.z += dz; } if (o.tipo === 'lutador') { o.chao = false; o.sobreV = null; for (const c of w.campos) if (c.dono === o.id && c.camada !== undefined && c.tipo !== 'vazio' && (c.camada || 0) !== (camada || 0)) { c.camada = camada || 0; c.x += dx; c.y += dy; c.z += dz; } }
+}
+const entrar = (w, c, o) => mudar(w, o, c.camada, { x: o.x, y: Math.max(o.y, w.camadas[c.camada].chao + Math.min(3, o.rb || o.r)), z: o.z });
+const solto = o => !(o.m > 30000) && o.tipo !== 'bandeira';
+function abrirVazio(w, l) {
+  const c = { id: novoId(w, 'k'), tipo: 'vazio', dono: l.id, quem: l.id, x: l.x, y: l.y, z: l.z, r: R_VAZIO, desde: w.t, ate: w.t + 2.5, vida: 2.5, total: 2.5, casca: 1, exp: {} }; c.camada = 'vazio:' + c.id; w.campos.push(c);
+  (w.camadas ||= {})[c.camada] = { id: c.camada, chao: c.y - l.r, semCenario: true, porFora: { x: c.x, y: c.y, z: c.z, r: c.r } };
+  for (const o of [...vivos(w), ...w.corpos.filter(solto), ...w.tiros]) if (mesmaCamada(o, { camada: 0 }) && Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z) < c.r) entrar(w, c, o);
+  fato(w, 'dominio', { x: c.x, y: c.y, z: c.z, r: c.r, quem: l.id, fase: 'abre', camada: 0 });
+}
+// Lugar livre para uma esfera: a própria posição, depois em volta, e por fim cada vez mais perto do centro.
+function livre(w, p, r) {
+  if (p.y < alturaEm(w, p.x, p.z) + r - 0.02) return false; const R = r + 0.02; let ok = true;
+  perto(w, p.x, p.z, R, e => { if (ok && F.blocosPerto(e, p.x - e.x, p.y - e.y, p.z - e.z, R + 0.45).some(([, i]) => { const f = (v, a) => Math.max(a - v, 0, v - a - 0.5), x = e.x + (i % e.nx) * 0.5, y = e.y + (i / (e.nx * e.nz) | 0) * 0.5, z = e.z + ((i / e.nx | 0) % e.nz) * 0.5; return Math.hypot(f(p.x, x), f(p.y, y), f(p.z, z)) < R; })) ok = false; }); return ok;
+}
+function lugarLivre(w, c, o, r) {
+  const q = posFora(w, o), lim = v => limitar(v, r, w.lado - r), em = (x, y, z) => { x = lim(x); z = lim(z); return { x, y: Math.max(y, alturaEm(w, x, z) + r), z }; };
+  for (const k of [1, 0.8, 0.6, 0.4, 0.2, 0]) for (const d of [0, 0.7, 1.4]) for (let i = 0; i < (d ? 8 : 1); i++) for (const h of [0, 0.6, 1.2]) { const a = i * TAU / 8, p = em(c.x + (q.x - c.x) * k + Math.cos(a) * d, c.y + (q.y - c.y) * k + h, c.z + (q.z - c.z) * k + Math.sin(a) * d); if (Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) < c.r && livre(w, p, r)) return p; }
+  const p = em(c.x, c.y, c.z); for (let i = 0; i < 400 && !livre(w, p, r); i++) p.y += 0.5; return p; // o centro foi soterrado: sai por cima
+}
+lei('espaco', (w, e, d) => { // a casca, para quem está do lado de fora
+  if (e.camada || e.tipo === 'roxo') return;
   for (const c of w.campos) {
-    if (c.tipo !== 'vazio' || e.id === c.dono || e.tipo === 'roxo') continue; const r0 = Math.hypot(e.x - c.x, e.y - c.y, e.z - c.z), nx = e.x + d.x - c.x, ny = e.y + d.y - c.y, nz = e.z + d.z - c.z, r1 = Math.hypot(nx, ny, nz) || 1e-6, dentroJa = r0 < c.r, r = Math.min(1, e.rb || e.r || 0);
-    if (dentroJa ? r1 <= c.r - r : r1 >= c.r + r || r1 > r0) continue; if (dentroJa && r1 < r0) continue;
-    const v = Math.abs((e.vx * nx + e.vy * ny + e.vz * nz) / r1); if (v > 3) c.casca -= 0.5 * (e.m || 1) * v * v * (dentroJa ? 1 : 10) + giroE(e); const k = (dentroJa ? Math.max(0, r1 - Math.max(r0, c.r - r)) : Math.min(0, r1 - r0)) / r1; d.x -= nx * k; d.y -= ny * k; d.z -= nz * k;
-    if (v > 0) { const s = (e.vx * nx + e.vy * ny + e.vz * nz) / r1; if (dentroJa === s > 0) { e.vx -= nx / r1 * s; e.vy -= ny / r1 * s; e.vz -= nz / r1 * s; } }
+    if (c.tipo !== 'vazio' || !(c.casca > 0)) continue; const rx = e.x - c.x, ry = e.y - c.y, rz = e.z - c.z, r = Math.min(1, e.rb || e.r || 0), R = c.r + r, n = Math.hypot(rx, ry, rz) || 1e-6, u2 = d.x * d.x + d.y * d.y + d.z * d.z, b = rx * d.x + ry * d.y + rz * d.z; if (b >= 0 || u2 < 1e-14 || n > R + Math.sqrt(u2)) continue;
+    let t = 0; if (n > R) { const D = b * b - u2 * (n * n - R * R); if (D < 0) continue; t = (-b - Math.sqrt(D)) / u2; if (t > 1) continue; }
+    const nx = (rx + d.x * t) / Math.max(n, R), ny = (ry + d.y * t) / Math.max(n, R), nz = (rz + d.z * t) / Math.max(n, R), v = e.vx * nx + e.vy * ny + e.vz * nz, E = v < 0 ? 0.5 * (e.m || 1) * v * v * (e.ritmo || 1) ** 2 : 0;
+    if (E > 100) { c.casca -= (E + giroE(e)) * 10 / CASCA; fato(w, 'casca', { x: c.x + nx * c.r, y: c.y + ny * c.r, z: c.z + nz * c.r, E, nx, ny, nz, quem: e.dono ?? e.id, k: Math.max(0, c.casca) }); }
+    if (E >= PASSA && e.id) { const k = Math.sqrt(1 - PASSA / E * 0.8); e.vx *= k; e.vy *= k; e.vz *= k; e.entraEm = c.camada; d.x *= t; d.y *= t; d.z *= t; return; } // entra no fim do instante
+    const fora = Math.max(0, R - Math.hypot(rx + d.x * t, ry + d.y * t, rz + d.z * t)), resto = 1 - t, s = (d.x * nx + d.y * ny + d.z * nz) * resto; d.x += nx * (fora - s); d.y += ny * (fora - s); d.z += nz * (fora - s); if (v < 0) { const q = 1 + (e.tipo === 'lutador' ? 0 : 0.2); e.vx -= nx * v * q; e.vy -= ny * v * q; e.vz -= nz * v * q; }
   }
 }, 20);
-lei('visivel', (w, obs, o) => { // por fora, uma esfera preta; por dentro, só o que está dentro
-  if (o.x === undefined || o.tipo === 'vazio' || !vazios(w) || obs.id === o.id) return undefined;
-  for (const c of w.campos) if (c.tipo === 'vazio' && obs.id !== c.dono && dentro(c, obs) !== dentro(c, o)) return false;
+lei('visivel', (w, obs, o) => { // por fora, uma esfera opaca: o que está atrás dela não se vê
+  if (o.x === undefined || o.casca || obs.id === o.id || obs.camada) return undefined;
+  for (const c of w.campos) if (c.tipo === 'vazio') { const x = o.x - obs.x, y = o.y - obs.y, z = o.z - obs.z, u2 = x * x + y * y + z * z || 1e-9, k = limitar(((c.x - obs.x) * x + (c.y - obs.y) * y + (c.z - obs.z) * z) / u2, 0, 1); if (Math.hypot(obs.x + x * k - c.x, obs.y + y * k - c.y, obs.z + z * k - c.z) < c.r * 0.97) return false; }
 });
 function fecharVazio(w, c, quebrou) {
-  tirar(w, c); const l = achar(w, c.dono); fato(w, 'dominio', { x: c.x, y: c.y, z: c.z, r: c.r, quem: c.dono, fase: quebrou ? 'quebra' : 'fecha' });
+  for (const o of [...vivos(w), ...w.corpos.slice(), ...w.tiros]) if (dentro(c, o)) mudar(w, o, null, lugarLivre(w, c, o, Math.min(1.2, o.rb || o.r || 0.05)));
+  for (const z of w.campos) if (z !== c && z.camada === c.camada) { Object.assign(z, posFora(w, z)); z.camada = 0; } for (const o of w.lutadores) if (dentro(c, o)) mudar(w, o, null, posFora(w, o));
+  tirar(w, c); delete w.camadas[c.camada]; const l = achar(w, c.dono); fato(w, 'dominio', { x: c.x, y: c.y, z: c.z, r: c.r, quem: c.dono, fase: quebrou ? 'quebra' : 'fecha', camada: 0 });
   if (l?.stand?.id === 'gojo') { l.stand.d.queimado = 8; desligar(w, l); }
 }
 function passoVazio(w, c, dt) {
-  const g = achar(w, c.dono); if (!g || g.morto) return fecharVazio(w, c, true); c.vida -= dt;
-  for (const e of w.eventos) { // golpes na casca: por fora ela aguenta dez vezes menos
-    if (e.t !== 'explosao' && e.t !== 'soco') continue; const r = Math.hypot(e.x - c.x, e.y - c.y, e.z - c.z), alc = e.t === 'explosao' ? e.R : 0.9; if (Math.abs(r - c.r) < alc && e.quem !== c.dono) c.casca -= (e.E || 400) * (e.t === 'explosao' ? 0.3 : 1) * (r > c.r - 0.3 ? 10 : 1);
+  const g = achar(w, c.dono); if (!g || g.morto || g.camada !== c.camada) return fecharVazio(w, c, true); c.vida -= dt; c.ate = w.t + dt + c.vida;
+  for (const lista of [w.lutadores, w.corpos, w.tiros]) for (const o of lista) if (o.entraEm) { if (o.entraEm === c.camada && !o.morto && !o.camada) { const k = Math.min(1, (c.r - 0.3) / (Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z) || 1)); o.x = c.x + (o.x - c.x) * k; o.y = c.y + (o.y - c.y) * k; o.z = c.z + (o.z - c.z) * k; entrar(w, c, o); } delete o.entraEm; }
+  for (const e of w.eventos) { // golpes na casca, vindos de fora
+    if (e.t !== 'explosao' && e.t !== 'soco' || e.camada) continue; const r = Math.hypot(e.x - c.x, e.y - c.y, e.z - c.z), alc = e.t === 'explosao' ? e.R : 0.9; if (r - c.r < alc) { const E = (e.E || 400) * (e.t === 'explosao' ? 0.3 : 1), n = r || 1; c.casca -= E * 10 / CASCA; fato(w, 'casca', { x: c.x + (e.x - c.x) / n * c.r, y: c.y + (e.y - c.y) / n * c.r, z: c.z + (e.z - c.z) / n * c.r, nx: (e.x - c.x) / n, ny: (e.y - c.y) / n, nz: (e.z - c.z) / n, E, quem: e.quem ?? e.autor, k: Math.max(0, c.casca) }); }
   }
   if (c.casca <= 0) fecharVazio(w, c, true); else if (c.vida <= 0) fecharVazio(w, c, false);
 }
+// Quem vê a esfera de fora: quebrá-la deixa o Gojo 8 s sem técnica, mas é preciso ser forte; fraco, longe dela.
+lei('ideia', (w, l, x, r) => {
+  if (l.camada) return; for (const c of w.campos) {
+    if (c.tipo !== 'vazio') continue; const dx = c.x - l.x, dy = c.y - l.y, dz = c.z - l.z, D = Math.hypot(dx, dy, dz) || 1, falta = D - c.r; if (falta > 25) continue; const S = moduloDe(l), p = { x: l.x + dx / D * Math.max(0.5, falta), y: l.y + dy / D * Math.max(0.5, falta), z: l.z + dz / D * Math.max(0.5, falta) }, forca = S?.forca || 0;
+    if (forca >= 1500 && l.folego > 0.3 && x.vida > 0.45) { if (falta < S.alcance + 0.5) r.push({ botao: S.botoes[0].id, valor: 0.82, segura: 0.8, mira: p, firme: false, mover: { x: c.x, y: l.y, z: c.z }, motivo: 'quebrar a casca' }); else if (falta < 14) r.push({ botao: 'nada', valor: 0.6, segura: 0.3, mira: p, firme: false, mover: { x: c.x, y: l.y, z: c.z }, motivo: 'ir até a casca' }); }
+    else if (falta < 10) r.push({ botao: 'nada', valor: 0.62, segura: 0.3, mover: { x: l.x - dx / D * 12, y: l.y, z: l.z - dz / D * 12 }, motivo: 'fugir da casca' });
+  }
+});
 
 lei('passo', (w, dt) => {
   if (!w.campos.length) return;
   for (const c of w.campos.slice()) {
-    if (c.tipo === 'azul') passoAzul(w, c, dt); else if (c.tipo === 'roxo') passoRoxo(w, c, dt); else if (c.tipo === 'vazio') passoVazio(w, c, dt);
+    if (c.tipo === 'azul') noLugar(w, c, () => passoAzul(w, c, dt)); else if (c.tipo === 'roxo') noLugar(w, c, () => passoRoxo(w, c, dt)); else if (c.tipo === 'vazio') passoVazio(w, c, dt);
     else if (c.tipo === 'infinito') { const l = achar(w, c.dono); if (!l || l.morto || l.stand?.id !== 'gojo') tirar(w, c); else { c.x = l.x; c.y = l.y; c.z = l.z; } }
     else if (c.tipo === 'vermelho') {
       const t = w.tiros.find(q => q.id === c.tiro), e = t ? null : w.eventos.find(q => q.t === 'cravou' && q.tiro === c.tiro), a = { x: c.x, y: c.y, z: c.z }, p = t || e || c, ux = p.x - a.x, uy = p.y - a.y, uz = p.z - a.z, u2 = ux * ux + uy * uy + uz * uz; let nasceu = false;
       // Convergência e divergência no mesmo ponto: o espaço ali deixa de ter medida.
       for (const z of w.campos) if (z.tipo === 'azul' && z.trab > z.total * 0.4) { const k = u2 ? limitar(((z.x - a.x) * ux + (z.y - a.y) * uy + (z.z - a.z) * uz) / u2, 0, 1) : 0; if (Math.hypot(a.x + ux * k - z.x, a.y + uy * k - z.y, a.z + uz * k - z.z) < 0.8 + (z.r - 0.35)) { nascerRoxo(w, z.x, z.y, z.z, c.dx * 90, c.dy * 90, c.dz * 90, 1, c.dono); tirar(w, z); nasceu = true; break; } }
       if (nasceu) { tirar(w, c); w.tiros = w.tiros.filter(q => q.id !== c.tiro); continue; }
-      c.x = p.x; c.y = p.y; c.z = p.z; if (t) { const v = Math.hypot(t.vx, t.vy, t.vz); if (v > 5) { c.dx = t.vx / v; c.dy = t.vy / v; c.dz = t.vz / v; } } else { tirar(w, c); repelir(w, c.x - c.dx * 0.15, c.y - c.dy * 0.15, c.z - c.dz * 0.15, { x: c.dx, y: c.dy, z: c.dz }, c.E, c.dono); }
+      c.x = p.x; c.y = p.y; c.z = p.z; if (t) { const v = Math.hypot(t.vx, t.vy, t.vz); if (v > 5) { c.dx = t.vx / v; c.dy = t.vy / v; c.dz = t.vz / v; } } else { tirar(w, c); noLugar(w, c, () => repelir(w, c.x - c.dx * 0.15, c.y - c.dy * 0.15, c.z - c.dz * 0.15, { x: c.dx, y: c.dy, z: c.dz }, c.E, c.dono)); }
     }
   }
 });
@@ -240,7 +280,7 @@ registrar({
     if (b === 'passo') return darPasso(w, l);
     if (b === 'vermelho') { const x = l.x + q.x * 0.7, y = l.y + 0.25 + q.y * 0.7, z = l.z + q.z * 0.7, m = rumo(l, { x, y, z }, mira), t = F.atirar(w, l, { tipo: 'vermelho', x, y, z, vx: m.x * 60, vy: m.y * 60, vz: m.z * 60, r: 0.12, m: 0.3, leve: 0, vida: limitar(m.d / 60 + 0.03, 0.05, 1.3), deStand: true }); w.campos.push({ id: novoId(w, 'k'), tipo: 'vermelho', dono: l.id, quem: l.id, x, y, z, dx: m.x, dy: m.y, dz: m.z, r: 0.12, tiro: t.id, E: E_VERMELHO, deStand: true, camada: l.camada || 0 }); fato(w, 'vermelho', { x, y, z, quem: l.id, deStand: true }); return; }
     if (b === 'roxo') { d.carga = 1e-3; return; }
-    if (b === 'vazio') { w.campos.push({ id: novoId(w, 'k'), tipo: 'vazio', dono: l.id, quem: l.id, x: l.x, y: l.y, z: l.z, r: R_VAZIO, vida: 2.5, total: 2.5, casca: CASCA, exp: {} }); fato(w, 'dominio', { x: l.x, y: l.y, z: l.z, r: R_VAZIO, quem: l.id, fase: 'abre' }); }
+    if (b === 'vazio') { abrirVazio(w, l); }
   },
   soltar(w, l, b, mira) {
     const d = l.stand.d; if (b === 'infinito') { if (d.tecla !== undefined && d.tecla < 0.3 && !d.ligou) desligar(w, l); delete d.tecla; }
@@ -258,7 +298,7 @@ registrar({
     if (desperto(l) && l.vida < l.vidaMax && l.folego > 0.2 && !(l.tonto > 0) && !(d.queimado > 0)) { l.vida = Math.min(l.vidaMax, l.vida + 1.5 * h); l.folego -= 0.05 * h; }
     if (w.tick % 10 === 0) d.olhos = vivos(w).filter(o => o !== l && mesmaCamada(o, l) && Math.hypot(o.x - l.x, o.y - l.y, o.z - l.z) < 40).map(o => ({ id: o.id, x: o.x, y: o.y, z: o.z, folego: o.folego, stand: o.stand?.id || null, nivel: o.stand?.nivel || 0, preparo: o.stand?.preparo?.botao || null }));
   },
-  acabar(w, l) { w.campos = w.campos.filter(c => c.dono !== l.id || !['infinito', 'azul', 'vazio'].includes(c.tipo)); },
+  acabar(w, l) { const v = campoDe(w, l, 'vazio'); if (v) fecharVazio(w, v, true); w.campos = w.campos.filter(c => c.dono !== l.id || !['infinito', 'azul', 'vazio'].includes(c.tipo)); },
   situacao(w, l) {
     const d = l.stand.d, c = campoDe(w, l, 'infinito'), a = campoDe(w, l, 'azul'), v = campoDe(w, l, 'vazio'), q = d.queimado > 0 ? { bloqueado: true, texto: Math.ceil(d.queimado) + ' s' } : {};
     return [{ botao: 'rajada', ligado: d.zona > 0, ...(c?.aberto ? { texto: 'aberto' } : {}) }, { botao: 'infinito', ligado: !!c, progresso: c ? (c.D - D0) / (D_MAX - D0) : 0, ...q }, { botao: 'azul', ligado: !!a, progresso: a ? limitar(a.trab / a.total, 0, 1) : 0, ...q }, { botao: 'passo', ...q }, { botao: 'vermelho', ...q },

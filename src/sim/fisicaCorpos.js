@@ -2,7 +2,7 @@
 import { G, VOX, limitar } from './base.js';
 import { leis, podeTocar, mesmaCamada } from './leis.js';
 import { MAT } from './materiais.js';
-import { alturaEm, superficieEm, perto, SUP } from './voxel.js';
+import { alturaEm, superficieEm, perto, SUP, aqui, noLugar } from './voxel.js';
 import { fato } from './mundo.js';
 import { matriz, girarInv, rodar, T, RA, RB, Q, S_, sairDoBloco, esferaGrade, esferaRigido, tirarCorpo, ferir, culpado, acordar, TANQUE } from './fisicaBase.js';
 import { baterBloco, cratera, explodir, baterProp, propsPerto, medidasProp } from './fisicaQuebra.js';
@@ -105,7 +105,7 @@ function moverSolto(w, c, h) { // esfera livre: caco ou o que os poderes criarem
       const { nx, ny, nz, pen, i } = Q, vn = c.vx * nx + c.vy * ny + c.vz * nz; toque = true; if (vn < 0) { const E = .5 * c.m * vn * vn, A = MAT[e.mat[i] & 15].aguenta; if (E > 30) { const R = baterBloco(w, e, i, E, { autor: c.autor, vx: c.vx * .4, vy: 1, vz: c.vz * .4 }); if (R > 0 || E > A && !e.mat[i]) { const k = Math.sqrt(R / E); c.vx *= k; c.vy *= k; c.vz *= k; continue; } } const k = 1 + (vn < -1.2 ? c.quica : 0); c.vx -= vn * nx * k; c.vy -= vn * ny * k; c.vz -= vn * nz * k; } c.x += nx * pen; c.y += ny * pen; c.z += nz * pen;
     }
   }
-  c.x = limitar(c.x, .2, w.lado - .2); c.z = limitar(c.z, .2, w.lado - .2); if (c.q && !c.parado) rodar(c.q, c.wx, c.wy, c.wz, h);
+  if (!aqui()) { c.x = limitar(c.x, .2, w.lado - .2); c.z = limitar(c.z, .2, w.lado - .2); } if (c.q && !c.parado) rodar(c.q, c.wx, c.wy, c.wz, h);
   if (toque || c.toque) { const k = Math.max(0, 1 - 5 * h); c.vx *= k; c.vz *= k; c.wx *= k; c.wy *= k; c.wz *= k; if (c.vx * c.vx + c.vy * c.vy + c.vz * c.vz < .06) { if (++c.sono > 10) { c.parado = true; c.vx = c.vy = c.vz = c.wx = c.wy = c.wz = 0; } } else c.sono = 0; } c.toque = false;
 }
 // Um corpo parado ainda tem em que se apoiar?
@@ -128,10 +128,10 @@ export function moverCorpos(w, dt) {
     if (b.parado) {
       if (temForca) { const a = { x: 0, y: 0, z: 0 }; for (const f of leis.forca) f(w, b, a); if (a.x * a.x + a.y * a.y + a.z * a.z > 9) acordar(b); }
       if (b.parado && (b.motor || b.vx || b.vy || b.vz || b.wx || b.wy || b.wz)) acordar(b); // alguém mexeu na velocidade direto
-      if (b.parado && (w.tick + (b.fase || 0)) % 16 === 0 && !apoiado(w, b)) acordar(b); if (b.parado) continue;
+      if (b.parado && (w.tick + (b.fase || 0)) % 16 === 0 && !noLugar(w, b, () => apoiado(w, b))) acordar(b); if (b.parado) continue;
     }
-    const n = limitar(Math.ceil(b.ritmo - .01), 1, 10); for (let i = 0; i < n && !b.fim && !b.parado; i++) if (b.I) moverRigido(w, b, h0 / n); else moverSolto(w, b, h0 / n);
-    if (b.tipo === 'carro' && !b.queimado) { if (b.casco > TANQUE && !(b.pavio > 0)) b.pavio = .05 + b.casco % 7 * .05; if (b.pavio > 0 && (b.pavio -= h0) <= 0) { b.queimado = true; b.casco = 0; b.motor = null; b.freio = true; explodir(w, b.x, b.y, b.z, 6e5, { autor: b.autor, tipo: 'explosao' }); b.vy += 4; } }
+    const n = limitar(Math.ceil(b.ritmo - .01), 1, 10); for (let i = 0; i < n && !b.fim && !b.parado; i++) noLugar(w, b, () => b.I ? moverRigido(w, b, h0 / n) : moverSolto(w, b, h0 / n));
+    if (b.tipo === 'carro' && !b.queimado) { if (b.casco > TANQUE && !(b.pavio > 0)) b.pavio = .05 + b.casco % 7 * .05; if (b.pavio > 0 && (b.pavio -= h0) <= 0) { b.queimado = true; b.casco = 0; b.motor = null; b.freio = true; explodir(w, b.x, b.y, b.z, 6e5, { autor: b.autor, tipo: 'explosao', camada: b.camada || 0 }); b.vy += 4; } }
   }
 }
 
@@ -219,7 +219,7 @@ export function chocarTodos(w, dt) {
     for (let k = i + 1; k < n; k++) {
       const q = ord[k]; if (ini[q] > fim) break; if (!mexe[p] && !mexe[q]) continue; const b = L[q], R = raioDe[p] + raioDe[q]; if (Math.abs(a.z - b.z) > R || Math.abs(a.y - b.y) > R + 2 || b.fim || a.morto || b.morto) continue;
       if (a.tipo === 'caco' ? !b.I ? b.tipo === 'caco' : (p & 1) !== par : b.tipo === 'caco' && a.I && (q & 1) !== par) continue; if (!mesmaCamada(a, b) || a.semChoque || b.semChoque) continue; // caco é leve: contra corpo grande, um instante sim, outro não
-      if (a.I && b.I) rigidoRigido(w, a, b); else if (a.I) esferaCorpo(w, b, a, dt); else if (b.I) esferaCorpo(w, a, b, dt); else esferas(w, a, b, dt);
+      noLugar(w, a, () => { if (a.I && b.I) rigidoRigido(w, a, b); else if (a.I) esferaCorpo(w, b, a, dt); else if (b.I) esferaCorpo(w, a, b, dt); else esferas(w, a, b, dt); });
     }
   }
 }

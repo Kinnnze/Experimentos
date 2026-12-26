@@ -25,7 +25,8 @@ export const SLOTS = {
 };
 const MAX_Y = 232 + 29;
 
-export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situacaoDe, nomeDe, corDe, aoPausar, aoTrocar }) {
+const CURTO = { 'Vazio Ilimitado': 'Vazio', 'Soco com Azul': 'Soco azul', 'Rotação dourada': 'Dourada', 'Bites the Dust': 'Bites Dust', 'Soco de vida': 'Vida' }; // o nome inteiro aparece no cartão
+export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situacaoDe, podeArrancar, nomeDe, corDe, aoPausar, aoTrocar }) {
   const h = el('div', 'hud'); h.innerHTML = `
   <div class="vinheta"></div>
   <div class="topo">
@@ -75,15 +76,15 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   function montar(eu) {
     const S = eu?.stand && moduloDe(eu), l = lista(eu), as = (S ? eu.stand.id + eu.stand.nivel : '-') + (eu?.arma?.tipo || '') + l.map(b => b.id).join(); if (as === assinatura) return l; assinatura = as;
     R.botoes.textContent = ''; bots = new Map(); const cor = S ? corDe(eu) : '#ffffff';
-    l.forEach((b, i) => criarBotao(b.id, 'b' + i, { nome: b.nome, ic: b.icone || b.id, cor: i ? '#ffffff' : cor, modo: b.modo, tecla: b.id === 'arma' ? 'T' : NOME_TECLA[i] })); varr(h, '--stand', cor);
+    l.forEach((b, i) => criarBotao(b.id, 'b' + i, { nome: CURTO[b.nome] || b.nome, ic: b.icone || b.id, cor: i ? '#ffffff' : cor, modo: b.modo, tecla: b.id === 'arma' ? 'T' : NOME_TECLA[i] })); varr(h, '--stand', cor);
     criarBotao('pular', 'pular', { nome: 'Pular', ic: 'salto', cor: '#ffd91a', tecla: 'Espaço' }); criarBotao('pegar', 'pegar', { nome: 'Pegar', ic: 'flecha', cor: '#4be38a', tecla: 'F' }).e.hidden = true; criarBotao('cancelar', 'cancelar', { nome: 'Cancelar', ic: 'x', cor: '#ff6b6b', tecla: 'X' }).e.hidden = true;
     controles.definirBotoes(l.map(b => b.id)); arrumar(); return l;
   }
   function estado(w, eu, l, cmd) {
     const sit = eu.stand ? situacaoDe(w, eu) : [], st = eu.stand; for (const b of l) {
       const q = bots.get(b.id); if (!q) continue; const ar = eu.arma && (b.id === 'arma' || !st), s = sit.find(z => z.botao === b.id) || (ar ? { texto: eu.arma.tipo === 'bastao' ? '' : eu.arma.n, canto: 1 } : {}), rec = ar ? eu.arma.rec : st?.rec?.[b.id] || 0, total = ar ? ARMAS[eu.arma.tipo]?.rec || 1 : b.recarga || rec || 1, pre = st?.preparo?.botao === b.id ? st.preparo : null;
-      const fal = rec > 0 ? limitar(rec / total, 0, 1) : 0, arco = pre ? 1 - pre.resta / pre.total : s.ligado && s.progresso !== undefined ? s.progresso : fal, t = s.texto !== undefined && s.texto !== '' ? String(s.texto).replace('.', ',') : fal > 0 && !s.ligado ? (rec < 3 ? rec.toFixed(1).replace('.', ',') : '' + Math.ceil(rec)) : '';
-      varr(q.e, '--p', Math.round(arco * 100) / 100); classe(q.e, 'recarrega', fal > 0 && !s.ligado && !pre); classe(q.e, 'ligado', s.ligado || pre); classe(q.e, 'bloqueado', s.bloqueado || b.folego && eu.folego < b.folego); texto(q.em, t); classe(q.e, 'comTexto', t); classe(q.e, 'soma', t && !(fal > 0) && !s.ligado && !pre); classe(q.e, 'aperta', controles.segurando(b.id));
+      const fal = rec > 0 ? limitar(rec / total, 0, 1) : 0, arco = pre ? 1 - pre.resta / pre.total : s.ligado && s.progresso !== undefined ? s.progresso : fal; let t = s.texto !== undefined && s.texto !== '' ? String(s.texto).replace('.', ',') : fal > 0 && !s.ligado ? (rec < 3 ? rec.toFixed(1).replace('.', ',') : '' + Math.ceil(rec)) : '';
+      varr(q.e, '--p', Math.round(arco * 100) / 100); classe(q.e, 'recarrega', fal > 0 && !s.ligado && !pre); classe(q.e, 'ligado', s.ligado || pre); classe(q.e, 'bloqueado', s.bloqueado || b.folego && eu.folego < b.folego); const fala = /[a-zà-ú]{4,}/i.test(t || ''), nm = fala ? t[0].toUpperCase() + t.slice(1) : q.nome; if (fala) t = ''; if (poe(q.e, 'nm', nm)) q.sp.textContent = nm; texto(q.em, t); classe(q.e, 'comTexto', t); classe(q.e, 'soma', t && !(fal > 0) && !s.ligado && !pre); classe(q.e, 'aperta', controles.segurando(b.id));
     }
     for (const n of ['pular', 'pegar']) classe(bots.get(n).e, 'aperta', controles.segurando(n)); const c = bots.get('cancelar'), mostra = !!cmd?.mirando; some(c.e, !mostra); classe(c.e, 'aperta', cmd?.cancelando); classe(R.cruz, 'mira', mostra);
   }
@@ -131,18 +132,20 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
 
   // ---- item ao alcance: vira botão só quando faz sentido
   const RARO = { trocar: 1, pegarTrocando: 1 };
+  let solta = false;
   function itens(w, eu) {
     const o = eu.oferta, m = o && w.itens.find(i => i.id === o.item); if (!m) ignorado = null; itemPerto = m || null; let nome = '', sub = ''; troca = false;
     if (m && m.id !== ignorado) {
       const S = moduloDe(eu) && `<b>${limpo(nomeDe(eu))}</b>`, arma = limpo(ARMAS[m.dados?.arma]?.nome || 'Arma'), a = o.acao; troca = !!RARO[a];
       [nome, sub] = a === 'trocar' ? ['Trocar', `Trocar ${S}?`] : a === 'despertar' ? ['Pegar', 'A flecha dá um Stand'] : a === 'melhorar' ? ['Melhorar', `${S} fica mais forte`] : a === 'curar' ? ['Curar', 'Recupera vida'] : a === 'pegarTrocando' ? ['Trocar', `Trocar por <b>${arma}</b>?`] : ['Pegar', arma];
     }
+    solta = !!podeArrancar?.(eu); if (solta) { nome = 'Arrancar'; sub = 'Solta a parte ferida (−25)'; troca = false; } // vem antes de qualquer item: é questão de segundos
     const b = bots.get('pegar'), on = !!nome; if (b.e.hidden === on) { b.e.hidden = !on; zonasAgora(); if (!on) controles.largar('pegar', 'some'); }
-    if (on) { texto(b.sp, nome); const ic = m.tipo === 'cura' ? 'coracao' : m.tipo === 'arma' ? ICARMA[m.dados?.arma] || 'pegar' : 'flecha'; if (poe(b.e, 'ic', ic)) b.e.querySelector('.ic').innerHTML = icone(ic); if (poe(R.ofertaT, 'h', sub)) R.ofertaT.innerHTML = sub; } some(R.oferta, !on); some(R.manter, !troca);
+    if (on) { texto(b.sp, nome); const ic = solta ? 'x' : m.tipo === 'cura' ? 'coracao' : m.tipo === 'arma' ? ICARMA[m.dados?.arma] || 'pegar' : 'flecha'; if (poe(b.e, 'ic', ic)) b.e.querySelector('.ic').innerHTML = icone(ic); if (poe(R.ofertaT, 'h', sub)) R.ofertaT.innerHTML = sub; } some(R.oferta, !on); some(R.manter, !troca);
   }
   const api = {
     raiz: h, mapa, avisar, cartao, alternarMapa, arrumar, montar, manter, canto, lugar, empe,
-    get bots() { return bots; }, get itemPerto() { return itemPerto; }, get troca() { return troca; }, get editando() { return editando; }, get escala() { return escala; },
+    get bots() { return bots; }, get itemPerto() { return itemPerto; }, get solta() { return solta; }, get troca() { return troca; }, get editando() { return editando; }, get escala() { return escala; },
     tamanho(l, a) { L = l; A = a; classe(h, 'empe', a > l); const d = Math.min(2, devicePixelRatio || 1); for (const c of [cMini, cBus]) { const q = c.getBoundingClientRect(); if (q.width) { c.width = Math.round(q.width * d); c.height = Math.round(q.height * d); } } arrumar(); },
     zerar() { standAnt = undefined; ignorado = null; horaAnt = null; R.feed.textContent = ''; R.cartao.hidden = R.aviso.hidden = true; cartaoT = avisoT = saltoT = 0; vidaAtras = 1; assinatura = ''; mapa.esquecer(); for (const q of nums) q.t = 9; for (const a of arcos) { a.t = 9; a.e.style.opacity = 0; } alternarMapa(false); },
     espectador(l) { const on = !!l; some(R.esp, !on); if (l) texto(R.espN, l.nome); },

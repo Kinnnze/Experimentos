@@ -1,7 +1,7 @@
 // O que todo Stand tem em comum: cadastro, botões, corpo preso por mola, soco em rajada e golpe carregado.
 import { DT, limitar, sorteio } from '../sim/base.js';
 import { sistemas, fato } from '../sim/mundo.js';
-import { alturaEm } from '../sim/voxel.js';
+import { alturaEm, noLugar } from '../sim/voxel.js';
 import { lei } from '../sim/leis.js';
 import * as F from '../sim/fisica.js';
 
@@ -30,10 +30,10 @@ function disparar(w, l, b, mira) {
 }
 const miraDe = l => l.cmd.mira || { x: l.x + Math.sin(l.olhar) * 10, y: l.y, z: l.z + Math.cos(l.olhar) * 10 };
 export { miraDe };
-sistemas.agir = (w, dt) => {
-  for (const l of w.lutadores) {
-    if (l.morto) { if (l.stand) tirarStand(w, l); continue; }
-    const h = dt * l.ritmo, S = moduloDe(l), ap = l.cmd.b, antes = l.antes; if (!h) continue; // sem tempo, sem ação: o botão é lido quando ele voltar
+sistemas.agir = (w, dt) => { for (const l of w.lutadores.slice()) if (l.morto) { if (l.stand) tirarStand(w, l); } else noLugar(w, l, () => agir(w, l, dt)); };
+function agir(w, l, dt) {
+  {
+    const h = dt * l.ritmo, S = moduloDe(l), ap = l.cmd.b, antes = l.antes; if (!h) return; // sem tempo, sem ação: o botão é lido quando ele voltar
     l.tonto = Math.max(0, l.tonto - h); l.folego = Math.min(1, l.folego + h * 0.22);
     if (S) {
       const s = l.stand; for (const k in s.rec) if ((s.rec[k] -= h) <= 0) delete s.rec[k];
@@ -49,7 +49,7 @@ sistemas.agir = (w, dt) => {
     if (l.socoT > 0) l.socoT -= h;
     l.antes = {}; for (const k in ap) if (ap[k]) l.antes[k] = true;
   }
-};
+}
 export function rumo(l, de = l, mira = miraDe(l)) { const x = mira.x - de.x, y = mira.y - de.y, z = mira.z - de.z, d = Math.hypot(x, y, z) || 1; return { x: x / d, y: y / d, z: z / d, d }; }
 
 // ---------- o corpo do Stand ----------

@@ -116,7 +116,7 @@ registrar({
     else if (b === 'curar') { const c = w.corpos.find(q => !q.dono && q.m >= 1 && q.m < 60 && dist(q, l) < 2.5); if (c) F.tirarCorpo(w, c); const n = Math.min(30, l.vidaMax - l.vida); l.vida += n; fato(w, 'curou', { x: l.x, y: l.y, z: l.z, alvo: l.id, n }); }
     else if (b === 'pedra') { const o = l.s && l.s.fora > 0.4 ? l.s : l, m = rumo(l, o, mira), v = 280; F.atirar(w, l, { tipo: 'pedra', x: o.x + m.x * 0.7, y: o.y + m.y * 0.7, z: o.z + m.z * 0.7, vx: m.x * v, vy: m.y * v, vz: m.z * v, r: 0.05, m: 0.055, vida: 2, fura: 2200 }); chamar(l, 'apontar', mira, 0.6); }
   },
-  passo(w, l, h) { if (l.stand.preparo?.botao === 'curar') chamar(l, 'curar', l, 0.3); rajada(w, l, h, requiem(l) ? { E: 1250, cadencia: 12 } : { E: 850, cadencia: 13 }); },
+  passo(w, l, h) { if (l.stand.preparo?.botao === 'curar') chamar(l, 'curar', l, 0.3); rajada(w, l, h, requiem(l) ? { E: 1250, cadencia: 12 } : { E: 1050, cadencia: 13 }); },
   acabar(w, l) { delete l.percebeApagado; },
   situacao(w, l) { const n = w.corpos.reduce((s, c) => s + (c.tipo === 'bicho' && c.dono === l.id ? 1 : 0), 0), r = [{ botao: 'bicho', texto: n ? String(n) : '' }]; if (requiem(l)) { const q = l.stand.rec.zero || 0; r.push({ botao: 'zero', ligado: q <= 0, progresso: 1 - q / 14, texto: q > 0 ? String(Math.ceil(q)) : '' }); } return r; },
   ia: {

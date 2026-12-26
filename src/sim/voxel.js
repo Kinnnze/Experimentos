@@ -4,12 +4,24 @@ import { VOX, limitar } from './base.js';
 import { MAT } from './materiais.js';
 
 export const SUP = { grama: 0, asfalto: 1, calcada: 2, terra: 3, areia: 4, agua: 5, faixa: 6, linha: 7, pedra: 8, trilho: 9, madeira: 10, cratera: 11, praca: 12 };
+// ---------- camadas sem cenário ----------
+/* w.camadas = { [id]: { id, chao: y do chão plano, semCenario: true, porFora?: { x,y,z,r } } }: dado puro, vai nas fotos.
+   Enquanto se está `noLugar` de uma coisa que mora numa delas, alturaEm, superficieEm, solidoEm, perto, raio e propsPerto só encontram o chão plano, sem fim;
+   corpos, tiros e fatos criados ali nascem nessa camada. `porFora`: por fora ela é uma esfera de raio r, e por dentro não acaba. */
+let AQUI = null;
+export const aqui = () => AQUI;
+export const lugarDe = (w, o) => { const c = o?.camada, L = c && w.camadas ? w.camadas[c] : null; return L?.semCenario ? L : null; };
+export function noLugar(w, o, f) { const L = lugarDe(w, o), a = AQUI; if (L === a) return f(); AQUI = L; try { return f(); } finally { AQUI = a; } }
+// Onde a coisa está para quem ficou do lado de fora: r_fora = R·tanh(r_dentro / R). Nunca chega à borda.
+export function posFora(w, o) { const p = lugarDe(w, o)?.porFora; if (!p) return o; const x = o.x - p.x, y = o.y - p.y, z = o.z - p.z, n = Math.hypot(x, y, z), k = n > 1e-6 ? p.r * Math.tanh(n / p.r) / n : 1; return { x: p.x + x * k, y: p.y + y * k, z: p.z + z * k }; }
+
 export function criarTerreno(lado) { return { n: lado + 1, alt: new Float32Array((lado + 1) ** 2), sup: new Uint8Array(lado * lado), base: null, ver: 0, sujo: new Set() }; }
 export function alturaEm(w, x, z) {
+  if (AQUI) return AQUI.chao;
   const T = w.terreno, n = T.n, X = limitar(x, 0, n - 1.001), Z = limitar(z, 0, n - 1.001), i = X | 0, j = Z | 0, u = X - i, v = Z - j, k = j * n + i, a = T.alt;
   return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + n] * (1 - u) + a[k + n + 1] * u) * v;
 }
-export const superficieEm = (w, x, z) => w.terreno.sup[limitar(z | 0, 0, w.lado - 1) * w.lado + limitar(x | 0, 0, w.lado - 1)];
+export const superficieEm = (w, x, z) => AQUI ? SUP.pedra : w.terreno.sup[limitar(z | 0, 0, w.lado - 1) * w.lado + limitar(x | 0, 0, w.lado - 1)];
 // Diário: [tipo, alvo, índice, valor antigo, dano antigo]
 export function mexerAltura(w, i, valor, sup) {
   const T = w.terreno, n = T.n, x = i % n, z = i / n | 0; w.diario.push([1, 0, i, T.alt[i], 0]); T.alt[i] = valor;
@@ -29,6 +41,7 @@ function desindexar(w, e) { for (const k of chaves(e)) { const l = w.grade.get(k
 export function indexar(w, e) { for (const k of chaves(e)) { let l = w.grade.get(k); if (!l) w.grade.set(k, l = []); l.push(e.id); } }
 export const ind = (e, ix, iy, iz) => (iy * e.nz + iz) * e.nx + ix;
 export function perto(w, x, z, r, f) { // estruturas fixas que podem tocar o círculo
+  if (AQUI) return;
   const i0 = Math.floor((x - r) / PEDACO), i1 = Math.floor((x + r) / PEDACO), j0 = Math.floor((z - r) / PEDACO), j1 = Math.floor((z + r) / PEDACO);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const l = w.grade.get(j * 4096 + i); if (!l) continue;
@@ -76,6 +89,7 @@ export function esquecerDiario(w, marca) { const n = marca - (w.diarioBase || 0)
 const blocoEm = (e, x, y, z) => { const i = Math.floor((x - e.x) / VOX), j = Math.floor((y - e.y) / VOX), k = Math.floor((z - e.z) / VOX); return i >= 0 && j >= 0 && k >= 0 && i < e.nx && j < e.ny && k < e.nz ? e.mat[(j * e.nz + k) * e.nx + i] : 0; };
 // Material sólido num ponto (0 = livre). Não considera o chão nem pedaços soltos.
 export function solidoEm(w, x, y, z) {
+  if (AQUI) return 0;
   const l = w.grade.get(Math.floor(z / PEDACO) * 4096 + Math.floor(x / PEDACO)); if (!l) return 0;
   for (let k = 0; k < l.length; k++) { const e = w.est.get(l[k]), m = e ? blocoEm(e, x, y, z) : 0; if (m) return m; } return 0;
 }
@@ -102,6 +116,7 @@ export function raioGrade(e, ox, oy, oz, dx, dy, dz, max) {
 }
 // Raio até bater em bloco fixo ou chão: { d, x, y, z, nx, ny, nz, e, i } ou { ..., chao: true } ou null.
 export function raio(w, ox, oy, oz, dx, dy, dz, max) {
+  if (AQUI) { const d = oy <= AQUI.chao ? 0 : dy < -1e-9 ? (AQUI.chao - oy) / dy : Infinity; return d <= max ? { d, x: ox + dx * d, y: oy + dy * d, z: oz + dz * d, nx: 0, ny: 1, nz: 0, chao: true } : null; }
   let r = null, lim = max; const vistos = [];
   // anda pelas células de 16 m que o raio cruza
   let ci = Math.floor(ox / PEDACO), cj = Math.floor(oz / PEDACO); const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1;

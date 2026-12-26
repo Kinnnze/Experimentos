@@ -3,7 +3,7 @@
 import { DT, G, VOX, RAIO, VIDA, TAU, limitar, girarPara } from './base.js';
 import { leis, podeTocar } from './leis.js';
 import { MAT } from './materiais.js';
-import { alturaEm, superficieEm, SUP } from './voxel.js';
+import { alturaEm, superficieEm, SUP, aqui, noLugar } from './voxel.js';
 import { fato, sistemas } from './mundo.js';
 import { ferir, culpado, esferaGrade, Q } from './fisicaBase.js';
 import { baterBloco, baterProp, propsPerto, medidasProp } from './fisicaQuebra.js';
@@ -68,7 +68,7 @@ function moverLutador(w, l, h) {
     if (vi > 0 && E > m.E) { baterProp(w, i, E, -nx, .1, -nz, l.y, l.id); const u = Math.sqrt(Math.max(0, vi * vi - 2 * m.E / l.m)); l.vx += nx * (vi - u); l.vz += nz * (vi - u); dano += m.E; return; }
     l.x += nx * (R - d); l.z += nz * (R - d); if (vi > 0) { l.vx += nx * vi; l.vz += nz * vi; dano += E; }
   });
-  l.x = limitar(l.x, l.r, w.lado - l.r); l.z = limitar(l.z, l.r, w.lado - l.r); if (chao) { if (l.ar > .35 && !eraChao) fato(w, 'pousou', { x: l.x, y: l.y - l.r, z: l.z, quem: l.id, E: queda }); l.ar = 0; } else l.sobreV = null; l.chao = chao;
+  if (!aqui()) { l.x = limitar(l.x, l.r, w.lado - l.r); l.z = limitar(l.z, l.r, w.lado - l.r); } if (chao) { if (l.ar > .35 && !eraChao) fato(w, 'pousou', { x: l.x, y: l.y - l.r, z: l.z, quem: l.id, E: queda }); l.ar = 0; } else l.sobreV = null; l.chao = chao;
   if (queda > LIM) ferir(w, l, { E: queda, autor: culpado(w, l), tipo: 'queda', x: l.x, y: l.y - l.r, z: l.z }); if (dano > LIM && !l.morto) ferir(w, l, { E: dano * .5, autor: culpado(w, l), tipo: 'batida', x: l.x, y: l.y, z: l.z });
 }
 const LIM = 200;
@@ -76,7 +76,7 @@ export function moverTudo(w, dt) {
   for (const l of w.lutadores.slice()) {
     if (l.morto) continue; const h = dt * l.ritmo; if (!h) continue; if (!sistemas.agir && l.tonto > 0) l.tonto = Math.max(0, l.tonto - h);
     if (l.guardado) { const g = l.guardado; l.guardado = null; for (const d of g) ferir(w, l, d); if (l.morto) continue; }
-    const n = limitar(Math.ceil(l.ritmo - .01), 1, 12); for (let i = 0; i < n && !l.morto; i++) moverLutador(w, l, h / n);
+    const n = limitar(Math.ceil(l.ritmo - .01), 1, 12); for (let i = 0; i < n && !l.morto; i++) noLugar(w, l, () => moverLutador(w, l, h / n));
   }
   moverCorpos(w, dt); chocarTodos(w, dt); moverTiros(w, dt); passoDesabar(w);
 }

@@ -1,7 +1,7 @@
 // O estado inteiro da partida, o histórico e o avanço de um instante.
 import { DT, RAIO, MASSA, VIDA, clonar, sorteio } from './base.js';
 import { leis, ritmoDe, consciente } from './leis.js';
-import { criarTerreno, mexerBloco, desfazerAte, marcaAgora, esquecerDiario } from './voxel.js';
+import { criarTerreno, mexerBloco, desfazerAte, marcaAgora, esquecerDiario, aqui } from './voxel.js';
 import { moverTudo } from './fisica.js';
 
 /* w = {
@@ -11,7 +11,7 @@ import { moverTudo } from './fisica.js';
   lutadores, corpos, tiros, campos, itens, zona, tempo, // dado puro: copiado nas fotos do histórico
   eventos,                           // fatos deste instante, para som, efeitos e IA: { t:'nome', x,y,z, ... }
 } */
-export const PUROS = ['rng', 'tick', 't', 'proximo', 'lutadores', 'corpos', 'tiros', 'campos', 'itens', 'zona', 'tempo', 'partida', 'abalados'];
+export const PUROS = ['rng', 'tick', 't', 'proximo', 'lutadores', 'corpos', 'tiros', 'campos', 'itens', 'zona', 'tempo', 'partida', 'abalados', 'camadas'];
 
 export function criarMundo({ semente = 1, lado = 128 } = {}) {
   return {
@@ -21,11 +21,12 @@ export function criarMundo({ semente = 1, lado = 128 } = {}) {
     zona: { x: lado / 2, z: lado / 2, r: lado, alvo: null, dano: 0 }, // área segura
     tempo: {}, partida: { viva: true, vencedor: null }, // `tempo`: leis globais de tempo em vigor, cada Stand escreve na própria chave
     abalados: {}, // estruturas que perderam bloquinhos e esperam a conferência da física
+    camadas: {}, // lugares sem cenário (voxel.js)
     eventos: [], diario: [], diarioBase: 0, fotos: [], linha: 0, historico: 8,
   };
 }
 export const novoId = (w, p) => p + w.proximo++;
-export const fato = (w, t, o = {}) => { const e = { t, tick: w.tick, ...o }; w.eventos.push(e); return e; };
+export const fato = (w, t, o = {}) => { const e = { t, tick: w.tick, ...o }; if (aqui() && e.camada === undefined) e.camada = aqui().id; w.eventos.push(e); return e; };
 
 export function criarLutador(w, { x, y, z, nome = 'Fulano', bot = true, visual = {}, id = novoId(w, 'l') }) {
   const l = {

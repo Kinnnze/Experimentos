@@ -12,6 +12,7 @@ export const leis = {
   consciencia: [],// (w, l) => bool        false: `l` não vive este instante (tempo parado, apagado...). Para ele, foi um salto
   comando: [],    // (w, l, cmd) => void   altera o que `l` consegue fazer agora
   visivel: [],    // (w, observador, coisa) => bool|undefined   quem enxerga o quê (coisa = entidade, campo ou evento)
+  ideia: [],      // (w, l, ctx, r) => void  sugestões de botão para os bots que valem para qualquer Stand: r.push({ botao, valor, segura, mira, mover })
   passo: [],      // (w, dt) => void       uma vez por instante, depois dos corpos
 };
 export function lei(tipo, f, peso = 0) { f.peso = peso; leis[tipo].push(f); leis[tipo].sort((a, b) => a.peso - b.peso); return f; }
@@ -26,7 +27,7 @@ export function distReal(w, a, b) { let d = Math.hypot(a.x - b.x, a.y - b.y, a.z
 // Devolve true, false ou 'vulto'. Quem não tem Stand vê os Stands dos outros só como uma sombra transparente
 // (corpos e campos com `deStand`), sem detalhe nenhum. Coisas com `soDe` só aparecem para esse lutador.
 export function enxerga(w, obs, coisa) {
-  if (!obs) return true; if (!mesmaCamada(obs, coisa) && coisa.camada !== undefined) return false;
+  if (!obs) return true; if (!mesmaCamada(obs, coisa) && (coisa.camada !== undefined || w.camadas?.[obs.camada]?.semCenario) && !coisa.casca) return false; // de um lugar fechado não se vê a cidade; a casca se vê dos dois lados
   if (coisa.soDe !== undefined && coisa.soDe !== obs.id) return false;
   for (const f of leis.visivel) { const r = f(w, obs, coisa); if (r !== undefined) return r; }
   return coisa.deStand && !obs.stand && coisa.quem !== obs.id ? 'vulto' : true;

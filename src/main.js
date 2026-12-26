@@ -1,10 +1,11 @@
 // O laço do jogo: simulação em passos de 1/60 s, desenho uma vez por quadro. Aqui só se liga uma parte na outra.
 import * as T from 'three';
 import { DT } from './sim/base.js';
-import { porId, avancarPara } from './sim/mundo.js';
+import { porId, avancarPara, fotografar, restaurar, criarLutador } from './sim/mundo.js';
+import { alturaEm } from './sim/voxel.js';
 import { enxerga } from './sim/leis.js';
 import './sim/fisica.js';
-import './stands/index.js';
+import * as C from './stands/index.js';
 import './ia/index.js';
 import { criarCidade, passarTransito } from './sim/cidade/index.js';
 import { iniciarPartida } from './sim/partida.js';
@@ -51,11 +52,11 @@ function cobrir(v, k = 0) {
   if (!capa) { capa = document.createElement('div'); capa.id = 'carga'; capa.setAttribute('role', 'status'); capa.innerHTML = '<p>Montando a cidade</p><i><b></b></i>'; document.body.append(capa); }
   capa.classList.toggle('visivel', v); if (v) capa.querySelector('b').style.transform = `scaleX(${k})`;
 }
-const vazio = () => U.uRaio.value > 1 || U.uApaga.value > 1;
+const vazio = () => U.uRaio.value > 1 || U.uApaga.value > .5;
 const opCidade = () => ({ tratar: ef.tratar, noite: U.uNoite.value, tempo: w.tempo.relogio ?? w.t, hora: luz.hora(), brilho: vazio() ? 0 : 1, qualidade: qual, orcamento: qual ? 4 : 2.5 });
 
 // ---------- qualidade ----------
-let lento = 0, folga = 0, media = 16;
+let mudar = false, lento = 0, folga = 0, media = 16;
 function ajustar() {
   const q = tela?.ajustes.v.qualidade ?? 'auto', fixo = { baixa: 0, media: 1, alta: 2, 0: 0, 1: 1, 2: 2 }[q];
   if (fixo !== undefined) { qual = fixo; escala = [.75, 1, 1][qual]; } luz.ajustar(qual); tamanho(true);
@@ -67,30 +68,31 @@ function tamanho(forca) {
 // No automático, desce rápido quando engasga e sobe devagar quando sobra.
 function medirQuadro(ms) {
   media += (Math.min(ms, 120) - media) * .04; if (tela.ajustes.v.qualidade !== 'auto') return;
-  if (media > 24) { folga = 0; if (++lento > 90) { lento = 0; if (escala > .7) escala -= .15; else if (qual > 0) { qual--; escala = 1; luz.ajustar(qual); } tamanho(true); } }
-  else { lento = 0; if (media < 17.4 && ++folga > 900 && escala < 1) { folga = 0; escala = Math.min(1, escala + .15); tamanho(true); } }
+  if (media > 24) { folga = 0; if (++lento > 90) { lento = 0; if (escala > .7) escala -= .15; else if (qual > 0) { qual--; escala = 1; } else return; mudar = true; } }
+  else { lento = 0; if (media < 17.4 && ++folga > 900 && escala < 1) { folga = 0; escala = Math.min(1, escala + .15); mudar = true; } }
 }
 
 const tela = criarTela({ aoComecar: comecar, aoReiniciar: comecar, aoSair: desmontar, aoAjustar: ajustar });
 if (movel && tela.ajustes.v.qualidade === 'auto') { qual = 1; escala = .85; } ajustar(); addEventListener('resize', () => tamanho());
 
 // ---------- laço ----------
-let antes = performance.now(), sobra = 0, erros = 0;
+let antes = performance.now(), sobra = 0, extra = [];
 function quadro(agora) {
   requestAnimationFrame(quadro); const dt = Math.min(.1, (agora - antes) / 1000); antes = agora;
   if (carregando) { try { carregar(); } catch (e) { console.error(e); carregando = null; cobrir(false); } return; }
   if (!w || !tela.jogando || tela.pausado) { tela.parada(dt); return; }
   sobra = Math.min(sobra + dt, DT * 3.5); if (sobra < DT * .9) return; // tela de 90 ou 120 Hz: espera o próximo instante
   let eu = porId(w, euId); tela.lerComando(eu, tela.camera, dt);
-  const fatos = []; let pulados = 0, falta = false, n = 0;
+  const fatos = extra; extra = []; let pulados = 0, falta = false, n = 0;
   while (sobra >= DT * .9 && n < 3) {
     const r = avancarPara(w, eu, 10); for (const f of r.fatos) fatos.push(f); pulados += r.pulados; sobra = Math.max(0, sobra - DT); n++;
     const novo = porId(w, euId); if (novo !== eu) { if (novo && eu) novo.cmd = eu.cmd; eu = novo; } if (r.falta) { falta = true; sobra = 0; break; }
   }
+  if (mudar) { mudar = false; luz.ajustar(qual); tamanho(true); } // só antes de desenhar: mudar o tamanho apaga o quadro
   const dn = Math.max(n * DT, dt); w.eventos = fatos;
   tela.atualizar(w, eu, { fatos, pulados, falta }, dn); tela.camera.aplicar(cam);
   const visto = tela.observado() === euId ? eu : porId(w, tela.observado()) || eu;
-  luz.atualizar({ foco: visto, tu: w.tempo.relogio ?? w.t, dt: dn, apagado: U.uApaga.value > 1 ? 1 : 0 });
+  luz.atualizar({ foco: visto, tu: w.tempo.relogio ?? w.t, dt: dn, apagado: U.uApaga.value });
   cidade.atualizar(w, cam, dn, opCidade());
   itens.atualizar(w, cam, w.tempo.relogio ?? w.t, agora / 1000);
   bonecos.atualizar(w, { eu: visto, camera: cam, dt: dn, enxerga, soltos: id => { const l = porId(w, id); return l && l.cmd ? ef.livre(l) : 0; }, oculto: tela.camera.esconderCorpo ? visto : null });
@@ -98,4 +100,4 @@ function quadro(agora) {
   ef.desenhar(cena, cam); medirQuadro(dt * 1000);
 }
 requestAnimationFrame(quadro);
-Object.defineProperty(window, '__jogo', { value: { get w() { return w; }, get eu() { return porId(w, euId); }, get media() { return media; }, get qual() { return [qual, escala]; }, tela, R, U, ef, cam, cena } });
+Object.defineProperty(window, '__jogo', { value: { get w() { return w; }, get eu() { return porId(w, euId); }, adiantar(n, cada) { const fs = []; for (let i = 0; i < n && w; i++) { const e = porId(w, euId); cada?.(e, i); const r = avancarPara(w, e, 1e9); fs.push(...r.fatos); } extra = fs; }, get media() { return media; }, get qual() { return [qual, escala]; }, tela, R, U, ef, cam, cena, C, F: { fotografar, restaurar }, alt: alturaEm, lut: criarLutador } });

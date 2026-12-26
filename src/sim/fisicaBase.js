@@ -2,7 +2,7 @@
 import { VIDA, sorteio } from './base.js';
 import { leis } from './leis.js';
 import { fato, novoId } from './mundo.js';
-import { removerEstrutura } from './voxel.js';
+import { removerEstrutura, aqui } from './voxel.js';
 
 export const LIMIAR = 200, POR_J = 1 / 100; // vida perdida = (energia − 200 J) / 100
 // Tira vida. d: { E, autor, tipo, x, y, z, origem } em joules, ou { dano } direto. Quem está com ritmo 0 só sente depois.
@@ -57,7 +57,7 @@ export const qGiro = g => [0, Math.sin(g / 2), 0, Math.cos(g / 2)]; // 0 = +z, c
    Ponto do mundo = posição + q · (ponto na grade − c). */
 export function criarCorpo(w, o) {
   const c = { id: novoId(w, 'c'), tipo: 'corpo', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.3, m: 10, q: [0, 0, 0, 1], wx: 0, wy: 0, wz: 0, quica: 0.15, parado: false, sono: 0, ritmo: 1, nasceu: w.t, ...o };
-  c.fase = w.proximo & 15; congelar(c); w.corpos.push(c); return c;
+  if (c.camada === undefined && aqui()) c.camada = aqui().id; c.fase = w.proximo & 15; congelar(c); w.corpos.push(c); return c;
 }
 // Medidas do corpo são trocadas inteiras, nunca mexidas por dentro: congeladas, as fotos do histórico as compartilham.
 export function congelar(c) { for (const k of ['pts', 'I', 'h', 'c', 'dim']) if (c[k]) Object.freeze(c[k]); }

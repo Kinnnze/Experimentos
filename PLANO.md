@@ -107,3 +107,44 @@ Um `passo` com 30 lutadores: até 1,5 ms no node desta máquina (celular é ~4×
 | estalo / desabou / rachou | est, n (apoio esmagado, aviso de queda) / corpo, est, m, n / corpo, m, E | Física |
 | propCaiu / sumiu | prop, id, corpo / corpo (entulho retirado) | Física |
 | pulou / pousou / escalou / mergulhou | quem (pousou: E da queda) | Física |
+| infinito / parouNoAr / passoAzul / azul / vermelho / repulsao / roxoNasceu / dominio / blackflash | campos no topo de `src/stands/gojo.js` | Gojo |
+| unha / buraco / buracoEntrou / patins / entrouBuraco / saiuBuraco / cortou / cargaCheia (soDe) / giroInfinito / giroAnulado | campos no topo de `src/stands/tusk.js` | Tusk |
+| bandeira / atravessou / semSuperficie (soDe) / trouxe / voltou / desfazendo / aniquilou / desviou / trocouCorpo / loveTrain | campos no topo de `src/stands/d4c.js` | D4C |
+| calamidade (soDe) / acidente / tropecou / aparou / tocou / projetou (soDe) / refletiu / fluxo (soDe) | campos no topo de `src/stands/wonderofu.js` | Wonder of U |
+| feridaAnda / arrancou | feridas que andam em `l.feridas` | comum.js |
+
+## Contrato acrescentado pelos poderes de espaço
+- `leis.morte: (w, l, d) => bool`. `false`: a queda não acontece e a lei já deixou `l` vivo. O D4C usa para a troca de corpo; o id do lutador não muda.
+- `l.feridas` (feridas que andam até o centro) e `l.giroInf` (ACT 4). `podeArrancar(l)` e `cmd.b.arrancar` em comum.js: a tela mostra o botão quando pode.
+- Duplicatas são lutadores com `copia: { de, dono, papel }`, `origem`, `identidade` e sem `participa`: não contam para a vitória.
+- `l.s.paraTodos` + `l.s.disfarce`: um Stand que todos veem, como pessoa.
+- Assuntos de `sabe` usados aqui: stand, autor, infinito, energia, posicao, copia, desvio, azar.
+
+### Stands de tempo: eventos
+Todos levam `x,y,z`. `soDe` = só esse lutador vê e ouve. O estado contínuo está no comentário do topo de cada `src/stands/<id>.js`.
+
+| t | campos | Stand |
+|---|---|---|
+| tempoApagado | quem, fase 'inicio' ou 'fim', dur | King Crimson |
+| visao / cegou / aparou | quem, soDe, em (s até acontecer) / alvo, autor / quem | King Crimson |
+| tempoParou / tempoVoltou | quem, dur, entrou (entrou no tempo parado de outro) / quem | The World |
+| facas / ergueu / lancou / rolo | quem, n / quem, corpo (os três) | The World, MiH (facas) |
+| girouPonteiro / voltouTempo | quem / quem, s, de, ate (já no passado) | Mandom |
+| relogioQuebrou / rolou / vazio / bala | quem / quem, dx, dz / quem / quem, n | Mandom |
+| disco / pegouDisco / memoria | quem, alvo, stand / quem, stand / quem, alvo | Whitesnake |
+| ilusao / acido | quem | Whitesnake |
+| gravidade / inverteu / avesso | quem, liga / quem, alvo / quem, n | C-MOON |
+| subindo / ceu | quem, k 0..1 / quem, fase | C-MOON → MiH |
+| acelerou / arranque / mola | quem, liga / quem, dx, dz / quem, E | Made in Heaven |
+| vida / reflexo / consciencia / curou | quem, especie, de / alvo, autor, E / quem, alvo / alvo, n | Gold Experience |
+| zero / zerado | quem, alvo, dur / alvo | Requiem |
+| marcou / polegar / detonou / vaporizou | quem, soDe, tipo / quem / quem / alvo, autor | Killer Queen |
+| sheer / sheerMira / sheerVoltou / bolha | quem, corpo / corpo, alvo, dono / quem / quem, corpo | Killer Queen |
+| plantou / poeira / destino | quem, host, soDe / quem, host, alvo, s (já no passado) / alvo | Bites the Dust |
+
+### Stands de tempo: contrato
+- `l.foraDoTempo`: nada toca nem é tocado (tempo apagado). `l.percebeApagado` / `l.percebeParado`: vive aquele tempo mesmo sem mandar nele. `l.livreNoTempo` (s): cota de quem se move no tempo parado.
+- `corpo.embalo` (1 a 0): ritmo emprestado a algo solto no tempo parado. `corpo.seguradoPor`: id de quem carrega. `l.baixo` / `corpo.baixo` `{x,y,z,resta}`: para onde é o chão.
+- `w.tempo`: `apagado`, `parado`, `acelerado` (por id do dono), `destino` (fatos a cumprir), `cosmico` (s de céu ganhos).
+- `pedirVolta(w, { foto, lembra(l), antes(w), depois(w) })`: pede a volta; ela acontece no fim do `passo`. Nunca chamar `restaurar` no meio de um passo. `lembra` diz quem guarda a memória (`l.ia`), que pode então ter horários no futuro.
+- `w.ancoras[id] = { foto, host, voltas, fatos }`: fotos que precisam durar mais que o histórico; ficam fora das fotos e seguram o diário do cenário.

@@ -45,6 +45,6 @@ export function criarLetras(cena, n = 72) {
     L.forEach((ch, q) => { if (ch === ' ') return; const i = j * 4, e = (q - (L.length - 1) / 2) * passo, [a, b, c, d, f] = at.map(p => p.array), cg = Math.cos(giro), sg = Math.sin(giro), dx = o.vertical ? (q % 2 ? .12 : -.12) * tam : e, dy = o.vertical ? -e : (acaso() - .5) * tam * .3;
       a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = (o.real ? U.uT.value : U.uTp.value) + q * (o.atraso || 0); b[i] = (o.dx || 0) + dx * cg - dy * sg; b[i + 1] = (o.dy || 0) + dx * sg + dy * cg; b[i + 2] = o.sobe || 0; b[i + 3] = o.vida || .8; c[i] = tam * (.9 + acaso() * .22); c[i + 1] = giro + (acaso() - .5) * .16; c[i + 2] = acaso(); c[i + 3] = o.real ? 1 : 0; d[i] = k[0]; d[i + 1] = k[1]; d[i + 2] = k[2]; d[i + 3] = 1; f[i] = achar(ch); f[i + 1] = o.liso ? 0 : 1; f[i + 3] = U.calmo ? 0 : o.treme ?? 1; j = (j + 1) % n; }); novo = true;
   }
-  const api = { escala: 1, escrever, enviar() { if (novo) { novo = false; for (const b of at) b.needsUpdate = true; } }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); tex.dispose(); } };
+  const api = { escala: 1, escrever, esquecer(t) { const [a, b, c] = at.map(q => q.array); for (let i = 0; i < n * 4; i += 4) if (a[i + 3] > t && c[i + 3] < .5) { b[i + 3] = 0; novo = true; } }, enviar() { if (novo) { novo = false; for (const b of at) b.needsUpdate = true; } }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); tex.dispose(); } };
   return api;
 }

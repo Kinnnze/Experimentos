@@ -20,7 +20,7 @@ export function criarFitas(cena, n = 3000) {
     comecar(camera) { v = k = 0; olho.setFromMatrixPosition(camera.matrixWorld); },
     // pts: [x,y,z, x,y,z, ...]. larg(u), cor(u) => [r,g,b,a] ou valores fixos. estilo 0 lisa, 1 luz, 2 com contorno, 3 falhada, 4 preta com borda
     por(pts, larg, cor, { estilo = 1, soma = 1, livre = 0, a = 1 } = {}) {
-      const q = pts.length / 3; if (q < 2 || v + q * 2 > n || k + (q - 1) * 6 > I.length) return; const c0 = typeof cor === 'string' ? rgb(cor) : null, b = v;
+      const q = pts.length / 3; if (q < 2 || v + q * 2 > n || k + (q - 1) * 6 > I.length) return; const c0 = typeof cor === 'function' ? null : rgb(cor), b = v;
       for (let i = 0; i < q; i++) {
         const u = i / (q - 1), j = i * 3, p = Math.max(0, i - 1) * 3, s = Math.min(q - 1, i + 1) * 3, tx = pts[s] - pts[p], ty = pts[s + 1] - pts[p + 1], tz = pts[s + 2] - pts[p + 2], ex = pts[j] - olho.x, ey = pts[j + 1] - olho.y, ez = pts[j + 2] - olho.z;
         let nx = ty * ez - tz * ey, ny = tz * ex - tx * ez, nz = tx * ey - ty * ex; const l = Math.hypot(nx, ny, nz) || 1, w = (typeof larg === 'number' ? larg : larg(u)) / l; nx *= w; ny *= w; nz *= w; const c = c0 || cor(u);
@@ -72,7 +72,7 @@ export function criarPlacas(cena, n = 72) {
   const at = ['a0', 'a1', 'a2', 'a3'].map(k => { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b; });
   const mat = new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, ...PREMULT, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
     vertexShader: `attribute vec4 a0, a1, a2, a3; varying vec2 vU; varying vec4 vC, vD; varying vec3 vMundo; void main() { vU = position.xy; vC = a2; vD = a3; float C = cos(a1.w), S = sin(a1.w); vec2 q = mat2(C, S, -S, C) * position.xy * a0.w; vec4 m;
-      if (dot(a1.xyz, a1.xyz) < .1) { m = viewMatrix * vec4(a0.xyz, 1.); m.xy += q; vMundo = a0.xyz; } else { vec3 N = normalize(a1.xyz), x = normalize(cross(N, abs(N.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))), y = cross(N, x); vMundo = a0.xyz + x * q.x + y * q.y; m = viewMatrix * vec4(vMundo, 1.); } gl_Position = projectionMatrix * m; }`,
+      if (dot(a1.xyz, a1.xyz) < .1) { m = viewMatrix * vec4(a0.xyz, 1.); m.xy += q; vMundo = a0.xyz; if (a3.x > .5 && a3.x < 3.5) m.xyz *= 1. - min(.5, a0.w * .45 / max(.1, length(m.xyz))); } else { vec3 N = normalize(a1.xyz), x = normalize(cross(N, abs(N.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))), y = cross(N, x); vMundo = a0.xyz + x * q.x + y * q.y; m = viewMatrix * vec4(vMundo, 1.); } gl_Position = projectionMatrix * m; }`,
     fragmentShader: `varying vec2 vU; varying vec4 vC, vD; varying vec3 vMundo; ${UNI}${LEIS}
       const float PHI = 1.6180340;
       float espiral(vec2 p, float voltas, float w) { // distância até r = φ^(2θ/π): cada quarto de volta cresce φ vezes

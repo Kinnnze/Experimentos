@@ -2,7 +2,7 @@
 import { G, VOX, limitar } from './base.js';
 import { leis, podeTocar, mesmaCamada } from './leis.js';
 import { MAT, M } from './materiais.js';
-import { raio } from './voxel.js';
+import { raio, aqui, noLugar, lugarDe } from './voxel.js';
 import { fato, novoId } from './mundo.js';
 import { ferir, empurrarEm, esferaRigido, matriz, RB, Q } from './fisicaBase.js';
 import { baterBloco, baterProp, bloquear, girarLutador, lancar, medidasProp, propsPerto, blocosPerto, naGrade, explodir, pessoa } from './fisicaQuebra.js';
@@ -12,7 +12,7 @@ import { baterBloco, baterProp, bloquear, girarLutador, lancar, medidasProp, pro
 export function atirar(w, dono, t) {
   const l = typeof dono === 'object' && dono ? dono : w.lutadores.find(q => q.id === dono);
   const o = { id: novoId(w, 't'), tipo: 'bala', dono: pessoa(dono), vx: 0, vy: 0, vz: 0, r: .03, m: .01, vida: 3, leve: 1, idade: 0, ritmo: 1, wx: 0, wy: 0, wz: 0, furou: [], ...t };
-  if (l?.camada !== undefined && o.camada === undefined) o.camada = l.camada; o.origem ??= { x: o.x, y: o.y, z: o.z }; w.tiros.push(o);
+  if (l?.camada !== undefined && o.camada === undefined) o.camada = l.camada; if (o.camada === undefined && aqui()) o.camada = aqui().id; o.origem ??= { x: o.x, y: o.y, z: o.z }; w.tiros.push(o);
   fato(w, 'tiro', { x: o.x, y: o.y, z: o.z, tipo: o.tipo, dono: o.dono, id: o.id, vx: o.vx, vy: o.vy, vz: o.vz, ...(o.deStand ? { deStand: true } : {}) }); return o;
 }
 const energia = t => { const k = t.ritmo || 1; return .5 * t.m * (t.vx * t.vx + t.vy * t.vy + t.vz * t.vz) * k * k; };
@@ -78,14 +78,14 @@ function andar(w, t, dx, dy, dz) {
 }
 // Quanto falta para sair do bloquinho batido.
 function saida(t, b, dx, dy, dz) { const e = b.e, X = e.x + b.i % e.nx * VOX, Y = e.y + (b.i / (e.nx * e.nz) | 0) * VOX, Z = e.z + (b.i / e.nx | 0) % e.nz * VOX, f = (p, d, a) => d > 1e-9 ? (a + VOX - p) / d : d < -1e-9 ? (a - p) / d : Infinity; return Math.max(0, Math.min(f(t.x, dx, X), f(t.y, dy, Y), f(t.z, dz, Z))); }
-function parar(w, t, alvo, mat) { fato(w, 'cravou', { x: t.x, y: t.y, z: t.z, tiro: t.id, tipo: t.tipo, dono: t.dono, alvo, mat, vx: t.vx, vy: t.vy, vz: t.vz, ...(t.deStand ? { deStand: true } : {}) }); if (t.explode) explodir(w, t.x - t.vx * 1e-3, t.y, t.z - t.vz * 1e-3, t.explode, { autor: t.dono, tipo: t.tipo, camada: t.camada, stand: t.deStand }); return false; }
+function parar(w, t, alvo, mat) { fato(w, 'cravou', { x: t.x, y: t.y, z: t.z, tiro: t.id, tipo: t.tipo, dono: t.dono, alvo, mat, vx: t.vx, vy: t.vy, vz: t.vz, ...(t.deStand ? { deStand: true } : {}) }); if (t.explode) explodir(w, t.x - t.vx * 1e-3, t.y, t.z - t.vz * 1e-3, t.explode, { autor: t.dono, tipo: t.tipo, camada: t.camada || 0, stand: t.deStand }); return false; }
 export function moverTiros(w, dt) {
   for (const t of w.tiros.slice()) {
     const h = dt * t.ritmo; if (!h || !w.tiros.includes(t)) continue; const a = { x: 0, y: -G * (t.leve ?? 1), z: 0 }; for (const f of leis.forca) f(w, t, a);
     t.vx += a.x * h; t.vy += a.y * h; t.vz += a.z * h; t.idade = (t.idade || 0) + h; t.vida -= h; let segue = t.vida > 0;
     // onde alguma lei dobra o espaço, o caminho é feito em passos curtos para ela agir ao longo dele
     const n = leis.espaco.length ? limitar(Math.ceil(Math.hypot(t.vx, t.vy, t.vz) * h), 1, 24) : 1;
-    for (let i = 0; i < n && segue; i++) { const d = { x: t.vx * h / n, y: t.vy * h / n, z: t.vz * h / n }; for (const f of leis.espaco) f(w, t, d); segue = andar(w, t, d.x, d.y, d.z); }
-    if (!segue || t.x < 0 || t.z < 0 || t.x > w.lado || t.z > w.lado || t.y > 600) { const i = w.tiros.indexOf(t); if (i >= 0) w.tiros.splice(i, 1); }
+    for (let i = 0; i < n && segue; i++) { const d = { x: t.vx * h / n, y: t.vy * h / n, z: t.vz * h / n }; segue = noLugar(w, t, () => { for (const f of leis.espaco) f(w, t, d); return andar(w, t, d.x, d.y, d.z); }); }
+    if (!segue || t.y > 600 || !lugarDe(w, t) && (t.x < 0 || t.z < 0 || t.x > w.lado || t.z > w.lado)) { const i = w.tiros.indexOf(t); if (i >= 0) w.tiros.splice(i, 1); }
   }
 }

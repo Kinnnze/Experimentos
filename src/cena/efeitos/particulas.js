@@ -21,7 +21,10 @@ void main() {
   if (tipo == 2 || tipo == 6 || tipo == 13) { vec3 vv = mat3(viewMatrix) * v; float l = length(vv.xy), g = tipo == 6 ? min(.05 * l, 1.4) : tipo == 13 ? a2.y / max(a2.x, .001) : min(.16 * l, 9.); vec2 d = l > .01 ? vv.xy / l : vec2(0., 1.); if (tipo == 13) tam = a2.x * (1. - u); q.xy += (d * c.y * (1. + g) + vec2(-d.y, d.x) * c.x) * tam; }
   else if (tipo == 8) { vec3 n = normalize(a1.xyz + vec3(0., 1e-4, 0.)), x = normalize(cross(n, abs(n.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))), y = cross(n, x); p = a0.xyz; q = viewMatrix * vec4(p + (x * c.x + y * c.y) * tam, 1.); }
   else { float C = cos(ang), S = sin(ang); q.xy += mat2(C, S, -S, C) * c * tam; if (tipo != 0 && tipo != 7) q.z += min(.4, tam * .4); }
-  vMundo = p; vC = a4; vD = a5; vI = vec4(u, a3.y, float(tipo), a3.w); gl_Position = projectionMatrix * q;
+  vMundo = p; vC = a4; vD = a5; vI = vec4(u, a3.y, float(tipo), a3.w);
+  if (tipo < 2) { // fumaça e fogo abrem caminho para o olho: somem junto da câmera e na linha até quem se controla
+    float z = distance(p, cameraPosition), f = smoothstep(tam * .8 + .5, tam * 2.2 + 1.8, z); vec3 ca = uAlvo - cameraPosition; float h = dot(p - cameraPosition, ca) / max(.01, dot(ca, ca)), l = distance(p, cameraPosition + ca * min(h, 1.));
+    if (uFura > 0. && h < 1.06) f *= mix(.12, 1., smoothstep(tam * .5 + .2, tam * 1.3 + .8, l)); vD.a *= f; } gl_Position = projectionMatrix * q;
 }`;
 const FRAG = `
 varying vec2 vU; varying vec4 vC, vD, vI; varying vec3 vMundo;
@@ -32,9 +35,10 @@ void main() {
   if (tipo == 0) { // fumaça em bolas, sombreada em dois tons como desenho
     float n = rv2(p * 2.3 + s * 40.) * .5 + rv2(p * 5.1 + s * 80. + u) * .25, R = .62 + n * .5; if (r > R) discard;
     float corr = rv2(p * 3.4 + s * 17. - u * .7); if (corr < u * 1.35 - .42) discard;
-    vec3 N = normalize(vec3(p + (n - .35) * .5, sqrt(max(.02, 1. - r * r)))), l = normalize(mat3(viewMatrix) * uSolDir); float lu = dot(N, l) + (n - .35) * .8;
-    c = mix(vD.rgb, vC.rgb, smoothstep(-.12, .02, lu)); c = mix(c, c * 1.25 + .05, smoothstep(.55, .65, lu)); c *= 1. - uNoite * .72; c += luzes(vC.rgb, vMundo, vec3(0.)) * .8;
-    a = vD.a * smoothstep(R, R - .1, r) * smoothstep(0., .06, u); soma = 0.;
+    vec3 N = normalize(vec3(p + (n - .35) * .5, sqrt(max(.02, 1. - r * r)))), l = normalize(mat3(viewMatrix) * uSolDir); float lu = dot(N, l) + (n - .35) * .9;
+    c = mix(vD.rgb, mix(vD.rgb, vC.rgb, .6), smoothstep(-.42, -.30, lu)); c = mix(c, vC.rgb, smoothstep(.0, .12, lu)); c = mix(c, min(vC.rgb * 1.22 + .07, 1.), smoothstep(.48, .58, lu)); c = mix(c, uSolCor * .95, smoothstep(R - .20, R - .03, r) * smoothstep(-.1, .5, lu) * .75);
+    c *= 1. - uNoite * .62; c += vec3(1.3, .42, .07) * step(1.5, vC.a) * exp(-u * 6.) * smoothstep(.75, .1, lu + r * .4); c += luzes(vC.rgb, vMundo, vec3(0.)) * .8;
+    a = vD.a * smoothstep(R, R - .16, r) * smoothstep(0., .06, u) * (1. - .45 * u); soma = 0.;
   } else if (tipo == 1) { // fogo: amarelo no miolo, laranja, vermelho, e vira fumaça escura
     float n = rv2(p * 2.6 + s * 40. + vec2(0., -u * 2.)) * .6 + rv2(p * 6. + s * 80.) * .3, R = .6 + n * .5; if (r > R || rv2(p * 3. + s * 33.) < u * 1.5 - .55) discard; float q = r / R + u * 1.15 + (n - .4) * .7;
     c = q < .55 ? vec3(1., .93, .55) : q < .95 ? vec3(1., .58, .06) : q < 1.35 ? vec3(.86, .16, .015) : vec3(.10, .035, .04); a = vD.a; soma = q < 1.35 ? .35 : 0.; c *= q < .95 ? 1.25 : 1.;
@@ -62,6 +66,8 @@ export const PREMULT = { transparent: true, depthWrite: false, blending: T.Custo
 class Reserva { // linhas fixas, reescritas em roda
   constructor(geo, n, campos) { this.n = n; this.i = 0; this.a = 0; this.at = []; geo.instanceCount = n; for (const c of campos) { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); geo.setAttribute(c, b); this.at.push(b); } }
   linha() { const i = this.i; this.i = (i + 1) % this.n; this.a++; return i; }
+  // O futuro foi desfeito: some tudo que nasceu depois de `t`. nasce, real, vida: [atributo, posição]
+  esquecer(t, nasce, real, vida) { const N = this.at[nasce[0]].array, V = this.at[vida[0]], R = real && this.at[real[0]].array; let n = 0; for (let i = 0; i < this.n * 4; i += 4) if (N[i + nasce[1]] > t && !(R && R[i + real[1]] > .5) && V.array[i + vida[1]]) { V.array[i + vida[1]] = 0; n++; } if (n) { V.clearUpdateRanges(); V.needsUpdate = true; } if (n) this.a = this.n; }
   enviar() { if (!this.a) return; const m = Math.min(this.a, this.n), ini = (this.i - m + this.n) % this.n; for (const b of this.at) { b.clearUpdateRanges(); if (ini + m <= this.n) b.addUpdateRange(ini * 4, m * 4); else { b.addUpdateRange(ini * 4, (this.n - ini) * 4); b.addUpdateRange(0, (ini + m - this.n) * 4); } b.needsUpdate = true; } this.a = 0; }
 }
 const NADA = [0, 0, 0];
@@ -75,7 +81,7 @@ export function criarParticulas(cena, n = 1400) {
     e[i] = o.tam || .2; e[i + 1] = o.fim ?? e[i]; e[i + 2] = o.freio || 0; e[i + 3] = o.peso || 0; f[i] = tipo; f[i + 1] = o.semente ?? acaso(); f[i + 2] = o.chao ?? -1e4; f[i + 3] = o.real ? 1 : 0;
     g[i] = c[0]; g[i + 1] = c[1]; g[i + 2] = c[2]; g[i + 3] = o.soma ?? 1; h[i] = d[0]; h[i + 1] = d[1]; h[i + 2] = d[2]; h[i + 3] = o.op ?? 1;
   }
-  return { por, enviar() { for (const c of camadas) c.r.enviar(); }, limpar() { for (const c of camadas) { for (const b of c.r.at) { b.array.fill(0); b.clearUpdateRanges(); b.needsUpdate = true; } } }, descartar() { for (const c of camadas) { cena.remove(c.m); c.m.geometry.dispose(); } mat.dispose(); } };
+  return { por, enviar() { for (const c of camadas) c.r.enviar(); }, esquecer(t) { for (const c of camadas) c.r.esquecer(t, [0, 3], [3, 3], [1, 3]); }, limpar() { for (const c of camadas) { for (const b of c.r.at) { b.array.fill(0); b.clearUpdateRanges(); b.needsUpdate = true; } } }, descartar() { for (const c of camadas) { cena.remove(c.m); c.m.geometry.dispose(); } mat.dispose(); } };
 }
 
 // Fragmentos sólidos: voam, giram, batem no chão, quicam uma vez e param. Tudo é conta fechada no shader.
@@ -97,7 +103,7 @@ export function criarFragmentos(cena, tratar, n = 700) {
   const m = new T.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; cena.add(m);
   return {
     por(x, y, z, vx, vy, vz, tam, vida, chao, cor) { const i = r.linha() * 4, [a, b, c, d] = r.at.map(q => q.array); a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = U.uTp.value; b[i] = vx; b[i + 1] = vy; b[i + 2] = vz; b[i + 3] = vida; c[i] = tam; c[i + 1] = acaso(); c[i + 2] = chao + tam * .3; const k = rgb(cor), e = ao(.8, 1.12); d[i] = k[0] * e; d[i + 1] = k[1] * e; d[i + 2] = k[2] * e; d[i + 3] = acaso(); },
-    enviar() { r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
+    esquecer(t) { r.esquecer(t, [0, 3], null, [1, 3]); }, enviar() { r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
   };
 }
 
@@ -124,6 +130,6 @@ export function criarMarcas(cena, n = 160) {
     por(tipo, x, y, z, nx, ny, nz, tam, { vida = 40, cor = '#140a12', op = .9 } = {}) { const i = r.linha(), j = i * 4, [a, b, c, d] = r.at.map(q => q.array), k = rgb(cor); a[j] = x; a[j + 1] = y; a[j + 2] = z; a[j + 3] = U.uTp.value; b[j] = nx; b[j + 1] = ny; b[j + 2] = nz; c[j] = tam; c[j + 1] = vida; c[j + 2] = tipo; c[j + 3] = acaso(); d[j] = k[0]; d[j + 1] = k[1]; d[j + 2] = k[2]; d[j + 3] = op; donos[i] = ny > .7 ? null : [x - nx * .2, y - ny * .2, z - nz * .2]; },
     // A parede atrás sumiu? A marca some junto.
     conferir(solido) { for (let q = 0; q < 6; q++) { const i = ronda = (ronda + 1) % n, d = donos[i]; if (d && !solido(d[0], d[1], d[2])) { donos[i] = null; r.at[2].array[i * 4 + 1] = 0; r.at[2].clearUpdateRanges(); r.at[2].needsUpdate = true; } } },
-    enviar() { r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
+    esquecer(t) { r.esquecer(t, [0, 3], null, [2, 1]); }, enviar() { r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
   };
 }

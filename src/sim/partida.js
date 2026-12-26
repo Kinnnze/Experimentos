@@ -2,7 +2,7 @@
 import { TAU, RAIO, VIDA, sorteio, entre, escolher, limitar, distXZ } from './base.js';
 import { lei, ritmoDe, sabe } from './leis.js';
 import { sistemas, criarLutador, novoId, fato } from './mundo.js';
-import { alturaEm, solidoEm, superficieEm, SUP } from './voxel.js';
+import { alturaEm, solidoEm, superficieEm, SUP, lugarDe, posFora } from './voxel.js';
 import * as F from './fisica.js';
 import { STANDS, moduloDe, darStand, melhorar, rumo } from '../stands/comum.js';
 import { batizar } from '../ia/personalidade.js';
@@ -68,7 +68,7 @@ function usarItem(w, l, i, acao) {
   else { if (l.arma) largarArma(w, l); l.arma = { tipo: i.dados.arma, n: i.dados.n, rec: 0 }; }
 }
 function largarArma(w, l) { if (l.arma?.n > 0) criarItem(w, 'arma', soltar(w, l, 0.7), { arma: l.arma.tipo, n: l.arma.n }); l.arma = null; }
-const soltar = (w, l, d) => { const a = sorteio(w) * TAU, x = limitar(l.x + Math.sin(a) * d, 1, w.lado - 1), z = limitar(l.z + Math.cos(a) * d, 1, w.lado - 1); return solidoEm(w, x, l.y, z) ? { x: l.x, y: l.y, z: l.z } : { x, y: l.y, z }; };
+const soltar = (w, q, d) => { const l = posFora(w, q), a = sorteio(w) * TAU, x = limitar(l.x + Math.sin(a) * d, 1, w.lado - 1), z = limitar(l.z + Math.cos(a) * d, 1, w.lado - 1); return solidoEm(w, x, l.y, z) ? { x: l.x, y: l.y, z: l.z } : { x, y: l.y, z }; };
 const DE_ENCOSTAR = { despertar: 1, melhorar: 1, curar: 1, juntar: 1, pegar: 1 }; // o resto troca algo que a pessoa já tem: só com o botão
 function itens(w, dt) {
   const h = dt * ritmoDe(w, w.zona);
@@ -77,7 +77,7 @@ function itens(w, dt) {
     if (base > alturaEm(w, i.x, i.z) + 0.02 && !solidoEm(w, i.x, base - 0.05, i.z)) { i.vy -= 9.8 * h; i.y = Math.max(alturaEm(w, i.x, i.z) + 0.3, i.y + i.vy * h); } else i.vy = 0;
   }
   for (let k = 0; k < w.lutadores.length; k++) {
-    const l = w.lutadores[k]; if (!l.participa || l.morto || l.ritmo === 0) continue;
+    const l = w.lutadores[k]; if (!l.participa || l.morto || l.ritmo === 0 || lugarDe(w, l)) continue;
     const bt = !!(l.cmd.b.trocar || l.cmd.b.pegar || l.cmd.pegar), aperta = bt && !l.jaPegou; l.jaPegou = bt; if (!aperta && (w.tick + k) % 4) continue; let m = null, md = PEGA, ma = null;
     for (const i of w.itens) { const dx = i.x - l.x, dz = i.z - l.z; if (dx > md || dx < -md || dz > md || dz < -md) continue; const d = Math.hypot(dx, i.y - l.y, dz); if (d >= md) continue; const a = acaoDoItem(w, l, i); if (a) { m = i; md = d; ma = a; } }
     l.oferta = m ? { item: m.id, tipo: m.tipo, acao: ma } : null;
@@ -117,7 +117,7 @@ function zona(w, dt) {
   dano(w, dt);
 }
 function avisarZona(w) { const Z = w.zona; Z.falta = Z.total = ETAPAS[Z.fase][0]; Z.fecha = false; Z.alvo = novoAlvo(w, Z, Z.fase); Z.dano = ETAPAS[Math.max(0, Z.fase - 1)][3]; fato(w, 'zonaAviso', { x: Z.alvo.x, y: 0, z: Z.alvo.z, r: Z.alvo.r, fase: Z.fase, falta: Z.falta }); }
-export const foraDaZona = (w, l) => Math.hypot(l.x - w.zona.x, l.z - w.zona.z) - w.zona.r;
+export const foraDaZona = (w, l) => { const p = posFora(w, l); return Math.hypot(p.x - w.zona.x, p.z - w.zona.z) - w.zona.r; };
 function dano(w, dt) {
   const Z = w.zona; if (!(Z.dano > 0)) return;
   for (const l of w.lutadores) {

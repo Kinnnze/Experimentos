@@ -2,7 +2,7 @@
 import { sorteio, limitar, TAU } from '../sim/base.js';
 import { consciente } from '../sim/leis.js';
 import { sistemas, comandoVazio, porId } from '../sim/mundo.js';
-import { raio } from '../sim/voxel.js';
+import { raio, noLugar } from '../sim/voxel.js';
 import { moduloDe } from '../stands/comum.js';
 import { nivelDe, pesosDe, NIVEIS, PESOS } from './parametros.js';
 import { novaPersona } from './personalidade.js';
@@ -27,7 +27,7 @@ function pensarFundo(w, l) {
   if (ia.combo) seguirCombo(w, l, ctx); if (!ia.combo && !(l.tonto > 0)) { if (a || am.length || o.k === 'fugir' || ia.n % 4 === 0) decidir(w, l, ctx); if (ia.combo) seguirCombo(w, l, ctx); }
   if (ia.obj) planejar(w, l, ctx); if (o.k === 'luta' && a?.visto && a.dist < 9 && sorteio(w) < P.pulo / nivelDe(l).hz) ia.pular = w.t + 0.08;
   // o que a mira erra: treme mais quando o alvo acabou de aparecer ou cruza rápido
-  const N = nivelDe(l), foco = a ? a.foco : 1, s = N.piso + N.erro * Math.exp(-foco / N.foco) * (a ? 0.6 + 0.4 * Math.min(2, Math.hypot(a.vx, a.vz) / 5) : 0.3), g = () => (sorteio(w) + sorteio(w) + sorteio(w) - 1.5) * 1.15; ia.ex = ia.ex * 0.65 + g() * s * 0.76; ia.ey = ia.ey * 0.65 + g() * s * 0.5;
+  const N = nivelDe(l), foco = a ? a.foco : 1, cruza = a ? Math.abs(a.vx * (a.z - l.z) - a.vz * (a.x - l.x)) / Math.max(1, a.dist) : 0, s = N.piso * (1 + 0.35 * Math.min(12, cruza)) + N.erro * Math.exp(-foco / N.foco) * (a ? 0.7 + cruza * 0.08 : 0.3), g = () => (sorteio(w) + sorteio(w) + sorteio(w) - 1.5) * 1.15; ia.ex = ia.ex * 0.65 + g() * s * 0.76; ia.ey = ia.ey * 0.65 + g() * s * 0.5;
   // decidiu que o Stand atual não serve: passa a aceitar outra flecha
   if (l.stand && ia.n % 40 === 0) { const sofreu = ia.dorTotal || 0, fez = Object.values(ia.sei).reduce((q, s) => q + s.fiz[0] + s.fiz[1] + s.fiz[2], 0); ia.descontente = sofreu > 80 && fez < sofreu * 0.25 && ia.persona.cobica > 0.4; }
 }
@@ -73,7 +73,7 @@ function reagirAoSalto(w, l) { // varrer em volta, começando pelas costas, e sa
 // O mundo voltou e a memória ficou: os relógios dela são acertados, e o que se tentou por último perde a graça.
 function rebobinar(w, l) {
   const ia = l.ia, d = ia.ultT - w.t; ia.prox = w.t + sorteio(w) * 0.1; for (const k of ['pT', 'ladoT', 'ferido', 'pegando', 'espreitou', 'salto']) if (ia[k] !== undefined) ia[k] -= d; for (const id in ia.mem) { const m = ia.mem[id]; m.t = Math.min(m.t - d, w.t); m.visto = false; m.nota = w.t + reacao(w, l) * 1.6; m.foco = 0; m.prep = null; m.luta -= d; }
-  for (const id in ia.sei) for (const b in ia.sei[id].usos) if (ia.sei[id].usos[b] > w.t) delete ia.sei[id].usos[b]; for (const id in ia.amigos) ia.amigos[id] -= d; for (const s of ia.sons) s.t -= d; ia.fila = []; ia.vi = {}; ia.esq = ia.virar = ia.combo = ia.ap = ia.rota = ia.andar = ia.abrigo = ia.fora = ia.desconfia = null; ia.pular = 0; ia.pegar = 0; ia.obj = null; ia.usei = {}; ia.comboT = {}; ia.naoDa = {}; ia.larga = {}; ia.jaEsq = {}; ia.tabu = {}; if (ia.ultimoBotao && nivelDe(l).leitura > 0.4) ia.tabu[ia.ultimoBotao] = w.t + 5;
+  for (const id in ia.sei) for (const b in ia.sei[id].usos) if (ia.sei[id].usos[b] > w.t) delete ia.sei[id].usos[b]; for (const id in ia.amigos) ia.amigos[id] -= d; for (const s of ia.sons) s.t -= d; ia.fila = []; ia.vi = {}; ia.esq = ia.virar = ia.combo = ia.ap = ia.rota = ia.andar = ia.emb = ia.abrigo = ia.fora = ia.desconfia = null; ia.pular = 0; ia.pegar = 0; ia.embT = 0; ia.obj = null; ia.usei = {}; ia.comboT = {}; ia.naoDa = {}; ia.larga = {}; ia.jaEsq = {}; ia.tabu = {}; if (ia.ultimoBotao && nivelDe(l).leitura > 0.4) ia.tabu[ia.ultimoBotao] = w.t + 5;
 }
 
 export function pensar(w, dt) {
@@ -83,8 +83,8 @@ export function pensar(w, dt) {
     if (l.ritmo === 0 || !consciente(w, l)) { ia.fora ||= { t: w.t, x: l.x, z: l.z, vida: l.vida }; continue; } if (ia.fora) acordar(w, l); if (ia.desconfia) reagirAoSalto(w, l);
     entender(w, l); if (ia.fila.length === 0 && ia.dorCega) ia.dorCega = 0;
     const N = nivelDe(l), longe = eu && !eu.morto ? Math.hypot(eu.x - l.x, eu.z - l.z) > 130 : false, calmo = !ia.alvo && !(w.t - (ia.ferido ?? -99) < 5);
-    if (w.t >= ia.prox) { pensarFundo(w, l); ia.prox = w.t + (calmo ? longe ? 2.6 : 1.7 : longe ? 1.35 : 1) / N.hz * (0.85 + sorteio(w) * 0.3); }
-    if (ia.ap && ia.combo && !ia.ap.on && false) soltarBotao(l); if ((w.tick + i) % (calmo ? 8 : 5) === 0 || ia.esq && ia.mv && ia.mv.x !== ia.esq.x && w.t < ia.esq.ate) andar(w, l); destravar(w, l);
+    if (w.t >= ia.prox) { noLugar(w, l, () => pensarFundo(w, l)); ia.prox = w.t + (calmo ? longe ? 2.6 : 1.7 : longe ? 1.35 : 1) / N.hz * (0.85 + sorteio(w) * 0.3); }
+    if (ia.ap && ia.combo && !ia.ap.on && false) soltarBotao(l); if ((w.tick + i) % (calmo ? 8 : 5) === 0 || ia.esq && ia.mv && ia.mv.x !== ia.esq.x && w.t < ia.esq.ate) noLugar(w, l, () => andar(w, l)); noLugar(w, l, () => destravar(w, l));
     const alinhado = apontar(w, l, dt), c = l.cmd, mv = l.tonto > 0 ? null : ia.mv, passo = ia.obj?.k === 'luta' ? N.passoLuta : 1; c.mx = mv ? mv.x * passo : 0; c.mz = mv ? mv.z * passo : 0; c.corre = !!(mv && (ia.corre || ia.esq && w.t < ia.esq.ate)); c.pulo = !!(l.chao && (mv?.pulo || w.t < (ia.pular || 0))) || !l.chao && c.pulo && l.vy > 1; if (mv?.pulo && !l.chao) mv.pulo = false;
     mexerBotoes(w, l, alinhado); if (w.t < (ia.pegar || 0)) { const it = ia.obj?.k === 'item' ? ia.obj : null; if (it && (it.acao !== 'trocar' || ia.descontente)) c.b.pegar = true; }
   }

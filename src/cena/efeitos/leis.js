@@ -25,9 +25,9 @@ export function tratar(mat, { livre: dado, fura = false, vulto = null } = {}) {
       ${vulto ? 'if (uVulto > .5 && pontos(gl_FragCoord.xy) > .42) discard;' : ''}`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
       { vec3 c = gl_FragColor.rgb; ${vulto ? 'if (uVulto > .5) c = vec3(.012, .010, .03) + .03 * dot(c, vec3(.33));' : ''}
-        c += luzes(diffuseColor.rgb, vMundoE, normalize(cross(dFdx(vMundoE), dFdy(vMundoE))));
+        vec3 lz = luzes(diffuseColor.rgb, vMundoE, normalize(cross(dFdx(vMundoE), dFdy(vMundoE)))); c += lz * (1. - uEscuro);
         ${dado ? '' : 'if (uDominio.w > 0.) { vec3 dm = dirDe(vMundoE); float pe = length(vMundoE.xz - uAlvo.xz), on = exp(-pe * .55) * smoothstep(.8, 1., sin(pe * 9. - uT * 3.)) * step(vMundoE.y, uAlvo.y); c = dominioV(dm, normalize(uAlvo - cameraPosition)) + vec3(.25, .55, 1.) * on * .35; } else'} c = nevoa(c, vMundoE);
-        gl_FragColor.rgb = leis2(c, vMundoE, uLivre, ${corpo}.); }`)
+        gl_FragColor.rgb = leis2(c, vMundoE, uLivre, ${corpo}.) + lz * uEscuro${dado ? '' : ' + (uDominio.w > 0. ? vec3(0.) : valas(vMundoE))'}; }`)
       .replace('#include <fog_fragment>', '');
   };
   mat.customProgramCacheKey = () => chaveAntes + '|ef' + R + (vulto ? 'v' : '') + (basico ? 'b' : '') + corpo + (dado ? 'd' : ''); mat.needsUpdate = true; return mat;

@@ -46,7 +46,7 @@ export function objetivo(w, l, a, ameacas, ctx) {
   if (a) {
     const fugindo = ia.obj?.k === 'fugir', lim = (fugindo ? P.volta : P.recuo) - (p.cora - 0.5) * 0.22; const podeFinal = a.vida < 20 && a.dist < 8 && a.visto;
     const naFrente = a.dist < 5 && a.visto && !l.stand; if (vant < lim && (vida < 0.62 || !l.stand && (a.stand || ia.sei[a.id]?.vulto)) && !podeFinal && a.idade < 7 && (w.partida.restam > 2 || vida < 0.4) && !(a.dist < 2.2 && a.vida < l.vida)) põe('fugir', 1.02 + (lim - vant), { id: a.id, corre: true });
-    const cedo = limitar((w.partida.restam - 5) / 18, 0, 1), calma = ferido < 5 || (ia.rancor[a.id] || 0) > 15 ? 0 : cedo * (1.3 - p.agro); // no começo poucos procuram briga: primeiro se armar
+    const cedo = limitar((w.partida.restam - 3) / 12, 0, 1), calma = ferido < 5 || (ia.rancor[a.id] || 0) > 15 ? 0 : cedo * (1.3 - p.agro); // no começo poucos procuram briga: primeiro se armar
     const raio = l.stand ? 46 - 20 * calma : 14, chama = l.stand ? 0.52 + p.agro * 0.22 : naFrente ? 0.5 : 0.18; if (a.dist < raio && a.idade < 5) põe('luta', chama + (ferido < 4 ? 0.3 : 0) - 0.5 * calma * Math.min(1, a.dist / 14) + (a.visto ? 0.1 : 0) - a.dist / 220 + (vant - 0.5) * 0.5 + (w.partida.restam <= 3 ? 0.4 : 0), { id: a.id });
     else if (l.stand) põe('cacar', 0.28 - 0.26 * calma + p.agro * 0.25 + (a.luta ? p.astucia * 0.2 : 0) + (vant - 0.5) * 0.3 - a.idade * 0.02 + (w.partida.restam <= 4 ? 0.35 : 0), { id: a.id, p: { x: a.x, y: a.y, z: a.z }, corre: a.dist > 40 });
   }
@@ -60,7 +60,7 @@ export function objetivo(w, l, a, ameacas, ctx) {
   if (l.stand && p.paciente > 0.55 && !a && ia.sons.length && w.t > (ia.espreitou ?? -99) + 40) põe('espreitar', 0.24 + p.paciente * 0.2, { ate: w.t + 9 });
   if (vida < 0.55 && ferido > 3 && (!a || a.idade > 3)) põe('descansar', 0.62 - vida * 0.5, {}); põe('vagar', l.stand ? 0.2 : 0.42, {});
   let m = L[0]; for (const o of L) if (o.v > m.v) m = o; const velho = ia.obj;
-  if (velho && velho.k === m.k && (velho.id ?? null) === (m.id ?? null)) { Object.assign(velho, m, { ate: velho.ate ?? m.ate, p: m.p || velho.p }); if (velho.ate && w.t > velho.ate) { if (velho.k === 'espreitar') ia.espreitou = w.t; ia.obj = null; } } else { ia.obj = m; ia.obj.desde = w.t; if (m.k !== 'luta' || velho?.k !== 'cacar') ia.rota = null; }
+  if (velho && velho.k === m.k && (velho.id ?? null) === (m.id ?? null)) { Object.assign(velho, m, { ate: velho.ate ?? m.ate, p: m.p || velho.p }); if (velho.ate && w.t > velho.ate) { if (velho.k === 'espreitar') ia.espreitou = w.t; ia.obj = null; } } else { ia.obj = m; ia.obj.desde = w.t; if (m.k !== 'luta' || velho?.k !== 'cacar') ia.rota = null; ia.emb = null; }
   return ia.obj || (ia.obj = { k: 'vagar', v: 0.1, desde: w.t });
 }
 
@@ -101,19 +101,20 @@ export function moverNaLuta(w, l, ctx) {
   const s = ia.sei[a.id]; if (s && N.leitura > 0.5) { const t = s.dor[0] + s.dor[1] + s.dor[2]; if (t > 25 && ma > 3) { const pior = s.dor[0] > s.dor[1] ? 0 : 1; if (s.dor[pior] > t * 0.6 && s.dor[pior] > s.fiz[pior] * 1.3) { if (pior === 0) mi = Math.max(mi, Math.min(ma, 5)); else ma = Math.max(mi + 1, Math.min(ma, 5)); } } }
   const forte = Object.values(a.recarga).some(t => t > 1.2), aberto = a.tonto > 0 || a.preparo && a.preparoT > 0.25 && a.dist < 8 || a.costas || forte && N.leitura > 0.5, [oi, oa] = distanciaDoOutro(a.stand);
   if (aberto) { ma = Math.max(mi + 0.3, mi + (ma - mi) * (1 - P.colar)); } // hora de encurtar
-  if (w.t > (ia.ladoT ?? 0)) { ia.lado = sorteio(w) < 0.62 ? -(ia.lado || 1) : ia.lado || 1; ia.ladoT = w.t + P.troca * (0.5 + sorteio(w)); }
+  if (w.t > (ia.ladoT ?? 0)) { ia.lado = sorteio(w) < 0.62 ? -(ia.lado || 1) : ia.lado || 1; const atira = N.leitura > 0.4 && (a.arma || distanciaDoOutro(a.stand)[1] > 6) && a.dist > 4; ia.ladoT = w.t + P.troca * (0.5 + sorteio(w)) * (atira ? 0.5 : 1); } // contra quem atira, mudar de lado mais vezes
   let ang, forcaR = 0; const an = ia.andar && w.t < ia.andar.ate ? ia.andar.k : null, lado = ia.lado || 1;
   if (an && typeof an === 'object') { ang = Math.atan2(an.x - l.x, an.z - l.z); if (Math.hypot(an.x - l.x, an.z - l.z) < 0.5) return { parado: true }; }
   else if (an === 'parado') return { parado: true }; else if (an === 'perto') ang = d < 0.95 ? fr + 1.4 * lado : fr; else if (an === 'longe' || an === 'tras') ang = fr + Math.PI + 0.25 * lado; else if (an === 'lado') ang = fr + 1.45 * lado; else if (an === 'costas') { const o = a.olhar, x = a.x - Math.sin(o) * 1.3, z = a.z - Math.cos(o) * 1.3; ang = Math.atan2(x - l.x, z - l.z); if (Math.hypot(x - l.x, z - l.z) < 0.6) return { parado: true }; }
+  else if (ia.ap && ia.ap.modo === 'segurar' && ma < 2.4 && (!ia.ap.mira || ia.ap.mira.id === a.id) && a.dist < 5) { if (d < 0.95) return { parado: true }; ang = fr; } // batendo: ir junto com o alvo
   else if (a.preparo && !aberto && N.leitura > 0.6 && d < oa + 5 && a.preparoT < 0.6) ang = fr + Math.PI - 0.5 * lado;
-  else if (d > ma) { const longe = Math.min(1, (d - ma) / 8), naMiraDele = a.stand && oa > ma + 3 && !aberto; ang = fr + lado * (longe * 0.35 + (naMiraDele ? 0.35 : 0.1)) * P.lateral; forcaR = 1; }
+  else if (d > ma) { const longe = Math.min(1, (d - ma) / 8), naMiraDele = a.stand && oa > ma + 3 && !aberto; ang = fr + lado * (longe * 0.35 + (naMiraDele ? 0.6 : 0.1)) * P.lateral; forcaR = 1; }
   else if (d < mi) ang = fr + Math.PI + 0.45 * lado; else ang = fr + lado * (Math.PI / 2 - (d - (mi + ma) / 2) / Math.max(0.6, ma - mi) * 0.9);
   // preferências que mudam a direção sem mandar sozinhas: um vetor somado e a distância preferida do outro. Dado puro: vai nas fotos.
   let gx = 0, gz = 0; if (a.parede < 5 && ma < 4) { gx += P.parede * 0.3 * dx / d; gz += P.parede * 0.3 * dz / d; }
   for (const o of ctx.inimigos) if (o.id !== a.id && o.dist < 14) { const q = Math.hypot(o.x - l.x, o.z - l.z) || 1; gx -= 0.35 * (o.x - l.x) / q; gz -= 0.35 * (o.z - l.z) / q; }
   for (const m of ctx.ameacas) if (m.area && m.t < 1) { const q = Math.hypot(m.x - l.x, m.z - l.z) || 1; gx -= 0.9 * (m.x - l.x) / q; gz -= 0.9 * (m.z - l.z) / q; }
   const resp = a.stand && !aberto && (oa < mi || oi > ma) ? [a.x, a.z, oi, oa, P.respeito * 0.5] : null, nota = { gx, gz, resp };
-  return { ang, nota, corre: d > ma + 1.5 || d < mi || aberto || !!an, forcaR };
+  return { ang, nota, corre: N.leitura > 0.4 || d > ma + 1.5 || d < mi, forcaR };
 }
 export const notaDe = (w, l, n) => (x, z) => { // quanto vale andar para (x, z)
   let v = x * n.gx + z * n.gz; const X = l.x + x * 2.5, Z = l.z + z * 2.5; if (!dentro(w, X, Z, 1)) v -= 1.2; if (n.resp) { const [ax, az, oi, oa, p] = n.resp, nd = Math.hypot(ax - X, az - Z); if (nd > oi && nd < oa) v -= p; } return v;
@@ -133,6 +134,9 @@ export function esquivar(w, l, ameacas) {
 export function planejar(w, l, ctx) {
   const ia = l.ia, o = ia.obj, a = ctx.alvo; ia.quer = null; ia.corre = !!o.corre; ia.parado = false;
   if (o.k === 'luta' && a) {
+    // braço curto contra quem atira de longe, em campo aberto: sumir atrás de algo e esperar a esquina
+    const N = nivelDe(l), [oi, oa] = distanciaDoOutro(a.stand); if (!ia.emb && N.leitura > 0.4 && a.visto && a.dist > 10 && (oa > 6 && oi > 3 || a.arma === 'revolver') && !(a.tonto > 0) && !(w.t < ia.embT) && !ia.combo && distanciaDe(w, l, ctx)[1] < 2.6) { ia.embT = w.t + 3; const q = cobertura(w, l, a); if (q) { ia.emb = { ...q, ate: w.t + 6.5 }; ia.embT = w.t + 13; } }
+    if (ia.emb) { if (w.t > ia.emb.ate || a.dist < 6.5 || ctx.dist > 40) ia.emb = null; else { if (distXZ(l, ia.emb) < 0.9) { ia.parado = true; ia.virar ||= { x: a.x, z: a.z, ate: w.t + 0.5 }; } else { irPara(w, l, ia.emb); ia.corre = true; } if (a.idade > 4) ia.mem[a.id].t = w.t - 4; return; } }
     if (a.visto || a.idade < 0.5 && a.dist < 6) { const q = moverNaLuta(w, l, ctx); ia.rota = null; if (q.parado) ia.parado = true; else { ia.quer = q; ia.corre = q.corre; } if (Math.abs(a.y - l.y) > 2.6 && a.dist > distanciaDe(w, l, ctx)[1]) { ia.quer = null; irPara(w, l, a); } }
     else { const [, ma] = distanciaDe(w, l, ctx); if (ia.persona.paciente > 0.7 && a.idade > 1.5 && a.idade < 4 && ma < 4) ia.parado = true; else { irPara(w, l, a); ia.corre = a.dist > 6; } } // atrás da parede: ir até a última posição
     if (a.idade > 4.5 || !a.visto && a.dist < 2) { ia.mem[a.id].t -= 3; } return;

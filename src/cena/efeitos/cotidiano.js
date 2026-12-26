@@ -20,8 +20,9 @@ export function criarCotidiano({ part, frag, marcas, letras, cor }) {
     },
     explosao(w, e, d) {
       const R = limitar(Math.cbrt((e.E || 2e4) / 2e4), .3, 4), n = d > 60 ? 6 : 15; part.por(P.brilho, e.x, e.y, e.z, { vida: .28, tam: R * 4.6, cor: '#ffd27a' });
-      for (let i = 0; i < n; i++) { const a = acaso() * 6.28, u = ao(-.25, 1), c = Math.sqrt(1 - u * u), v = R * ao(3, 9); part.por(P.fogo, e.x, e.y, e.z, { v: [Math.cos(a) * c * v, u * v * .8, Math.sin(a) * c * v], vida: ao(.45, .95), tam: R * .45, fim: R * ao(.9, 1.5), freio: 4.5, peso: -2 }); }
-      for (let i = 0; i < n; i++) { const a = acaso() * 6.28, v = R * ao(2, 7); part.por(P.fumaca, e.x, e.y + .2, e.z, { v: [Math.cos(a) * v, ao(1, 4) * R, Math.sin(a) * v], vida: ao(1.4, 3), tam: R * .5, fim: R * ao(1.4, 2.4), freio: 2.6, peso: -.7, cor: '#6d6470', cor2: '#37303e', op: .92, t: undefined }); }
+      for (let i = 0; i < n; i++) { const a = acaso() * 6.28, u = ao(-.25, 1), c = Math.sqrt(1 - u * u), v = R * ao(3, 9); part.por(P.fogo, e.x, e.y, e.z, { v: [Math.cos(a) * c * v, u * v * .8, Math.sin(a) * c * v], vida: ao(.35, .7), tam: R * .4, fim: R * ao(.7, 1.15), freio: 4.5, peso: -2.5 }); }
+      // a fumaça sobe num pé e abre em coroa; em menos de um segundo já se vê através dela
+      for (let i = 0; i < n; i++) { const a = acaso() * 6.28, pe = i % 3 === 0, v = R * (pe ? ao(.2, 1.2) : ao(3.5, 7.5)); part.por(P.fumaca, e.x, e.y + .2, e.z, { v: [Math.cos(a) * v, (pe ? ao(5, 9) : ao(.6, 3)) * R, Math.sin(a) * v], vida: ao(.55, 1.05), tam: R * .28, fim: R * ao(.55, .95), freio: 3.4, peso: -1.6, cor: '#e9dfd4', cor2: '#8d7f93', op: .86, soma: 2 }); }
       faiscas(e.x, e.y, e.z, n, 11 * Math.sqrt(R), '#ffcf66', .9); part.por(P.anel, e.x, alturaEm(w, e.x, e.z) + .12, e.z, { v: [0, 1, 0], vida: .5, tam: .4, fim: R * 5.5, cor: '#ffe6c0' }); const h = alturaEm(w, e.x, e.z); if (e.y - h < R * 1.5) marcas.por(MARCA.queima, e.x, h, e.z, 0, 1, 0, R * 1.5);
       if (R > 1.4) letras.escrever('ドゴオオン', e.x, e.y + R, e.z, { tam: limitar(R * .55, .35, 1.5), cor: '#ffcf33', vida: 1, sobe: .8 });
     },

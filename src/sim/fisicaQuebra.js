@@ -2,7 +2,7 @@
 import { VOX, TAU, limitar, sorteio } from './base.js';
 import { podeTocar, mesmaCamada, distReal } from './leis.js';
 import { MAT, M } from './materiais.js';
-import { alturaEm, superficieEm, perto, mexerBloco, tirarBlocos, mexerAltura, mexerProp, abalar, raio, solidoEm, SUP } from './voxel.js';
+import { alturaEm, superficieEm, perto, mexerBloco, tirarBlocos, mexerAltura, mexerProp, abalar, raio, solidoEm, SUP, aqui, noLugar } from './voxel.js';
 import { fato, vivos } from './mundo.js';
 import { ferir, empurrar, empurrarEm, criarCaixa, criarCaco, tirarCorpo, esferaRigido, matriz, RB, Q } from './fisicaBase.js';
 
@@ -67,7 +67,7 @@ export const PROPS = {
 export const medidasProp = p => { const t = PROPS[p.tipo] || PROPS.padrao, k = p.escala || 1, cx = p.caixa || t.caixa; return { h: (p.h ?? t.h) * k, r: (p.r ?? t.r) * k, m: p.m ?? t.m * k * k * k, E: p.E ?? t.E * k * k, copa: (p.copa ?? t.copa ?? 0) * k, caixa: cx && cx.map(v => v * k) }; };
 const grades = new WeakMap(); // índice das posições, que nunca mudam; quem está de pé é `vivo`
 export function propsPerto(w, x, z, r, f) {
-  const L = w.props; if (!L.length) return; let G = grades.get(L); if (!G || G.n !== L.length) { G = { n: L.length, c: new Map() }; for (let i = 0; i < L.length; i++) { const k = Math.floor(L[i].z / 8) * 4096 + Math.floor(L[i].x / 8), l = G.c.get(k); if (l) l.push(i); else G.c.set(k, [i]); } grades.set(L, G); }
+  const L = w.props; if (!L.length || aqui()) return; let G = grades.get(L); if (!G || G.n !== L.length) { G = { n: L.length, c: new Map() }; for (let i = 0; i < L.length; i++) { const k = Math.floor(L[i].z / 8) * 4096 + Math.floor(L[i].x / 8), l = G.c.get(k); if (l) l.push(i); else G.c.set(k, [i]); } grades.set(L, G); }
   for (let j = Math.floor((z - r - 1) / 8); j <= Math.floor((z + r + 1) / 8); j++) for (let i = Math.floor((x - r - 1) / 8); i <= Math.floor((x + r + 1) / 8); i++) { const l = G.c.get(j * 4096 + i); if (l) for (const k of l) { const p = L[k]; if (p.vivo !== false && Math.abs(p.x - x) < r + 1 && Math.abs(p.z - z) < r + 1) f(p, k); } }
 }
 // Arranca um prop do chão: vira corpo com o impulso que sobrou, aplicado na altura da batida.
@@ -82,7 +82,7 @@ export function baterProp(w, i, E, dx, dy, dz, y, autor) { const t = medidasProp
 
 // ---------- chão ----------
 export function cratera(w, x, z, E, autor) {
-  if (superficieEm(w, x, z) === SUP.agua) return 0; const R = limitar(.3 * Math.cbrt(E / 1000), .9, 7), n = w.terreno.n, c = alturaEm(w, x, z), fundo = R * .4;
+  if (aqui() || superficieEm(w, x, z) === SUP.agua) return 0; const R = limitar(.3 * Math.cbrt(E / 1000), .9, 7), n = w.terreno.n, c = alturaEm(w, x, z), fundo = R * .4;
   for (let j = Math.max(1, Math.ceil(z - R)); j <= Math.min(n - 2, z + R); j++) for (let i = Math.max(1, Math.ceil(x - R)); i <= Math.min(n - 2, x + R); i++) { const d = Math.hypot(i - x, j - z); if (d < R) { const k = j * n + i, a = w.terreno.alt[k]; if (a > -9) mexerAltura(w, k, Math.max(-9, a - fundo * (1 - (d / R) ** 2)), SUP.cratera); } }
   perto(w, x, z, R, e => { if (e.y < c + 1) abalar(w, e, autor); }); acordarPerto(w, x, z, R); fato(w, 'cratera', { x, y: c, z, R }); return R;
 }
@@ -91,9 +91,11 @@ export function acordarPerto(w, x, z, R) { for (const c of w.corpos) if (c.parad
 // ---------- explosão ----------
 // E joules num ponto. Parte vai em raios que gastam energia quebrando o que atravessam; parte empurra e fere quem está à vista.
 // info: { autor, tipo, camada, stand: true (atinge também o corpo dos Stands) }
-export function explodir(w, x, y, z, E, info = {}) {
+const camadaDe = (w, info, autor) => ({ camada: info.fonte?.camada ?? info.camada ?? w.lutadores.find(l => l.id === pessoa(autor))?.camada ?? aqui()?.id });
+export const explodir = (w, x, y, z, E, info = {}) => noLugar(w, camadaDe(w, info, info.autor), () => explodirAqui(w, x, y, z, E, info));
+function explodirAqui(w, x, y, z, E, info) {
   const autor = pessoa(info.autor), R = Math.min(14, Math.sqrt(E * 0.25 / (4 * Math.PI * 300))), tipo = info.tipo || 'explosao', dentro = solidoEm(w, x, y, z), todos = [...vivos(w), ...w.corpos], golpes = [], origem = { x, y, z };
-  const fonte = info.fonte || { tipo: 'explosao', dono: autor, x, y, z, vx: 0, vy: 0, vz: 0, r: .3, m: 1, camada: info.camada ?? w.lutadores.find(l => l.id === autor)?.camada };
+  const fonte = info.fonte || { tipo: 'explosao', dono: autor, x, y, z, vx: 0, vy: 0, vz: 0, r: .3, m: 1, camada: aqui()?.id ?? info.camada ?? w.lutadores.find(l => l.id === autor)?.camada };
   if (info.stand) for (const l of w.lutadores) if (l.s && l.s.fora > .5 && !l.morto) { l.s.tipo = 'stand'; l.s.dono = l.id; todos.push(l.s); }
   for (const o of todos) { // primeiro quem sente, com as paredes ainda de pé: atrás delas chega pouco
     if (!mesmaCamada(fonte, o)) continue; const dx = o.x - x, dy = o.y - y, dz = o.z - z, D = Math.hypot(dx, dy, dz) || 1e-6, d = Math.max(.6, distReal(w, fonte, o)), e = E * .3 * Math.min(1, o.r * o.r / (4 * d * d)); if (!(e >= 20)) continue;
@@ -123,10 +125,11 @@ export function explodir(w, x, y, z, E, info = {}) {
 // ---------- golpe ----------
 // Uma cápsula sai de `o` na direção `d` (unitária). O que ela encontra primeiro fica com a maior parte da energia; o resto segue.
 // info: { tipo, stand|deStand (acerta Stands e rebate tiros), impulso: multiplica o empurrão, sobe, ignora: [ids], blocos: false, giro3 }. Devolve { alvos: [{ id, E, dono? }], blocos, resto }.
-export function socar(w, autor, o, d, alcance, R, E, info = {}) {
+export const socar = (w, autor, o, d, alcance, R, E, info = {}) => noLugar(w, camadaDe(w, info, autor), () => socarAqui(w, autor, o, d, alcance, R, E, info));
+function socarAqui(w, autor, o, d, alcance, R, E, info) {
   const quem = pessoa(autor), eu = w.lutadores.find(l => l.id === quem), L = [], tipo = info.tipo || 'soco', deStand = !!(info.stand || info.deStand), fora = info.ignora || [], res = { alvos: [], blocos: 0, resto: E }, origem = { x: o.x, y: o.y, z: o.z };
   const fonte = info.fonte || (deStand && eu?.s) || eu || { tipo: 'golpe', dono: quem, x: o.x, y: o.y, z: o.z, vx: 0, vy: 0, vz: 0, r: R, m: 1 }; if (eu && fonte === eu.s) { fonte.tipo = 'stand'; fonte.dono = eu.id; }
-  const camada = { camada: fonte.camada ?? eu?.camada }, ponta = { ...camada, tipo: 'golpe', dono: quem, x: o.x, y: o.y, z: o.z };
+  const camada = { camada: aqui()?.id ?? fonte.camada ?? eu?.camada }, ponta = { ...camada, tipo: 'golpe', dono: quem, x: o.x, y: o.y, z: o.z };
   const eixo = (x, y, z) => { const t = limitar((x - o.x) * d.x + (y - o.y) * d.y + (z - o.z) * d.z, 0, alcance); return [t, Math.hypot(x - o.x - d.x * t, y - o.y - d.y * t, z - o.z - d.z * t)]; };
   const chega = q => mesmaCamada(camada, q) && distReal(w, ponta, q) < alcance + R + q.r + .01; // espaço esticado: o punho não alcança
   for (const l of w.lutadores) {
@@ -166,8 +169,9 @@ export function girarLutador(l, v) { const a = l.giro3 ||= { x: 0, y: 0, z: 0 };
 // ---------- apagar ----------
 // Some com a matéria dentro da esfera, sem estilhaço: blocos, chão, props, corpos e tiros. Lutadores são só devolvidos: quem chamou decide.
 // info: { autor, chao: false para poupar o chão }. Devolve { n: bloquinhos, massa, dentro: [ids de lutadores] }.
-export function apagarEsfera(w, x, y, z, r, info = {}) {
-  const autor = pessoa(info.autor), cam = { camada: info.camada ?? w.lutadores.find(l => l.id === autor)?.camada }; let n = 0, massa = 0; const conta = (e, L) => { for (const i of L) massa += MAT[e.mat[i] & 15].massa; n += L.length; tirarBlocos(w, e, L, autor); };
+export const apagarEsfera = (w, x, y, z, r, info = {}) => noLugar(w, camadaDe(w, info, info.autor), () => apagarAqui(w, x, y, z, r, info));
+function apagarAqui(w, x, y, z, r, info) {
+  const autor = pessoa(info.autor), cam = { camada: aqui()?.id ?? info.camada ?? w.lutadores.find(l => l.id === autor)?.camada }; let n = 0, massa = 0; const conta = (e, L) => { for (const i of L) massa += MAT[e.mat[i] & 15].massa; n += L.length; tirarBlocos(w, e, L, autor); };
   perto(w, x, z, r, e => { if (y + r < e.y || y - r > e.y + e.ny * VOX) return; const L = dentroDaEsfera(e, x - e.x, y - e.y, z - e.z, r); if (L.length) conta(e, L); });
   for (const c of w.corpos.slice()) {
     if (!mesmaCamada(cam, c)) continue; const d = Math.hypot(c.x - x, c.y - y, c.z - z); if (d > r + (c.rb || c.r)) continue;
@@ -175,7 +179,7 @@ export function apagarEsfera(w, x, y, z, r, info = {}) {
   }
   w.tiros = w.tiros.filter(t => t.dono === autor || !mesmaCamada(cam, t) || Math.hypot(t.x - x, t.y - y, t.z - z) >= r);
   propsPerto(w, x, z, r, (p, i) => { const h = medidasProp(p).h; if (Math.hypot(p.x - x, limitar(y, p.y, p.y + h) - y, p.z - z) < r) mexerProp(w, i, false); });
-  if (info.chao !== false) {
+  if (info.chao !== false && !aqui()) {
     const N = w.terreno.n, alt = w.terreno.alt; let mexeu = false;
     for (let j = Math.max(1, Math.ceil(z - r)); j <= Math.min(N - 2, z + r); j++) for (let i = Math.max(1, Math.ceil(x - r)); i <= Math.min(N - 2, x + r); i++) { const q = r * r - (i - x) ** 2 - (j - z) ** 2; if (q <= 0) continue; const s = Math.sqrt(q), k = j * N + i, v = Math.max(-30, y - s); if (alt[k] > v + .01 && alt[k] < y + s) { mexerAltura(w, k, v, SUP.cratera); mexeu = true; } }
     if (mexeu) { perto(w, x, z, r, e => abalar(w, e, autor)); acordarPerto(w, x, z, r); }

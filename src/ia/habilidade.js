@@ -1,4 +1,5 @@
 // Que botão apertar, quando e por quanto tempo. O módulo do Stand diz o que cada poder vale agora; aqui entram risco, reserva, aprendizado e sequência.
+import { leis } from '../sim/leis.js';
 import { sorteio, limitar, dist } from '../sim/base.js';
 import { raio } from '../sim/voxel.js';
 import { STANDS, botoesDe, moduloDe, podeUsar } from '../stands/comum.js';
@@ -30,7 +31,8 @@ export function mirar(l, a, v, cai = 0) {
   let t = a.dist / v; for (let i = 0; i < 3; i++) t = Math.min(2, Math.hypot(a.x + a.vx * t - l.x, a.y - l.y, a.z + a.vz * t - l.z) / v);
   return { x: a.x + a.vx * t, y: (a.chao ? a.y : Math.max(a.y - 5, a.y + a.vy * t - 4.9 * t * t)) + (cai ? 4.9 * cai * t * t : 0), z: a.z + a.vz * t };
 }
-export const distanciaDe = (w, l, ctx) => {
+export const distanciaDe = (w, l, ctx) => { const [a, b] = faixaDe(w, l, ctx); return b <= 3.3 ? [Math.min(a, 0.95), Math.max(1.5, b * 0.65)] : [a, b]; }; // de perto, colar: um passo a menos e o golpe não chega
+const faixaDe = (w, l, ctx) => {
   const S = moduloDe(l), d = S?.ia?.distancia; if (typeof d === 'function') return d(w, l, ctx) || [1, 2.5]; if (d) return d;
   if (l.arma && !S) return l.arma.tipo === 'bastao' ? [0.9, 1.7] : l.arma.tipo === 'revolver' ? [8, 22] : l.arma.tipo === 'faca' ? [5, 13] : [9, 18]; return S ? [Math.max(0.9, S.alcance * 0.4), S.alcance + 0.8] : [0.8, 1.4];
 };
@@ -49,7 +51,7 @@ function opcoes(w, l, ctx) {
       else if (t !== 'bastao' && d < A.alcance && !(t === 'granada' && d < 6)) r.push({ botao: 'arma', valor: (S ? 0.36 : 0.6) + (a.tonto > 0 ? 0.15 : 0) - (d / A.alcance) * 0.15, segura: 0.1, mira: mirar(l, a, A.v, t === 'granada' ? 0.25 : 1), firme: true });
     }
   }
-  if (S && a && a.dist < 26) cenario(w, l, ctx, r); return r;
+  if (S && a && a.dist < 26) cenario(w, l, ctx, r); for (const f of leis.ideia) f(w, l, ctx, r); return r;
 }
 // Usar a cidade: jogar um carro, abrir a parede entre os dois, quebrar o piso de quem está em cima ou embaixo.
 function cenario(w, l, ctx, r) {

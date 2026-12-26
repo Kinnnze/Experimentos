@@ -59,7 +59,7 @@ export function criarBonecos(_T, cena, opcoes = {}) {
         if (!q) { q = new Boneco(doStand(forma), 'stand', forma, { det: 2, tratar: opcoes.tratar, sombra: false }); sta.set(l.id, q); cena.add(q.malha); }
         const S = mover(q, s.x, s.y, s.z, s.vx || 0, s.vy || 0, s.vz || 0, dt, l.ritmo, reset), ds = Math.hypot(s.x - cp.x, s.y - cp.y, s.z - cp.z); esf.center.set(s.x, s.y, s.z); esf.radius = q.raio * 3.4; const ve = frusto.intersectsSphere(esf); q.malha.visible = ve; if (!ve) { if (S.salto) q.pos = null; continue; } const chao = w.terreno ? s.y - alturaEm(w, s.x, s.z) : 9;
         const o = q.pos, fs = s.alvo && typeof s.alvo === 'object' ? [s.alvo.x - o[0], s.alvo.y - o[1], s.alvo.z - o[2]] : focoDe(l, o), some = q.anima.passo(s, dtl * (s.ritmo ?? 1), q.raio, { ...S, olhar: l.olhar || 0, mira: l.mira || 0, dono: [l.x - o[0], l.y - o[1], l.z - o[2]], foco: fs, venceu: vence === l.id || vence === l, tonto: l.tonto > 0, fantasmas: vs === 'vulto' ? null : fantasmas, cores: q.cores, origem: o, quem: l.id, chao, meu: l.id === eu?.id, pend: q.det < 2 || ds < 26 });
-        const perto = l.id === eu?.id ? limitar(1.5 - ds, 0, .8) : 0; q.pintar(dtl, Math.max(some, perto), vs === 'vulto'); q.kit.livre.value = solta(soltos, l.id, l); lista.push([ds, q]);
+        const perto = l.id === eu?.id ? limitar((3.4 - ds) / 1.7, 0, .82) : 0; q.pintar(dtl, Math.max(some, perto), vs === 'vulto'); q.kit.livre.value = solta(soltos, l.id, l); lista.push([ds, q]);
       }
       // Sheer Heart Attack: anda sozinho, longe da dona
       for (const o of cs) if (o.tipo === 'sheer') {

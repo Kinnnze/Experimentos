@@ -19,7 +19,7 @@ export function criarTela({ raiz = document.getElementById('tela') || document.b
   raiz.id = 'tela'; raiz.textContent = ''; const ajustes = criarAjustes(), controles = criarControles({ ajustes }), camera = criarCamera({ ajustes }), som = criarSom({ ajustes });
   const situacaoDe = (w, l) => { try { return C.moduloDe(l)?.situacao?.(w, l) || []; } catch { return []; } }, nomeDe = l => C.moduloDe(l)?.nomeDe?.(l) || C.moduloDe(l)?.nome || '', corDe = l => C.moduloDe(l)?.corDe?.(l) || C.moduloDe(l)?.cor || '#ffffff';
   let jogando = false, pausado = false, morto = false, assiste = null, assistindo = false, esperaFim = 0, ult = null, cmdTela = null, W = null, EU = null, lado = 0;
-  const hud = criarHud(raiz, { ajustes, controles, moduloDe: C.moduloDe, botoesDe: C.botoesDe, situacaoDe, nomeDe, corDe, aoPausar: () => pausar(true), aoTrocar: d => trocar(d) });
+  const hud = criarHud(raiz, { ajustes, controles, moduloDe: C.moduloDe, botoesDe: C.botoesDe, podeArrancar: C.podeArrancar, situacaoDe, nomeDe, corDe, aoPausar: () => pausar(true), aoTrocar: d => trocar(d) });
   const menu = criarMenus(raiz, {
     ajustes, hud, som, opcoes, retrato, stands: () => Object.values(C.STANDS),
     comecar(op, denovo) { reiniciar(); (denovo && aoReiniciar || aoComecar)?.(op); }, aoFechar(de) { if (de === 'pausa' || pausado) pausar(false); }, aoSair() { jogando = false; controles.ativar(false); raiz.classList.remove('jogando'); aoSair?.(); },
@@ -46,7 +46,7 @@ export function criarTela({ raiz = document.getElementById('tela') || document.b
     cmdTela = t; cam.toque = t.meio !== 'rato'; const k = cam.toque && ajustes.v.ajudaMira ? cam.freio : 1; if (t.giroX || t.giroY) cam.girar(t.giroX * k, t.giroY * k); if (t.zoom !== 1) cam.aproximar(t.zoom);
     if (!eu) return null; if (eu.morto || !jogando || pausado) { eu.cmd = comandoVazio(); return eu.cmd; }
     const m = cam.rumo(t.x, t.y), c = eu.cmd = { mx: m.mx, mz: m.mz, pulo: t.pulo, corre: t.corre, b: t.b, mira: cam.mira ? { x: cam.mira.x, y: cam.mira.y, z: cam.mira.z } : null };
-    if (t.pegar) c.b[hud.troca ? 'trocar' : 'pegar'] = true; if (cam.alvo) c.alvo = cam.alvo; return c;
+    if (t.pegar) c.b[hud.solta ? 'arrancar' : hud.troca ? 'trocar' : 'pegar'] = true; if (cam.alvo) c.alvo = cam.alvo; return c;
   }
   function mostrarFim() { const d = menu.dados || ult; if (d) menu.mostrar('fim', d); }
   function resultado(w, eu) {
