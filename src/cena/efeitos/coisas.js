@@ -56,6 +56,7 @@ export function criarCoisas(cena, tratar) {
   function mais(k, x, y, z, q, e = 1, cor = '#ffffff') { // o modelo só nasce quando a primeira coisa daquele tipo aparece
     let m = L[k]; if (!m) { m = L[k] = new T.InstancedMesh(FORMA[k](), mat, k === 'gomo' ? 48 : 24); m.frustumCulled = false; m.castShadow = k !== 'asa'; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, COR.set('#fff')); cena.add(m); n[k] = 0; } if (n[k] >= m.instanceMatrix.count) return;
     M.compose(P.set(x, y, z), q, typeof e === 'number' ? S.setScalar(e) : S.set(...e)); m.setMatrixAt(n[k], M); m.setColorAt(n[k]++, COR.set(cor)); }
+  mais('bala', 0, -50, 0, Q.identity()); L.bala.visible = false; // um modelo desde o começo: o material é preparado na tela de carga, e o primeiro tiro não engasga
   const rumo = (x, y, z) => Q.setFromUnitVectors(Z, D.set(x, y, z).normalize()), deitado = (vx, vz, g = 0) => Q.setFromAxisAngle(Y, Math.hypot(vx, vz) > .2 ? Math.atan2(vx, vz) : g);
   function bicho(c, t) {
     const o = +String(c.id).slice(1) || 0, v = Math.hypot(c.vx, c.vz); if (v > .2) c = { ...c, giro: Math.atan2(c.vx, c.vz) }; const g = c.giro || 0;
