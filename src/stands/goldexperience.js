@@ -36,7 +36,7 @@ lei('contato', (w, a, b, c) => {
   const v = a?.reflete ? a : b?.reflete ? b : null; if (!v) return true; const o = v === a ? b : a; if (!o || o.tipo === 'explosao') return true; if (v === a && c.tipo === 'picada') return true; const q = o.tipo === 'lutador' ? o.id : o.dono; if (!q || c.tipo === 'choque') return true; if (q === v.dono) return false;
   const l = lutador(w, q); if (l && c.E > 60) { F.ferir(w, l, { E: c.E, autor: v.dono, tipo: 'reflexo', x: l.x, y: l.y, z: l.z }); fato(w, 'reflexo', { x: v.x, y: v.y, z: v.z, alvo: q, autor: v.dono, E: c.E }); } return false;
 }, 20);
-function prender(w, dono, a, s, de) { if (a.id === dono || a.morto || a.foraDoTempo || a.ritmo === 0 || a.raizes?.resta > s) return; if (!a.raizes) fato(w, 'prendeu', { x: a.x, y: a.y - a.r, z: a.z, quem: dono, alvo: a.id, de }); a.raizes = { resta: s, x: a.x, y: a.y, z: a.z, por: dono }; }
+function prender(w, dono, a, s, de) { if (a.id === dono || a.morto || a.foraDoTempo || a.ritmo === 0 || a.raizes || w.t - a.soltou < 1) return; fato(w, 'prendeu', { x: a.x, y: a.y - a.r, z: a.z, quem: dono, alvo: a.id, de }); a.raizes = { resta: s, x: a.x, y: a.y, z: a.z, por: dono }; }
 // Pés presos: a planta puxa de volta com até 2,7 kN. Quem é arremessado a mais de 6,5 m/s arrebenta tudo.
 lei('forca', (w, e, a) => { const q = e.raizes; if (!q) return; const x = (q.x - e.x) * 70 - e.vx * 14, z = (q.z - e.z) * 70 - e.vz * 14, n = Math.hypot(x, z), k = Math.min(1, 45 / (n || 1)); a.x += x * k; a.z += z * k; });
 lei('comando', (w, l, c) => { if (l.raizes) { c.mx *= 0.15; c.mz *= 0.15; c.corre = false; c.pulo = false; } }, 22);
@@ -85,7 +85,7 @@ function zerar(w, l, a, d) {
   a.zero = { t: 0, dur: limitar(poses.length / 4 * 0.05, 0.35, 0.9), poses, por: l.id, antes: clonar(v) }; a.livreNoTempo = 0; delete a.foraDoTempo; l.stand.rec.zero = 14; fato(w, 'zero', { x: a.x, y: a.y, z: a.z, quem: l.id, alvo: a.id, dur: a.zero.dur }); return true;
 }
 const FICA = new Set(['ia', 'cmd', 'antes', 'vida', 'abates', 'ultimo', 'colocacao', 'arma', 'visual', 'nome', 'mortoEm', 'participa', 'cmdReal']);
-function chegarAoZero(w, a) { const v = a.zero.antes; for (const k in a) if (!FICA.has(k) && !(k in v)) delete a[k]; for (const k in v) if (!FICA.has(k)) a[k] = clonar(v[k]); delete a.zero; delete a.guardado; a.vx = a.vy = a.vz = 0; a.tonto = Math.max(a.tonto || 0, 0.5); a.semVontade = 0.9; a.ritmo = 1; fato(w, 'zerado', { x: a.x, y: a.y, z: a.z, alvo: a.id }); }
+function chegarAoZero(w, a) { const v = a.zero.antes; for (const k in a) if (!FICA.has(k) && !(k in v)) delete a[k]; for (const k in v) if (!FICA.has(k)) a[k] = clonar(v[k]); delete a.zero; delete a.guardado; for (const c of w.corpos) if (c.seguradoPor === a.id && a.stand?.d.carga !== c.id) delete c.seguradoPor; /* largou o que ainda não tinha pegado */ a.vx = a.vy = a.vz = 0; a.tonto = Math.max(a.tonto || 0, 0.5); a.semVontade = 0.9; a.ritmo = 1; fato(w, 'zerado', { x: a.x, y: a.y, z: a.z, alvo: a.id }); }
 lei('ritmo', (w, e, r) => e.zero ? 0 : r, 200);
 lei('dano', (w, l, d) => {
   if (!(d.dano > 0) || !d.autor || d.autor === l.id) return; const a = lutador(w, d.autor); if (a?.zero) { d.dano = 0; return; } // o que ele fez não acontece
@@ -95,7 +95,7 @@ lei('comando', (w, l, c) => { if (l.semVontade > 0) { c.b = {}; c.mx *= 0.3; c.m
 
 lei('passo', (w, dt) => {
   for (const l of w.lutadores) {
-    if (l.morto) continue; if (l.raizes && l.ritmo > 0 && ((l.raizes.resta -= dt * l.ritmo) <= 0 || Math.hypot(l.vx, l.vz) > 6.5 || l.foraDoTempo || l.y > l.raizes.y + 0.6 || Math.hypot(l.x - l.raizes.x, l.z - l.raizes.z) > 2)) delete l.raizes; if (l.semVontade > 0 && (l.semVontade -= dt * l.ritmo) <= 0) delete l.semVontade; if (l.mente && l.ritmo > 0 && (l.mente.resta -= dt) <= 0) delete l.mente;
+    if (l.morto) continue; if (l.raizes && l.ritmo > 0 && ((l.raizes.resta -= dt * l.ritmo) <= 0 || Math.hypot(l.vx, l.vz) > 6.5 || l.foraDoTempo || l.y > l.raizes.y + 0.6 || Math.hypot(l.x - l.raizes.x, l.z - l.raizes.z) > 2)) { delete l.raizes; l.soltou = w.t; } if (l.semVontade > 0 && (l.semVontade -= dt * l.ritmo) <= 0) delete l.semVontade; if (l.mente && l.ritmo > 0 && (l.mente.resta -= dt) <= 0) delete l.mente;
     const z = l.zero; if (z) { z.t += dt; const n = z.poses.length / 4 - 1, q = Math.min(1, z.t / z.dur) * n, i = Math.min(n - 1, Math.floor(q)), k = q - i; if (n > 0) { const P = z.poses, a = i * 4, b = a + 4; l.x = P[a] + (P[b] - P[a]) * k; l.y = P[a + 1] + (P[b + 1] - P[a + 1]) * k; l.z = P[a + 2] + (P[b + 2] - P[a + 2]) * k; l.olhar = P[b + 3]; } l.vx = l.vy = l.vz = 0; if (z.t >= z.dur) chegarAoZero(w, l); }
   }
   for (const c of w.corpos.slice()) if (c.tipo === 'bicho' && c.ritmo > 0) viver(w, c, dt * c.ritmo);

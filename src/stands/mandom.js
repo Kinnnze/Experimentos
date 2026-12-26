@@ -55,7 +55,7 @@ registrar({
     { id: 'capa', nome: 'Capa', icone: 'capa', modo: 'toque', recarga: 13, folego: 0.1 },
   ],
   iniciar(w, l) { l.stand.d.balas = 6; l.stand.d.relogio = 0; },
-  impedido(w, l, b) { return b === 'voltar' && l.stand.d.relogio > 0; },
+  impedido(w, l, b) { return (b === 'voltar' || b === 'voltarJa') && l.stand.d.relogio > 0; },
   usar(w, l, b, mira) {
     if (b === 'atirar') return atirar(w, l, mira); if (b === 'voltar' || b === 'voltarJa') return voltar(w, l);
     if (b === 'rolar') rolar(w, l, mira); else if (b === 'capa') { w.campos.push({ id: novoId(w, 'k'), tipo: 'poeira', dono: l.id, x: l.x, y: l.y, z: l.z, r: 0.8, max: 4.2, vida: 5 }); chamar(l, 'capa', null, 0.8); }
@@ -70,7 +70,7 @@ registrar({
     if (d.balas < 6 && !mira && !l.cmd.b.rajada && !l.stand.preparo && !(l.tonto > 0)) { d.carrega = (d.carrega || 0) + h; if (d.carrega > 0.5) { d.carrega = 0; d.balas++; fato(w, 'bala', { x: l.x, y: l.y, z: l.z, quem: l.id, n: d.balas }); } }
     if (l.cmd.b.rajada && !(d.coronha > 0) && !(l.tonto > 0) && !l.stand.preparo) { d.coronha = 0.36; const m = rumo(l), a = mirado(w, l, 2.8, 0.9); if (a && l.chao && dist(a, l) > 1.1) F.empurrar(w, l, m.x * l.m * 4.5, 0, m.z * l.m * 4.5); /* entra com o corpo */ F.socar(w, l, { x: l.x, y: l.y, z: l.z }, m, 1.7, 0.55, 1900, { tipo: 'coronha', impulso: 0.4 }); fato(w, 'soco', { x: l.x + m.x, y: l.y + m.y, z: l.z + m.z, quem: l.id, E: 1500, dx: m.x, dy: m.y, dz: m.z, arma: 'revolver' }); }
   },
-  situacao(w, l) { const d = l.stand.d, q = d.relogio > 0; return [{ botao: 'atirar', texto: String(d.balas), bloqueado: d.balas < 1, progresso: d.balas < 6 && d.carrega ? d.carrega / 0.5 : undefined }, { botao: 'voltar', bloqueado: q, texto: q ? Math.ceil(d.relogio) + '' : '' }]; },
+  situacao(w, l) { const d = l.stand.d, q = d.relogio > 0; return [{ botao: 'atirar', texto: String(d.balas), bloqueado: d.balas < 1, progresso: d.balas < 6 && d.carrega ? d.carrega / 0.5 : undefined }, { botao: l.stand.nivel ? 'voltarJa' : 'voltar', bloqueado: q, texto: q ? Math.ceil(d.relogio) + '' : '' }]; },
   ia: {
     distancia: [9, 24],
     // `l.ia` atravessa a volta: a conta de vida de 6 s atrás sai das fotos, que são o próprio poder dela.

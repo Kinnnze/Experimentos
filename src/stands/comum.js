@@ -6,7 +6,11 @@ import { lei } from '../sim/leis.js';
 import * as F from '../sim/fisica.js';
 
 export const STANDS = {};
-export function registrar(S) { S.alcance ??= 2; S.forca ??= 2500; S.botoes.forEach(b => { b.nivel ??= 0; b.recarga ??= 0; b.modo ??= 'toque'; b.folego ??= 0; }); STANDS[S.id] = S; return S; }
+export function registrar(S) { S.alcance ??= 2; S.forca ??= 2500; S.botoes.forEach(b => { b.nivel ??= 0; b.recarga ??= 0; b.modo ??= 'toque'; b.folego ??= 0; });
+  // botão que não faria nada agora aparece apagado, em vez de parecer quebrado
+  const sit = S.situacao; S.situacao = (w, l) => { const r = sit?.(w, l) || []; if (S.impedido) for (const b of botoesDe(l)) if (S.impedido(w, l, b.id)) { const s = r.find(q => q.botao === b.id); if (!s) r.push({ botao: b.id, bloqueado: true }); else if (!s.ligado) s.bloqueado = true; } return r; };
+  STANDS[S.id] = S; return S;
+}
 export const moduloDe = l => l.stand && STANDS[l.stand.id];
 export const botoesDe = l => moduloDe(l)?.botoes.filter(b => b.nivel <= l.stand.nivel && (b.ateNivel === undefined || l.stand.nivel <= b.ateNivel)) || [];
 
@@ -28,26 +32,30 @@ export function gastar(l, b) { l.stand.rec[b.id] = b.recarga; l.folego = Math.ma
 function disparar(w, l, b, mira) {
   const S = moduloDe(l); if (S.usar(w, l, b.id, mira) !== false) { gastar(l, b); fato(w, 'usou', { x: l.x, y: l.y, z: l.z, quem: l.id, stand: S.id, botao: b.id, deStand: true }); }
 }
+// Toque dado um instante antes da hora: vale assim que der, uma vez só, pelo último botão apertado. Recarga curtinha existe para não contar dois toques: essa continua ignorando.
+const ADIANTA = 0.2;
+const adiantavel = (w, l, b) => b.modo === 'toque' && l.stand?.preparo?.botao !== b.id && !(l.stand?.rec[b.id] > 0 && b.recarga <= 0.5) && !moduloDe(l)?.impedido?.(w, l, b.id);
 const miraDe = l => l.cmd.mira || { x: l.x + Math.sin(l.olhar) * 10, y: l.y, z: l.z + Math.cos(l.olhar) * 10 };
 export { miraDe };
 sistemas.agir = (w, dt) => { for (const l of w.lutadores.slice()) if (l.morto) { if (l.stand) tirarStand(w, l); } else noLugar(w, l, () => agir(w, l, dt)); };
 function agir(w, l, dt) {
   {
-    const h = dt * l.ritmo, S = moduloDe(l), ap = l.cmd.b, antes = l.antes; if (!h) return; // sem tempo, sem ação: o botão é lido quando ele voltar
+    let espera = null; const h = dt * l.ritmo, S = moduloDe(l), ap = l.cmd.b, antes = l.antes, ausente = l.vazio > 0 || l.semVontade > 0; if (!h) return; // sem tempo, sem ação: o botão é lido quando ele voltar
     l.tonto = Math.max(0, l.tonto - h); l.folego = Math.min(1, l.folego + h * 0.22);
     if (S) {
       const s = l.stand; for (const k in s.rec) if ((s.rec[k] -= h) <= 0) delete s.rec[k];
-      if (s.preparo) { const p = s.preparo; if (l.tonto > 0) { s.preparo = null; fato(w, 'interrompido', { x: l.x, y: l.y, z: l.z, quem: l.id }); } else if ((p.resta -= h) <= 0) { s.preparo = null; const b = S.botoes.find(q => q.id === p.botao); disparar(w, l, b, miraDe(l)); } }
+      if (s.preparo) { const p = s.preparo; if (l.tonto > 0 || ausente) { s.preparo = null; fato(w, 'interrompido', { x: l.x, y: l.y, z: l.z, quem: l.id }); } else if ((p.resta -= h) <= 0) { s.preparo = null; const b = S.botoes.find(q => q.id === p.botao); disparar(w, l, b, miraDe(l)); } }
+      const g = antes.espera; if (g && !l.bot && !ausente && g.stand === S.id && (g.resta -= h) > 0) espera = g; // aperto adiantado, à espera de poder valer
       for (const b of botoesDe(l)) {
-        const a = !!ap[b.id], x = !!antes[b.id];
-        const vai = b.modo === 'mira' ? x && !a : a && !x; // 'mira' age ao soltar
-        if (vai && !ap['nao_' + b.id] && podeUsar(w, l, b)) { if (b.preparo) { s.preparo = { botao: b.id, resta: b.preparo, total: b.preparo }; fato(w, 'preparou', { x: l.x, y: l.y, z: l.z, quem: l.id, stand: S.id, botao: b.id, deStand: true }); } else disparar(w, l, b, miraDe(l)); }
+        const a = !!ap[b.id], x = !!antes[b.id], vai = b.modo === 'mira' ? x && !a : a && !x, quer = vai && !ausente && !ap['nao_' + b.id]; // 'mira' age ao soltar
+        if ((quer || espera?.botao === b.id) && podeUsar(w, l, b)) { espera = null; if (b.preparo) { s.preparo = { botao: b.id, resta: b.preparo, total: b.preparo }; fato(w, 'preparou', { x: l.x, y: l.y, z: l.z, quem: l.id, stand: S.id, botao: b.id, deStand: true }); } else disparar(w, l, b, miraDe(l)); }
+        else if (quer && !l.bot && adiantavel(w, l, b)) espera = { botao: b.id, stand: S.id, resta: ADIANTA };
         else if (x && !a && b.modo === 'segurar') S.soltar?.(w, l, b.id, miraDe(l));
       }
       S.passo?.(w, l, h); if (l.s) levarStand(w, l, h);
     } else if (ap.rajada && !(l.socoT > 0)) { l.socoT = 0.42; const m = rumo(l), a = mirado(w, l, 2.6, 0.9); if (a && l.chao && Math.hypot(a.x - l.x, a.z - l.z) > 1.1) F.empurrar?.(w, l, m.x * l.m * 4, 0, m.z * l.m * 4); /* dá um passo junto */ F.socar?.(w, l, { x: l.x, y: l.y, z: l.z }, m, 1.4, 0.5, 1200, { tipo: 'soco', impulso: 0.5 }); fato(w, 'soco', { x: l.x + m.x * 0.8, y: l.y, z: l.z + m.z * 0.8, quem: l.id }); }
     if (l.socoT > 0) l.socoT -= h;
-    l.antes = {}; for (const k in ap) if (ap[k]) l.antes[k] = true;
+    l.antes = {}; for (const k in ap) if (ap[k]) l.antes[k] = true; if (espera) l.antes.espera = espera; // mora com os apertos: quem volta no tempo traz os de agora
   }
 }
 export function rumo(l, de = l, mira = miraDe(l)) { const x = mira.x - de.x, y = mira.y - de.y, z = mira.z - de.z, d = Math.hypot(x, y, z) || 1; return { x: x / d, y: y / d, z: z / d, d }; }
@@ -111,6 +119,8 @@ lei('passo', (w, dt) => {
 export { lei, DT };
 
 // ---------- ferramentas dos poderes ----------
+// Um lugar particular (outro mundo, buraco) deixou de existir: tudo que estava nele volta para o de todos. Quem gira sem parar também: o giro prende o corpo ao lugar onde ele está.
+export function largarCamada(w, nome) { for (const lista of [w.lutadores, w.corpos, w.tiros, w.campos]) for (const o of lista) { if (o.camada === nome) delete o.camada; if (o.giroInf?.camada === nome) o.giroInf.camada = 0; } }
 export const outros = (w, l) => w.lutadores.filter(o => o.id !== l.id && !o.morto && (o.camada || 0) === (l.camada || 0));
 export const mirado = (w, l, max = 40, folga = 1.2) => { // lutador mais perto da linha da mira
   const m = rumo(l); let r = null, melhor = folga; for (const o of outros(w, l)) { const x = o.x - l.x, y = o.y - l.y, z = o.z - l.z, t = x * m.x + y * m.y + z * m.z; if (t < 0 || t > max) continue; const f = Math.hypot(x - m.x * t, y - m.y * t, z - m.z * t) - t * 0.04; if (f < melhor) { melhor = f; r = o; } } return r;

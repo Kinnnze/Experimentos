@@ -115,7 +115,7 @@ registrar({
     if (l.cmd.b.guarda && l.folego > 0.03) { l.folego -= h * 0.14; chamar(l, 'proteger', l.cmd.mira || null, 0.25); return; } const k = d.sheer ? 0.6 : 1; rajada(w, l, h, { E: (l.stand.nivel ? 1900 : 1200) * (d.sheer ? 0.85 : 1), cadencia: 9 * k }); // sem a mão esquerda, meia rajada
   },
   acabar(w, l) { const d = l.stand.d, c = d.sheer && w.corpos.find(q => q.id === d.sheer); if (c) F.tirarCorpo(w, c); if (!w.simulando) desfazer(w, l); },
-  situacao(w, l) { const d = l.stand.d, m = ondeMarca(w, d.marca), A = d.poeira && w.t - d.poeira.desde; return [{ botao: 'bomba', ligado: !!m, texto: m ? 'detonar' : '' }, { botao: 'sheer', ligado: !!d.sheer, texto: d.sheer ? 'recolher' : '' }, { botao: 'poeira', ligado: !!d.poeira, progresso: d.poeira ? 1 - A / PRAZO : undefined, texto: d.poeira ? 'recolher' : '' }]; },
+  situacao(w, l) { const d = l.stand.d, m = ondeMarca(w, d.marca), A = d.poeira && w.t - d.poeira.desde; return [{ botao: 'bomba', ligado: !!m, texto: m ? 'detonar' : '' }, { botao: 'sheer', ligado: !!d.sheer, texto: d.sheer ? 'recolher' : '' }, { botao: 'poeira', ligado: !!d.poeira, progresso: d.poeira ? 1 - A / PRAZO : undefined, texto: d.poeira ? 'recolher' : '', bloqueado: !d.poeira && !mirado(w, l, 3.4, 1.3) }]; },
   ia: {
     distancia: (w, l, ctx) => l.stand.d.poeira ? [12, 26] : ctx.alvo?.tonto > 0.3 && ctx.alvo.dist < 8 ? [1.1, 2.4] : [5, 14],
     avaliar(w, l, ctx) {

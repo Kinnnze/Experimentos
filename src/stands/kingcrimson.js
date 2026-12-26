@@ -41,7 +41,7 @@ function comecar(w, l) {
 function terminar(w, l) {
   const a = w.tempo.apagado?.[l.id]; if (!a) return; delete w.tempo.apagado[l.id]; delete l.foraDoTempo; const d = l.stand?.d;
   fato(w, 'tempoApagado', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: 'fim', dur: a.dur }); if (!d) return;
-  d.apagando = false; l.stand.rec.apagar = l.stand.nivel ? 2 + a.dur * 1.1 : 3 + a.dur * 2; if (d.armado) { d.armado = false; if (d.sangueT) d.sangueT = 0; cortar(w, l); }
+  d.apagando = false; l.stand.rec.apagar = l.stand.nivel ? 2 + a.dur * 1.1 : 3 + a.dur * 2; if (d.armado) { d.armado = false; if (d.sangueT) d.sangueT = 0; if (!l.morto) cortar(w, l); }
 }
 function cortar(w, l) { estocada(w, l, l.stand.nivel ? 14000 : 8200, { alcance: 3, tipo: 'corte' }); }
 

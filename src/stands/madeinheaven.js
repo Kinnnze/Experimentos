@@ -88,12 +88,13 @@ function mola(w, l, mira) { // encosta em algo firme, a matéria verga e devolve
 function semear(w, l, mira) { const m = rumo(l, l, mira), a = mirado(w, l, 30, 3) || mira; for (let i = 0; i < 4; i++) { const u = (i - 1.5) * 0.9, x = l.x + m.z * u + m.x * 0.7, z = l.z - m.x * u + m.z * 0.7, y = l.y + 0.6, dx = a.x - x, dy = a.y - y, dz = a.z - z, D = Math.hypot(dx, dy, dz) || 1, v = 15; F.atirar(w, l, { tipo: 'faca', x, y, z, vx: dx / D * v, vy: dy / D * v + Math.min(3, 4.9 * D / v / v * 2 / Math.min(TETO, aceleracao(w))), vz: dz / D * v, r: 0.06, m: 0.22, vida: 9, corta: true }); } }
 
 lei('passo', (w, dt) => {
-  const pz = parou(w), h = pz ? 0 : dt; if (!h) return;
+  // o relógio de cada corpo anda com ele: quem se move no tempo parado também deixa de cair para o lado na hora certa
   for (const l of w.lutadores) {
-    if (l.morto) continue; const q = dt * l.ritmo; if (l.vazio > 0 && (l.vazio -= q) <= 0) delete l.vazio; if (l.derrete > 0 && (l.derrete -= q) <= 0) delete l.derrete; if (l.discoT > 0 && (l.discoT -= q) <= 0) { delete l.disco; delete l.discoT; }
+    if (l.morto || !l.ritmo) continue; const q = dt * l.ritmo; if (l.vazio > 0 && (l.vazio -= q) <= 0) delete l.vazio; if (l.derrete > 0 && (l.derrete -= q) <= 0) delete l.derrete; if (l.discoT > 0 && (l.discoT -= q) <= 0) { delete l.disco; delete l.discoT; }
     if (l.baixo?.para) { const p = l.baixo.para, x = p.x - l.x, y = p.y - l.y, z = p.z - l.z; if (Math.hypot(x, y, z) < 1.7 + Math.hypot(l.vx, l.vy, l.vz) * q) { l.vx *= 0.25; l.vy *= 0.25; l.vz *= 0.25; delete l.baixo; } } // caiu até onde queria: o chão volta a ser o chão
     if (l.baixo && (l.baixo.resta -= q) <= 0) delete l.baixo; if (l.avesso > 0) { const a = Math.floor(l.avesso * 2); l.avesso -= q; if (Math.floor(l.avesso * 2) < a) F.ferir(w, l, { dano: 3.2, autor: l.avessoDe, tipo: 'avesso', x: l.x, y: l.y, z: l.z }); if (l.avesso <= 0) { delete l.avesso; delete l.avessoDe; } }
   }
+  const pz = parou(w), h = pz ? 0 : dt; if (!h) return;
   for (const c of w.corpos) if (c.baixo && (c.baixo.resta -= dt * c.ritmo) <= 0) delete c.baixo;
   for (const e of w.eventos) if (e.t === 'cravou' && e.tipo === 'acido') w.campos.push({ id: novoId(w, 'k'), tipo: 'acido', dono: e.dono, deStand: true, x: e.x, y: e.y, z: e.z, r: 1.9, vida: 6, t: 0 });
   let some = false;
