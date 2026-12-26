@@ -65,7 +65,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   <div class="mapao" data-ui hidden><canvas width="720" height="720"></canvas></div>`;
   raiz.append(h); const $ = s => h.querySelector(s), mapa = criarMapa(), cMini = $('.mapa canvas'), cBus = $('.bussola'), cMao = $('.mapao canvas');
   const R = { rel: [...h.querySelectorAll('.relogio b')], relogio: $('.relogio'), vivos: $('.vivos b'), abates: $('.abates b'), bairro: $('.bairro'), zona: $('.zona'), feed: $('.feed'), vida: $('.vida'), stand: $('.stand'), num: $('.num'), cheia: $('.cheia'), atras: $('.atras'), folego: $('.folego i'), cruz: $('.cruz'), alvo: $('.alvo'), alvoN: $('.alvo span'), alvoV: $('.alvo i'), dir: $('.direcional'), dirI: $('.direcional i'), trava: $('.trava'), botoes: $('.botoes'), oferta: $('.oferta'), ofertaT: $('.oferta .txt'), manter: $('.manter'), cartao: $('.cartao'), aviso: $('.aviso'), esp: $('.espectador'), espN: $('.espectador b'), mapao: $('.mapao'), vinheta: $('.vinheta') };
-  let L = 640, A = 360, escala = 1, assinatura = '', bots = new Map(), editando = false, tMini = 0, tBus = 0, horaAnt = null, saltoT = 0, avisoT = 0, cartaoT = 0, vidaAtras = 1, standAnt, ignorado = null, itemPerto = null, troca = false, marca = 0;
+  let L = 640, A = 360, escala = 1, assinatura = '', bots = new Map(), editando = false, tMini = 0, tBus = 0, horaAnt = null, saltoT = 0, avisoT = 0, cartaoT = 0, vistos = new Set(), vidaAtras = 1, standAnt, ignorado = null, itemPerto = null, troca = false, marca = 0;
   const alternarMapa = v => { R.mapao.hidden = v === undefined ? !R.mapao.hidden : !v; };
   const manter = () => { if (itemPerto) ignorado = itemPerto.id; };
   // `pointerup` e não `click`: com vários dedos na tela o navegador não gera click para todos
@@ -192,7 +192,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   function cartao(eu, titulo) {
     const S = moduloDe(eu); if (!S) return; const l = botoesDe(eu).slice(0, 6); R.cartao.style.setProperty('--cor', corDe(eu)); classe(R.cartao, 'escuro', escuro(corDe(eu)));
     R.cartao.innerHTML = `<div class="grito" aria-hidden="true">${limpo(S.grito || 'ゴゴゴゴ')}</div><small>${titulo}</small><h2>${limpo(nomeDe(eu))}</h2><ul>${l.map(b => `<li>${icone(b.icone || b.id)}<b>${limpo(b.nome)}</b><span>${limpo(resumoDe(eu.stand.id, b))}</span></li>`).join('')}</ul>`;
-    R.cartao.hidden = false; R.cartao.classList.remove('sai'); void R.cartao.offsetWidth; cartaoT = 7;
+    R.cartao.hidden = false; R.cartao.classList.remove('sai'); void R.cartao.offsetWidth; const k = eu.stand.id + '/' + eu.stand.nivel, novo = !vistos.has(k); vistos.add(k); classe(R.cartao, 'curto', !novo); cartaoT = novo ? 6 : 2.2; // a lista inteira só na primeira vez: depois ela tapa a luta à toa
   }
 
   // ---- item ao alcance: vira botão só quando faz sentido
@@ -251,7 +251,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
       const p0 = posFora(w, observa), aqui = p0 === observa ? observa : { ...observa, ...p0 }, z = w.zona, d = z?.r ? Math.hypot(aqui.x - z.x, aqui.z - z.z) - z.r : -1, fora = d > 0 && !observa.morto, resta = z.falta; let zt = ''; if (fora) zt = `Volte para a área: ${Math.round(d)} m`; else if (z.fecha) zt = 'A área está fechando'; else if (resta > 0 && resta < 46) zt = `Área fecha em ${Math.ceil(resta)} s`; if (!zt) zt = lugarIdeal(w, eu); texto(R.zona, zt); some(R.zona, !zt); classe(R.zona, 'fora', fora); classe(R.vinheta, 'fora', fora);
       if ((tMini -= dt) <= 0) { tMini = .07; mapa.desenhar(cMini, aqui, cam, { m: 120 }); texto(R.bairro, bairroEm(w, aqui.x, aqui.z)); if (!R.mapao.hidden) mapa.desenhar(cMao, aqui, cam, { grande: true, giro: 0, m: w.lado, cx: w.lado / 2, cz: w.lado / 2, nomes: bairrosDe(w) }); }
       if ((tBus -= dt) <= 0) { tBus = .032; bussola(w, observa, cam); }
-      if (avisoT > 0 && (avisoT -= dt) <= 0) R.aviso.hidden = true; if (cartaoT > 0) { cartaoT -= dt; classe(R.cartao, 'sai', cartaoT < .35); if (cartaoT <= 0) R.cartao.hidden = true; }
+      if (avisoT > 0 && (avisoT -= dt) <= 0) R.aviso.hidden = true; if (cartaoT > 0) { if (cartaoT > 1.2 && cartaoT < 5.4 && !R.cartao.classList.contains('curto') && Object.values(eu.cmd?.b || {}).some(Boolean)) { R.cartao.classList.add('curto'); cartaoT = 1.2; } cartaoT -= dt; classe(R.cartao, 'sai', cartaoT < .35); if (cartaoT <= 0) R.cartao.hidden = true; }
     },
   };
   // C-MOON: o lugar onde a gravidade é ideal só aparece para quem o procura
