@@ -37,7 +37,7 @@ const dentro = (w, x, z, m = 0.92) => { const Z = w.zona, A = Z.fecha && Z.alvo 
 function vagar(w, l) { // lugares onde costuma haver item, dentro da área; sem mapa, um ponto qualquer
   const ia = l.ia, pts = w.itensPts ||= pontosDeItem(w), n = pts.length; let m = null, mv = -1e9; const alvo = w.zona.alvo || w.zona;
   for (let i = 0; i < 14; i++) { let p; if (n) p = pts[Math.floor(sorteio(w) * n)]; else { const a = sorteio(w) * TAU, d = 15 + sorteio(w) * 45; p = { x: l.x + Math.sin(a) * d, z: l.z + Math.cos(a) * d }; p.y = alturaEm(w, limitar(p.x, 0, w.lado), limitar(p.z, 0, w.lado)) + RAIO; }
-    if (p.x < 4 || p.z < 4 || p.x > w.lado - 4 || p.z > w.lado - 4 || !dentro(w, p.x, p.z)) continue; const d = distXZ(p, l), v = -Math.abs(d - 45) * 0.02 - Math.hypot(p.x - alvo.x, p.z - alvo.z) / Math.max(30, alvo.r) * 0.6 - Math.abs(p.y - l.y) * (0.05 - ia.persona.ousa * 0.03) - (ia.fui || []).filter(q => Math.hypot(q[0] - p.x, q[1] - p.z) < 22).length * 0.8; if (v > mv) { mv = v; m = p; } }
+    if (p.x < 4 || p.z < 4 || p.x > w.lado - 4 || p.z > w.lado - 4 || !dentro(w, p.x, p.z)) continue; const d = distXZ(p, l), v = -Math.abs(d - 45) * 0.02 - Math.hypot(p.x - alvo.x, p.z - alvo.z) / Math.max(30, alvo.r) * (w.partida.restam > 10 ? 0.15 : 0.6) - Math.abs(p.y - l.y) * (0.05 - ia.persona.ousa * 0.03) - (ia.fui || []).filter(q => Math.hypot(q[0] - p.x, q[1] - p.z) < 22).length * 0.8; if (v > mv) { mv = v; m = p; } }
   return m ? { x: m.x, y: m.y, z: m.z } : null;
 }
 export function objetivo(w, l, a, ameacas, ctx) {
@@ -45,9 +45,10 @@ export function objetivo(w, l, a, ameacas, ctx) {
   const [u, zp] = zonaPede(w, l); if (zp) põe('zona', u, { p: zp, corre: u > 0.7 });
   if (a) {
     const fugindo = ia.obj?.k === 'fugir', lim = (fugindo ? P.volta : P.recuo) - (p.cora - 0.5) * 0.22; const podeFinal = a.vida < 20 && a.dist < 8 && a.visto;
-    const naFrente = a.dist < 5 && a.visto && !l.stand; if (vant < lim && vida < 0.62 && !podeFinal && a.idade < 7 && (w.partida.restam > 2 || vida < 0.4)) põe('fugir', 1.02 + (lim - vant), { id: a.id, corre: true });
-    const raio = l.stand ? 46 : 14, chama = l.stand ? 0.52 + p.agro * 0.22 : naFrente ? 0.5 : 0.18; if (a.dist < raio && a.idade < 5) põe('luta', chama + (ferido < 4 ? 0.3 : 0) + (a.visto ? 0.1 : 0) - a.dist / 220 + (vant - 0.5) * 0.5 + (w.partida.restam <= 3 ? 0.4 : 0), { id: a.id });
-    else if (l.stand) põe('cacar', (w.partida.restam > 12 ? 0.14 : 0.28) + p.agro * 0.25 + (a.luta ? p.astucia * 0.2 : 0) + (vant - 0.5) * 0.3 - a.idade * 0.02 + (w.partida.restam <= 4 ? 0.35 : 0), { id: a.id, p: { x: a.x, y: a.y, z: a.z }, corre: a.dist > 40 });
+    const naFrente = a.dist < 5 && a.visto && !l.stand; if (vant < lim && (vida < 0.62 || !l.stand && (a.stand || ia.sei[a.id]?.vulto)) && !podeFinal && a.idade < 7 && (w.partida.restam > 2 || vida < 0.4) && !(a.dist < 2.2 && a.vida < l.vida)) põe('fugir', 1.02 + (lim - vant), { id: a.id, corre: true });
+    const cedo = limitar((w.partida.restam - 5) / 18, 0, 1), calma = ferido < 5 || (ia.rancor[a.id] || 0) > 15 ? 0 : cedo * (1.3 - p.agro); // no começo poucos procuram briga: primeiro se armar
+    const raio = l.stand ? 46 - 20 * calma : 14, chama = l.stand ? 0.52 + p.agro * 0.22 : naFrente ? 0.5 : 0.18; if (a.dist < raio && a.idade < 5) põe('luta', chama + (ferido < 4 ? 0.3 : 0) - 0.5 * calma * Math.min(1, a.dist / 14) + (a.visto ? 0.1 : 0) - a.dist / 220 + (vant - 0.5) * 0.5 + (w.partida.restam <= 3 ? 0.4 : 0), { id: a.id });
+    else if (l.stand) põe('cacar', 0.28 - 0.26 * calma + p.agro * 0.25 + (a.luta ? p.astucia * 0.2 : 0) + (vant - 0.5) * 0.3 - a.idade * 0.02 + (w.partida.restam <= 4 ? 0.35 : 0), { id: a.id, p: { x: a.x, y: a.y, z: a.z }, corre: a.dist > 40 });
   }
   for (const i of ia.itens) {
     const acao = acaoDoItem(w, l, { ...i, dados: { arma: i.arma } }); if (!acao || ia.naoDa?.[i.id] > w.t || !dentro(w, i.x, i.z, 1.05)) continue; const d = Math.hypot(i.x - l.x, i.z - l.z) + Math.abs(i.y - l.y) * 2.5; let v = 0;
@@ -70,7 +71,7 @@ export function irPara(w, l, D) { // escreve ia.passo = próximo ponto a pisar
   let r = ia.rota; if (r && (Math.hypot(r.para.x - D.x, r.para.z - D.z) > Math.max(3, d * 0.2) || Math.abs(r.para.y - D.y) > 3 || w.t - r.t > 14 || r.i * 3 >= r.p.length && (w.t - r.t > 1.2))) r = null;
   if (r && Math.hypot(p3(r, 0) - l.x, p3(r, 2) - l.z) < 0.7 && Math.abs(p3(r, 1) - l.y) > 1.5) { r = null; ia.perdido = w.t + 4; } // embaixo ou em cima do ponto: a rota não serve daqui
   if (!r) {
-    const G = grafoDe(w); let p = null; if (G && (d > 20 || Math.abs(D.y - l.y) > 2.5 || ia.travou % 2) && w.iaCota.g > 0) { w.iaCota.g--; p = pelaCidade(w, l, D, ia.ruins); if (p && p.solto && distXZ(l, { x: p[0], z: p[2] }) > 1.2 && w.iaCota.m > 0) { w.iaCota.m--; const perdido = ia.perdido > w.t, q = malha(w, l, { x: p[0], y: p[1], z: p[2] }, perdido ? 1500 : 600, perdido ? 24 : 16); if (q) { const j = q.concat(p); j.chegou = p.chegou; p = j; } } }
+    const G = grafoDe(w); let p = null; if (G && (d > 20 || Math.abs(D.y - l.y) > 2.5 || ia.travou % 2) && w.iaCota.g > 0) { w.iaCota.g--; p = pelaCidade(w, l, D, ia.ruins); if (p && p.solto && distXZ(l, { x: p[0], z: p[2] }) > 1.2 && w.iaCota.m > 0) { w.iaCota.m--; const perdido = ia.perdido > w.t, q = malha(w, l, { x: p[0], y: p[1], z: p[2] }, perdido ? 1100 : 600, perdido ? 24 : 16); if (q) { const j = q.concat(p); j.chegou = p.chegou; p = j; } } }
     if (!p && w.iaCota.m > 0 && (!G || d < 24)) { w.iaCota.m--; p = malha(w, l, D, G ? 700 : 900, G ? 22 : 30); }
     if (!p) { if (!ia.rota) ia.passo = { x: D.x, y: D.y, z: D.z }; return false; }
     if (!p.chegou && d < 30 && p.length < 7) ia.semSaida = (ia.semSaida || 0) + 1; else ia.semSaida = 0; r = ia.rota = { p: Array.from(p, v => Math.round(v * 100) / 100), i: 0, para: { x: D.x, y: D.y, z: D.z }, t: w.t, ids: null }; if (p.chegou) r.p.push(D.x, D.y, D.z);
@@ -107,14 +108,16 @@ export function moverNaLuta(w, l, ctx) {
   else if (a.preparo && !aberto && N.leitura > 0.6 && d < oa + 5 && a.preparoT < 0.6) ang = fr + Math.PI - 0.5 * lado;
   else if (d > ma) { const longe = Math.min(1, (d - ma) / 8), naMiraDele = a.stand && oa > ma + 3 && !aberto; ang = fr + lado * (longe * 0.35 + (naMiraDele ? 0.35 : 0.1)) * P.lateral; forcaR = 1; }
   else if (d < mi) ang = fr + Math.PI + 0.45 * lado; else ang = fr + lado * (Math.PI / 2 - (d - (mi + ma) / 2) / Math.max(0.6, ma - mi) * 0.9);
-  const nota = (x, z) => { // preferências que mudam a direção sem mandar sozinhas
-    let v = 0; const X = l.x + x * 2.5, Z = l.z + z * 2.5, nd = Math.hypot(a.x - X, a.z - Z); if (!dentro(w, X, Z, 1)) v -= 1.2;
-    if (a.stand && !aberto && (oa < mi || oi > ma)) { if (nd > oi && nd < oa) v -= P.respeito * 0.5; } // sair da distância preferida dele quando não é a nossa
-    if (a.parede < 5 && ma < 4) v += P.parede * 0.3 * (x * dx + z * dz) / d; for (const o of ctx.inimigos) if (o.id !== a.id && o.dist < 14) { const q = Math.hypot(o.x - l.x, o.z - l.z) || 1; v -= 0.35 * (x * (o.x - l.x) + z * (o.z - l.z)) / q; }
-    for (const m of ctx.ameacas) if (m.area && m.t < 1) { const q = Math.hypot(m.x - l.x, m.z - l.z) || 1; v -= 0.9 * (x * (m.x - l.x) + z * (m.z - l.z)) / q; } return v;
-  };
+  // preferências que mudam a direção sem mandar sozinhas: um vetor somado e a distância preferida do outro. Dado puro: vai nas fotos.
+  let gx = 0, gz = 0; if (a.parede < 5 && ma < 4) { gx += P.parede * 0.3 * dx / d; gz += P.parede * 0.3 * dz / d; }
+  for (const o of ctx.inimigos) if (o.id !== a.id && o.dist < 14) { const q = Math.hypot(o.x - l.x, o.z - l.z) || 1; gx -= 0.35 * (o.x - l.x) / q; gz -= 0.35 * (o.z - l.z) / q; }
+  for (const m of ctx.ameacas) if (m.area && m.t < 1) { const q = Math.hypot(m.x - l.x, m.z - l.z) || 1; gx -= 0.9 * (m.x - l.x) / q; gz -= 0.9 * (m.z - l.z) / q; }
+  const resp = a.stand && !aberto && (oa < mi || oi > ma) ? [a.x, a.z, oi, oa, P.respeito * 0.5] : null, nota = { gx, gz, resp };
   return { ang, nota, corre: d > ma + 1.5 || d < mi || aberto || !!an, forcaR };
 }
+export const notaDe = (w, l, n) => (x, z) => { // quanto vale andar para (x, z)
+  let v = x * n.gx + z * n.gz; const X = l.x + x * 2.5, Z = l.z + z * 2.5; if (!dentro(w, X, Z, 1)) v -= 1.2; if (n.resp) { const [ax, az, oi, oa, p] = n.resp, nd = Math.hypot(ax - X, az - Z); if (nd > oi && nd < oa) v -= p; } return v;
+};
 // Escapar do que vem: sai pelo lado mais curto da linha, ou pula. Devolve true quando há esquiva a fazer.
 export function esquivar(w, l, ameacas) {
   const ia = l.ia, N = nivelDe(l); if (ia.esq && w.t < ia.esq.ate) return true; for (const m of ameacas) {

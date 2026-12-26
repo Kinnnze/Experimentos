@@ -39,6 +39,7 @@ vec3 olho(vec3 c, vec2 p, float s) {
     vec2 b = ol - vec2(-.34 * s, .42) * ri; d = mix(d, vec3(1.), ab_((length(b * vec2(1., .8)) - .27 * ri) * f.x)); d = mix(d, vec3(1.), .9 * ab_((length(ol - vec2(.36 * s, -.42) * ri) - .13 * ri) * f.x)); }
   else if (tipo < 2.5) d = iris * (1.1 + .5 * e.y); // aceso, sem pupila
   else if (tipo < 3.5) { d = uR[11].rgb; float L = (rr - 1.) * ri * f.x; d = mix(d, iris * (1.25 - .5 * rr), ab_(L)); d = mix(d, iris * .12, ab_((abs(rr - .98) - .1) * ri * f.x)); float fr = abs(fract(atan(ol.y, ol.x) / 1.5708) - .5); d = mix(d, tinta, ab_((length(ol) - ri * .34) * f.x) * step(.12, fr)); } // íris solta, sem branco, pupila partida
+  else if (tipo > 4.5) { d = iris * (1.35 - .4 * e.y); d = mix(d, vec3(1., .93, .75), ab_((min(abs(ol.x), abs(ol.y * f.y / f.x)) - .09) * f.x) * step(length(ol), .85)); } // olho aceso com cruz
   else { d = iris; d = mix(d, iris * .3, ab_((abs(fract(e.x * 2.2 + .5) - .5) - .07) * f.x / 2.2)); } // olho segmentado
   c = mix(c, d, dentro);
   float inc = 1.6 * abs(e.x) * arco / max(x2, .08) * k, lx = max(0., abs(e.x) - 1.), esp = uR[5].w * (1. + .55 * e.x);

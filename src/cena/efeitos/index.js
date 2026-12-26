@@ -6,10 +6,11 @@ import { U } from './glsl.js';
 import { tratar } from './leis.js';
 import { criarParticulas, criarFragmentos, criarMarcas } from './particulas.js';
 import { criarLetras } from './letras.js';
-import { criarFitas, criarEsferas } from './energia.js';
+import { criarFitas, criarEsferas, criarPlacas } from './energia.js';
 import { criarPos } from './pos.js';
 import { criarCotidiano } from './cotidiano.js';
 import { criarPoderes } from './poderes.js';
+import { criarEspaco } from './espaco.js';
 import { solidoEm } from '../../sim/voxel.js';
 export { U, tratar };
 const COR = { kingcrimson: '#e0264f', theworld: '#ffc21f', mandom: '#ff8ac4', madeinheaven: '#b77bff', goldexperience: '#ffd75a', killerqueen: '#ff8fd0', d4c: '#8fe0ff', tusk: '#ff8aea', wonderofu: '#c23a4a', gojo: '#4aa8ff' };
@@ -17,29 +18,32 @@ const COR = { kingcrimson: '#e0264f', theworld: '#ffc21f', mandom: '#ff8ac4', ma
    atualizar(w, { eu, camera, dt, t, fatos, pulados, enxerga }): `fatos` e `pulados` são os que `avancarPara` devolve.
    desenhar(cena, camera): desenha com o pós-efeito. ajustar(l, a, qualidade 0..2). calmo = true: menos movimento e sem clarões. */
 export function criarEfeitos(THREE, cena, renderer) {
-  renderer.info.autoReset = false; const cor = id => COR[id] || STANDS[id]?.cor || '#ffffff', part = criarParticulas(cena), frag = criarFragmentos(cena, tratar), marcas = criarMarcas(cena), letras = criarLetras(cena), fitas = criarFitas(cena), esferas = criarEsferas(cena), pos = criarPos(renderer);
-  const kit = { part, frag, marcas, letras, fitas, esferas, cor }, dia = criarCotidiano(kit), pod = criarPoderes({ ...kit, dia }); let tAnt = null, linha = null;
+  renderer.info.autoReset = false; const cor = id => COR[id] || STANDS[id]?.cor || '#ffffff', part = criarParticulas(cena), frag = criarFragmentos(cena, tratar), marcas = criarMarcas(cena), letras = criarLetras(cena), fitas = criarFitas(cena), esferas = criarEsferas(cena), placas = criarPlacas(cena), pos = criarPos(renderer);
+  const kit = { part, frag, marcas, letras, fitas, esferas, placas, cor }, dia = criarCotidiano(kit), pod = criarPoderes({ ...kit, dia }), esp = criarEspaco({ ...kit, dia, pod }); let tAnt = null, linha = null;
+  // Só uma onomatopeia por vez: a maior ganha, senão o ar vira uma sopa de letras.
+  const escreve = letras.escrever, fila = []; let ult = -9, tamU = 0; letras.escrever = (txt, x, y, z, o = {}) => { fila.push([txt, x, y, z, o]); };
+  const falar = () => { let m = null; for (const f of fila) if (!m || (f[4].tam || .3) > (m[4].tam || .3)) m = f; const t = U.uT.value, g = m?.[4].tam || .3; if (m && !(t >= ult && t - ult < 1 && g <= tamU)) { ult = t; tamU = g; for (const f of fila) if (f[0] === m[0] && (f === m || f[4].vertical)) escreve(...f); } fila.length = 0; };
   const ef = {
     U, tratar, ritmo: 1, lente: pod.lente,
     // Quem está fora das leis do tempo agora (para o `livre` dos bonecos).
     livre: l => pod.fora(l) ? 1 : 0,
-    // gosto: { letras: 0..1.5 (tamanho das onomatopeias, 0 = sem), negativo: 0..1, vulto: 0..0.6 }
-    gostar(o) { if (o.letras !== undefined) letras.escala = o.letras; if (o.negativo !== undefined) U.uNegativo.value = o.negativo; if (o.vulto !== undefined) U.uVultoC.value = o.vulto; },
+    // gosto: { letras: 0..1.5 (tamanho das onomatopeias, 0 = sem), vivo: [dourado, vermelho, azul] no tempo parado, vulto: 0..0.6 }
+    gostar(o) { if (o.letras !== undefined) letras.escala = o.letras; if (o.vivo) U.uVivo.value.fromArray(o.vivo); if (o.vulto !== undefined) U.uVultoC.value = o.vulto; },
     get calmo() { return !!U.uCalmo.value; }, set calmo(v) { U.uCalmo.value = v ? 1 : 0; U.calmo = !!v; },
     atualizar(w, { eu = null, camera, dt = 1 / 60, fatos = w.eventos, pulados = 0, enxerga = null }) {
       camera.updateMatrixWorld(); dt = Math.min(dt, .1); U.uT.value = (U.uT.value + dt) % 3600; const ve = (c, dono) => enxerga ? enxerga(c, dono) : enxergaLei(w, eu, dono ? { ...c, deStand: true, quem: dono.id } : c), olho = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
       if (eu) U.uAlvo.value.set(eu.x, eu.y + .15, eu.z); U.uFura.value = eu && !eu.esconder ? 1 : 0;
-      fitas.comecar(camera); esferas.comecar(); pod.ler(w, { eu, camera, pulados }, dt, fatos, ve); ef.ritmo = pod.ritmo;
+      fitas.comecar(camera); esferas.comecar(); placas.comecar(); pod.ler(w, { eu, camera, pulados }, dt, fatos, ve); ef.ritmo = pod.ritmo;
       // O relógio da poeira anda com o mundo; quando o mundo volta no tempo, ele volta junto.
       if (tAnt !== null && w.linha !== linha && w.t < tAnt) U.uTp.value -= tAnt - w.t; else U.uTp.value += dt * Math.min(pod.ritmo, 8); tAnt = w.t; linha = w.linha;
       // um soco só tem clarão de impacto se algo de fato sofreu com ele neste instante
       const lista = []; for (let e of fatos) { const v = ve(e); if (v === false || v === 'vulto' && e.t === 'soco') continue; if (e.t === 'soco') { e = { ...e, livre: ef.ritmo === 0 }; e.pegou = fatos.some(q => q.tick === e.tick && (q.t === 'dano' && q.autor === e.quem || q.t === 'quebrou') && Math.hypot(q.x - e.x, q.y - e.y, q.z - e.z) < 2.4) || w.lutadores.some(l => l.id !== e.quem && !l.morto && Math.hypot(l.x - e.x, l.y - e.y, l.z - e.z) < l.r + .7); } lista.push(e); }
       dia.fatos(w, lista, olho); dia.pisadas(w, dt, olho); marcas.conferir((x, y, z) => solidoEm(w, x, y, z));
-      pod.desenhar(w, { eu, camera }, dt, ve); part.enviar(); frag.enviar(); marcas.enviar(); letras.enviar(); fitas.enviar(); esferas.enviar(camera);
+      pod.desenhar(w, { eu, camera }, dt, ve); esp.passo(w, { eu, camera }, dt, lista, ve); falar(); part.enviar(); frag.enviar(); marcas.enviar(); letras.enviar(); fitas.enviar(); esferas.enviar(camera); placas.enviar(camera);
     },
     desenhar(c, camera) { renderer.info.reset(); pos.desenhar(c || cena, camera); },
     ajustar(l, a, qualidade = 1) { pos.ajustar(qualidade); },
-    kit, dia, descartar() { for (const k of [part, frag, marcas, letras, fitas, esferas, pos]) k.descartar(); },
+    kit, dia, descartar() { for (const k of [part, frag, marcas, letras, fitas, esferas, placas, pos]) k.descartar(); },
   };
   return ef;
 }

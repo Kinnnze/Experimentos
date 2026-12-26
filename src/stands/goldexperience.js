@@ -102,10 +102,10 @@ registrar({
   id: ID, nome: 'Gold Experience', nomeDe: l => requiem(l) ? 'Gold Experience Requiem' : 'Gold Experience', corDe: l => requiem(l) ? '#A546C4' : '#DCA042', grito: '無駄', cor: '#DCA042', alcance: 2, forca: 2600,
   botoes: [
     { id: 'rajada', nome: 'Muda', icone: 'soco', modo: 'segurar' },
-    { id: 'soco', nome: 'Soco de vida', icone: 'golpe', modo: 'toque', recarga: 8, preparo: 0.3 },
+    { id: 'soco', nome: 'Soco de vida', icone: 'golpe', modo: 'toque', recarga: 6, preparo: 0.25 },
     { id: 'arvore', nome: 'Árvore', icone: 'folha', modo: 'mira', recarga: 7, folego: 0.08 },
-    { id: 'bicho', nome: 'Bicho', icone: 'cobra', modo: 'toque', recarga: 5 },
-    { id: 'curar', nome: 'Curar', icone: 'coracao', modo: 'toque', recarga: 14, preparo: 1.5 },
+    { id: 'bicho', nome: 'Bicho', icone: 'cobra', modo: 'toque', recarga: 3.5 },
+    { id: 'curar', nome: 'Curar', icone: 'coracao', modo: 'toque', recarga: 11, preparo: 1.2 },
     { id: 'pedra', nome: 'Pedra', icone: 'escorpiao', modo: 'mira', recarga: 2.5, nivel: 1 },
   ],
   iniciar(w, l) { if (requiem(l)) l.percebeApagado = true; }, melhorar(w, l) { l.percebeApagado = true; if (l.s) { l.s.pose = 'surgir'; l.s.poseT = 0; l.s.chamado = 3; } },

@@ -42,7 +42,8 @@ void main() {
   else if (tipo == 3) { float R = ponta(p, 13., s, .30); if (R > 0.) discard; float w = fwidth(R); c = mix(vC.rgb, vD.rgb, step(-.1, R)); a = step(u * 1.3 - .3, rv2(p * 5. + s * 9.)); soma = 0.; }
   else if (tipo == 4) { a = pow(max(0., 1. - r), 2.2) * (1. - u); }
   else if (tipo == 5) { float q = abs(p.x) * abs(p.y) * 26. + r * 1.15; a = smoothstep(1., .55, q) * sin(3.1416 * u); c = mix(c, vec3(1.), smoothstep(.5, .1, q)); }
-  else if (tipo == 6) { if (r > .92) discard; c = mix(vC.rgb, vC.rgb * .45, step(.62, length(p - vec2(-.12, .15)))); c += .5 * step(length(p - vec2(-.3, .35)), .16); a = 1.; soma = 0.; }
+  else if (tipo == 6) { // gota de tinta: cor chapada, contorno grosso, um brilho só
+    if (r > .95) discard; c = r > .66 ? vec3(.030, .002, .008) : vC.rgb; c = mix(c, vec3(1., .72, .70), step(length(p - vec2(-.22, .26)), .15)); a = 1.; soma = 0.; }
   else if (tipo == 7) { float q = max(abs(p.x) * 1.9 + p.y * p.y * .8, abs(p.y)); if (q > .85) discard; c = mix(vC.rgb, vC.rgb * .6, step(0., p.x)) * (1. - uNoite * .7); a = 1.; soma = 0.; }
   else if (tipo == 8) { float g = mix(.22, .03, u); a = smoothstep(1., .94, r) * smoothstep(1. - g - .16, 1. - g * .4, r) * (1. - u) * vD.a; }
   else if (tipo == 9) { if (max(abs(p.x), abs(p.y)) > .8) discard; c = mix(vec3(1., .75, .25), mix(vC.rgb, vec3(.02), .6), smoothstep(.1, .8, u)); a = 1.; soma = .6 * (1. - u); }
@@ -112,7 +113,9 @@ export function criarMarcas(cena, n = 160) {
         if (t == 0) { float n = 9., k = A / 6.2832 * n + s * 9. + (rv2(p * 5. + s * 50.) - .5) * .9, i = floor(k), L = .45 + .55 * h21(vec2(mod(i, n), s * 77.)); float f = abs(fract(k) - .5) * r; a = smoothstep(.055, .03, f + r * .045 * step(.3, r)) * step(r, L); a = max(a, smoothstep(.045, .02, abs(r - .30 - .06 * rv2(vec2(A * 3., s * 9.)))) * step(.35, h21(vec2(i, s))) ); a = max(a, smoothstep(.2, .12, r) * .85); }
         else if (t == 1) { a = smoothstep(.42, .36, r); a = max(a, .5 * smoothstep(1., .4, r + rv2(vec2(A * 4., s * 40.)) * .4)); }
         else if (t == 2) { a = .8 * smoothstep(1., .25, r + (rv2(p * 4. + s * 30.) - .5) * .7); }
-        else { float R = .5 + .42 * rv2(vec2(cos(A), sin(A)) * 2.3 + s * 60.); a = smoothstep(R + .02, R - .02, r); vec2 q = p * 6., i = floor(q); a = max(a, step(length(fract(q) - .5), .28 * h21(i + s * 90.)) * step(.62, h21(i + s * 40.)) * step(r, .98)); }
+        else { // mancha gráfica: pingos alongados saindo do miolo, chapada e com contorno
+          float k = A / 6.2832 * 11. + s * 11., i = floor(k), h = h21(vec2(mod(i, 11.), s * 70.)), f = abs(fract(k) - .5) * 2., R = .34 + .10 * rv2(vec2(cos(A), sin(A)) * 2. + s * 60.) + (.12 + .5 * h * h) * pow(1. - f, 2.4); float d = r - R;
+          vec2 g = vec2(cos((i + .5 - s * 11.) / 11. * 6.2832), sin((i + .5 - s * 11.) / 11. * 6.2832)) * (.58 + .5 * h * h * .8); d = min(d, h > .45 ? length(p - g) - .05 - .05 * h : 1.); a = smoothstep(.012, -.012, d); c = mix(c, vec3(.030, .002, .008), smoothstep(-.055, -.035, d)); }
         a *= smoothstep(1., .8, vI.x) * vC.a; if (a < .01) discard; c = leis(nevoa(c * (1. - uNoite * .6), vMundo), vMundo, 0.); gl_FragColor = vec4(c * a, a);
         #include <colorspace_fragment>
       }` });

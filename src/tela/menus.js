@@ -33,7 +33,7 @@ export function criarMenus(raiz, { ajustes, hud, som, retrato, stands = () => []
   const cheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement), podeCheia = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   async function telaCheia(deitar) { try { if (!cheia()) await (raiz.ownerDocument.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) ?? document.documentElement.webkitRequestFullscreen?.()); else if (!deitar) return void await document.exitFullscreen?.(); if (deitar) await screen.orientation?.lock?.('landscape'); } catch { /* o navegador não deixou: segue igual */ } }
   const GOGO = '<div class="gogo" aria-hidden="true"><i>ゴ</i><i>ゴ</i><i>ゴ</i><i>ゴ</i></div>';
-  const convite = () => empe() && toque() && !ajustes.v.viuGirar ? `<div class="convite">${icone('girar')}<p>Deitado, a cidade aparece mais.</p>${podeCheia() ? bt('deitar', 'Virar') : ''}${bt('semGirar', 'Agora não', 'fraco')}</div>` : '';
+  const convite = () => empe() && toque() && !ajustes.v.viuGirar ? `<div class="convite">${icone('girar')}<p>Deitado, a cidade aparece mais.</p>${podeCheia() ? bt('deitar', 'Virar') : ''}${bt('semGirar', 'Não', 'fraco')}</div>` : '';
 
   const TELAS = {
     inicio: () => `<div class="capa">${GOGO}<div class="quadro"><canvas class="retrato"></canvas></div><div class="lado"><h1><span>Bolinhas</span> <span>Bizarras</span></h1><p class="chamada">30 entram na cidade. Um fica de pé.</p>

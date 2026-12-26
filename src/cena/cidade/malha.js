@@ -37,7 +37,7 @@ export function abrirLuz(e, L, saiu, tocou) {
     let m = !x || x === nx - 1 || !z || z === nz - 1 ? 14 : 0; if (x) m = Math.max(m, L[i - 1] - 1); if (x < nx - 1) m = Math.max(m, L[i + 1] - 1); if (z) m = Math.max(m, L[i - nx] - 1); if (z < nz - 1) m = Math.max(m, L[i + nx] - 1); if (y) m = Math.max(m, L[i - S] - 1); if (y < ny - 1) m = Math.max(m, L[i + S] - 1); if (m > L[i]) { L[i] = m; f.push(i); } }
   espalhar(e, L, f, abre, 0, tocou);
 }
-const nivelLuz = new Uint8Array(16); for (let i = 0; i < 16; i++) nivelLuz[i] = i >= 13 ? 3 : i >= 9 ? 2 : i >= 5 ? 1 : 0;
+const nivelLuz = new Uint8Array(16); for (let i = 0; i < 16; i++) nivelLuz[i] = i >= 13 ? 3 : i >= 6 ? 2 : 1;
 // 8 vizinhos no plano → escuro de cada canto (2 bits cada)
 const TAB = new Uint8Array(256); for (let m = 0; m < 256; m++) { const b = i => m >> (i & 7) & 1; let r = 0; for (let c = 0; c < 4; c++) { const l = b(c * 2), q = b(c * 2 + 1), k = b(c * 2 + 2); r |= (l && k ? 0 : 3 - l - q - k) << c * 2; } TAB[m] = r; }
 
@@ -59,7 +59,7 @@ export function malhar(e, L, [x0, y0, z0, x1, y1, z1], nivel, so, sv) {
       const sd = sd0 * s; let algo = false; const b0 = base + k * sd0;
       for (let j = 0, q = 0; j < nv; j++) for (let i = 0, p = b0 + j * sv2; i < nu; i++, p += su, q++) {
         mask[q] = 0; const c = PV[p]; if (!c || (c & 15) === VIDRO) continue; const n = PV[p + sd]; if (n && (longe || (n & 15) !== VIDRO)) continue; const l = PL[p + sd]; if (longe && l < 13) continue;
-        if (coluna && (c & 15) === TELHA) { const gx = d === 0 ? k : d === 1 ? j * 0 + (u === 2 ? j : i) : (u === 0 ? i : j); void gx; const cel = d === 0 ? [k, i, j] : d === 1 ? [j, k, i] : [i, j, k]; const t = coluna(cel[0] + x0, cel[1] + y0, cel[2] + z0); if (t && (d !== 1 || s > 0)) continue; }
+        if (coluna && (c & 15) === TELHA) { const cel = d === 0 ? [k, i, j] : d === 1 ? [j, k, i] : [i, j, k]; const t = coluna(cel[0] + x0, cel[1] + y0, cel[2] + z0); if (t) continue; }
         let ao = 255; if (!longe) { const a = p + sd, m = PS[a - su] | PS[a - su - sv2] << 1 | PS[a - sv2] << 2 | PS[a + su - sv2] << 3 | PS[a + su] << 4 | PS[a + su + sv2] << 5 | PS[a + sv2] << 6 | PS[a - su + sv2] << 7; if (m) ao = TAB[m]; }
         const mio = PD[p + sd] === 9, dn = longe ? 0 : PD[p] === 9 ? 0 : PD[p]; mask[q] = (mio ? MIO[c & 15] ?? c : c) | ao << 8 | (longe ? 3 : nivelLuz[l]) << 16 | dn << 18 | (mio ? 1 : 0) << 20 | 1 << 21; algo = true;
       }
@@ -96,9 +96,9 @@ function vidros(e, O, N, ST, base, longe, so, sv) {
         const uv = []; for (const o of dir ? [0, 1, 2, 3] : [0, 3, 2, 1]) { const r = [0, 0, 0]; r[d] = dd; const uu = o === 1 || o === 2, vv = o > 1; r[u] = uu ? u1 : u0; r[v] = vv ? v1 : v0; P.push(...r); uv.push(uu ? w : 0, vv ? h : 0); }
         (longe ? so : sv).quad(P, d === 0 ? S * 127 : 0, d === 1 ? S * 127 : 0, d === 2 ? S * 127 : 0, c & 255, 3, 3, 3, 3, 3 << 2 | (c >> 8 & 3) << 4, hash, 0, uv, w, h);
         const t = c & 255; if (!longe && d !== 1 && w <= 9 && h <= 5 && Math.max(lp, ln) >= 13 && (t === V.casa || t === V.veneziana || t === V.trelica || t === V.papel)) { // moldura do lado de fora
-          const face = (gk + (frente > 0 ? 1 : 0)) * U, cx = (a0, a1, b0, b1, prof, val) => { const a = [0, 0, 0], b = [0, 0, 0]; a[u] = a0; b[u] = a1; a[v] = b0; b[v] = b1; a[d] = frente > 0 ? face : face - prof; b[d] = frente > 0 ? face + prof : face; tabua(so, a, b, val, d, frente, 3); }, ps = p + sd * frente, solido = q => PS[q] && !PS[q + sd * frente]; void ps;
+          const face = (gk + (frente > 0 ? 1 : 0)) * U, cx = (a0, a1, b0, b1, prof, val) => { const a = [0, 0, 0], b = [0, 0, 0]; a[u] = a0; b[u] = a1; a[v] = b0; b[v] = b1; a[d] = frente > 0 ? face : face - prof; b[d] = frente > 0 ? face + prof : face; tabua(so, a, b, val, d, frente, 3); }, solido = q => PS[q] && !PS[q + sd * frente];
           const it = t === V.veneziana, eg = t === V.trelica, cm = it ? B.branco : eg ? D.escura : D.clara; if (solido(p - sv2)) cx(u0 - 3, u1 + 3, v0 - 3, v0, 4, cm); if (solido(p + h * sv2)) cx(u0 - (it ? 4 : 2), u1 + (it ? 4 : 2), v1, v1 + 3, it ? 4 : 2, cm);
-          if (it && w <= 4) { const vz = 160 + (e.id % 5); void vz; const cv = [D.verde, D.verde, D.escura, D.azul][e.id & 3]; if (solido(p - su)) cx(u0 - w * 8, u0 - 1, v0, v1, 2, cv); if (solido(p + w * su)) cx(u1 + 1, u1 + w * 8, v0, v1, 2, cv); } else if (!it) { if (solido(p - su)) cx(u0 - 2, u0, v0, v1, 2, cm); if (solido(p + w * su)) cx(u1, u1 + 2, v0, v1, 2, cm); }
+          if (it && w <= 4) { const cv = [D.verde, D.verde, D.escura, D.azul][e.id & 3]; if (solido(p - su)) cx(u0 - w * 8, u0 - 1, v0, v1, 2, cv); if (solido(p + w * su)) cx(u1 + 1, u1 + w * 8, v0, v1, 2, cv); } else if (!it) { if (solido(p - su)) cx(u0 - 2, u0, v0, v1, 2, cm); if (solido(p + w * su)) cx(u1, u1 + 2, v0, v1, 2, cm); }
         }
         i += w; q += w;
       }
@@ -111,14 +111,15 @@ function telhas(e, L, [x0, y0, z0, x1, y1, z1], so, longe) {
   const alt = (x, y, z) => { if (topoEm(x, y, z)) return y + 1; if (topoEm(x, y + 1, z)) return y + 2; if (topoEm(x, y - 1, z)) return y; return -1; };
   const ex = (x, y, z) => { const h = alt(x, y, z); if (h >= 0) return h; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = alt(x + a, y, z + b); if (p < 0) continue; const q = alt(x + 3 * a, y, z + 3 * b); return q < 0 ? p : p - Math.max(-1, Math.min(1, (q - p) / 2)); } return -1; };
   const canto = (x, y, z) => { let s = 0, n = 0; for (let a = -1; a < 1; a++) for (let b = -1; b < 1; b++) { const h = ex(x + a, y, z + b); if (h >= 0) { s += h; n++; } } return n ? s / n : y + 1; };
-  const feito = new Set(), T4 = (a, b, c, d) => a * 4e6 + b * 2e4 + c * 200 + d;
+  const feito = new Set();
   for (let y = y0; y < y1; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
     if (!topoEm(x, y, z)) continue; const l = y + 1 < ny ? L[(y + 1) * S + z * nx + x] : 15; if (longe && l < 13) continue; const k = (y * 256 + z) * 256 + x, H = (a, b) => Math.round(canto(a, y, b) * U), a = H(x, z), b = H(x + 1, z), c = H(x + 1, z + 1), d = H(x, z + 1), v = mat[y * S + z * nx + x], lz = nivelLuz[l] << 2;
     // laterais do beiral, cortadas na inclinação
-    for (const [ax, az, p0, p1, q0, q1] of [[1, 0, x + 1, z + 1, x + 1, z], [-1, 0, x, z, x, z + 1], [0, 1, x, z + 1, x + 1, z + 1], [0, -1, x + 1, z, x, z]]) { if (alt(x + ax, y, z + az) >= 0) continue; if (ch(x + ax, y, z + az) && (ch(x + ax, y, z + az) & 15) !== VIDRO) continue; const h0 = p0 === x ? (p1 === z ? a : d) : p1 === z ? b : c, h1 = q0 === x ? (q1 === z ? a : d) : q1 === z ? b : c, bb = y * U; so.quad([p0 * U, bb, p1 * U, q0 * U, bb, q1 * U, q0 * U, Math.max(bb, h1), q1 * U, p0 * U, Math.max(bb, h0), p1 * U], ax * 127, 0, az * 127, v, 3, 3, 3, 3, lz, 0, 0, [0, 0, 1, 0, 1, 1, 0, 1], 1, 1); }
+    for (const [ax, az, p0, p1, q0, q1] of [[1, 0, x + 1, z + 1, x + 1, z], [-1, 0, x, z, x, z + 1], [0, 1, x, z + 1, x + 1, z + 1], [0, -1, x + 1, z, x, z]]) { if (alt(x + ax, y, z + az) >= 0) continue; if (ch(x + ax, y, z + az) && (ch(x + ax, y, z + az) & 15) !== VIDRO) continue; const h0 = p0 === x ? (p1 === z ? a : d) : p1 === z ? b : c, h1 = q0 === x ? (q1 === z ? a : d) : q1 === z ? b : c, b0 = Math.max((y - 1) * U, h0 - U), b1 = Math.max((y - 1) * U, h1 - U); so.quad([p0 * U, b0, p1 * U, q0 * U, b1, q1 * U, q0 * U, h1, q1 * U, p0 * U, h0, p1 * U], ax * 127, 0, az * 127, v, 3, 3, 3, 3, lz, 0, 0, [0, 0, 1, 0, 1, 1, 0, 1], 1, 1); }
+    if (!longe && y > 0 && !ch(x, y - 1, z)) so.quad([x * U, a - U, z * U, (x + 1) * U, b - U, z * U, (x + 1) * U, c - U, (z + 1) * U, x * U, d - U, (z + 1) * U], 0, -127, 0, v, 1, 1, 1, 1, lz, 0, 0, [0, 0, 1, 0, 1, 1, 0, 1], 1, 1); // forro inclinado
     if (feito.has(k)) continue; feito.add(k); let w = 1, h = 1; const igual = (X, Z) => { if (!topoEm(X, y, Z) || mat[y * S + Z * nx + X] !== v || feito.has((y * 256 + Z) * 256 + X)) return false; const l2 = y + 1 < ny ? L[(y + 1) * S + Z * nx + X] : 15; return nivelLuz[l2] === nivelLuz[l] && Math.round(canto(X, y, Z) * U) === a && Math.round(canto(X + 1, y, Z) * U) === b && Math.round(canto(X + 1, y, Z + 1) * U) === c && Math.round(canto(X, y, Z + 1) * U) === d; };
     if (a === b && d === c) while (x + w < x1 && igual(x + w, z)) { feito.add((y * 256 + z) * 256 + x + w); w++; } else if (a === d && b === c) while (z + h < z1 && igual(x, z + h)) { feito.add((y * 256 + z + h) * 256 + x); h++; }
     let mx = -((b + c) - (a + d)) / 2 / w, mz = -((c + d) - (a + b)) / 2 / h, my = U; const q = 127 / Math.hypot(mx, my, mz); so.quad([x * U, a, z * U, x * U, d, (z + h) * U, (x + w) * U, c, (z + h) * U, (x + w) * U, b, z * U], mx * q, my * q, mz * q, v, 3, 3, 3, 3, lz, 0, 0, [0, 0, 0, h, w, h, w, 0], w, h);
   }
-  void T4; return (x, y, z) => topoEm(x, y, z);
+  return (x, y, z) => topoEm(x, y, z);
 }

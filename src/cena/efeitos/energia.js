@@ -10,6 +10,7 @@ export function criarFitas(cena, n = 3000) {
     vertexShader: `attribute vec4 cor, dado; varying vec4 vC, vD; varying vec3 vMundo; void main() { vC = cor; vD = dado; vMundo = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec4 vC, vD; varying vec3 vMundo; ${UNI}${LEIS} void main() { float x = abs(vD.x), a = vC.a; int t = int(vD.z + .5); vec3 c = vC.rgb;
       if (t == 0) a *= smoothstep(1., .55, x); else if (t == 1) { a *= pow(1. - x, 1.6); c = mix(c, vec3(1.), smoothstep(.35, 0., x) * .85); } else if (t == 2) { a *= smoothstep(1., .75, x); c = mix(c, vec3(.015, .005, .02), smoothstep(.55, .72, x)); }
+      else if (t == 4) { a *= smoothstep(1., .8, x); c = mix(vec3(.004, 0., .003), c * 1.5, smoothstep(.42, .62, x)); }
       else { float n = rv2(vec2(vD.x * 3., vD.y * 3.)); a *= smoothstep(1., .4, x) * smoothstep(.2, .6, n + .35); }
       if (a < .004) discard; c = leis(c, vMundo, vD.w > 1.5 ? 1. : 0.); float soma = mod(vD.w, 2.); gl_FragColor = vec4(c * a, a * (1. - soma));
       #include <colorspace_fragment>
@@ -17,7 +18,7 @@ export function criarFitas(cena, n = 3000) {
   const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 25; cena.add(m); const olho = new T.Vector3();
   return {
     comecar(camera) { v = k = 0; olho.setFromMatrixPosition(camera.matrixWorld); },
-    // pts: [x,y,z, x,y,z, ...]. larg(u), cor(u) => [r,g,b,a] ou valores fixos. estilo 0 lisa, 1 luz, 2 com contorno, 3 falhada
+    // pts: [x,y,z, x,y,z, ...]. larg(u), cor(u) => [r,g,b,a] ou valores fixos. estilo 0 lisa, 1 luz, 2 com contorno, 3 falhada, 4 preta com borda
     por(pts, larg, cor, { estilo = 1, soma = 1, livre = 0, a = 1 } = {}) {
       const q = pts.length / 3; if (q < 2 || v + q * 2 > n || k + (q - 1) * 6 > I.length) return; const c0 = typeof cor === 'string' ? rgb(cor) : null, b = v;
       for (let i = 0; i < q; i++) {
@@ -32,7 +33,7 @@ export function criarFitas(cena, n = 3000) {
   };
 }
 
-export const ESF = { rastro: 0, aura: 1, casca: 2, nucleo: 3, punho: 4 };
+export const ESF = { rastro: 0, aura: 1, casca: 2, nucleo: 3, dominio: 4 };
 export function criarEsferas(cena, n = 64) {
   const g = new T.InstancedBufferGeometry(), b0 = new T.IcosahedronGeometry(1, 5); g.setAttribute('position', b0.attributes.position); g.setAttribute('normal', b0.attributes.position); const L = [];
   const at = ['a0', 'a1', 'a2'].map(k => { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b; });
@@ -46,7 +47,8 @@ export function criarEsferas(cena, n = 64) {
           float faixas = .75 + .25 * sin(vMundo.y * 60. - uT * 5.); a *= (.35 + 1.1 * pow(f, 1.8)) * faixas + ol; c = mix(c, vec3(1., .85, .7), ol); soma = .85; }
         else if (t == 1) { float h = vP.y * .5 + .5, m = rv3(vec3(vP.x * 4., vP.y * 3. - uT * 4., vP.z * 4.) + vD.y * 9.); a *= pow(f, 1.4) * smoothstep(1.05, .2, h * .75 + m * .5) * 1.5; c = mix(c, c * 1.6 + .12, smoothstep(.45, .8, m)); }
         else if (t == 2) a *= pow(f, 3.);
-        else if (t == 4) { float lz = dot(n, uSolDir); c *= lz > .1 ? 1.15 : .62; c += .5 * step(.93, dot(n, normalize(uSolDir + v))); c = mix(c, vec3(.02, .006, .02), step(.72, f)); soma = 0.; }
+        else if (t == 4) { // o Vazio visto de fora: uma esfera preta que não devolve luz
+          float bo = pow(f, 5.); c = vec3(.002, .002, .006) + vec3(.30, .55, 1.) * bo * (.5 + .8 * rv3(vP * 5. + vec3(0., uT * .6, 0.))); soma = 0.; }
         else { a *= smoothstep(1., .75, f); c = mix(vec3(1.), c, smoothstep(.0, .55, f)); soma = .3; }
         if (a < .004) discard; c = leis(c, vMundo, vD.w); gl_FragColor = vec4(c * a, a * (1. - soma));
         #include <colorspace_fragment>
@@ -60,5 +62,59 @@ export function criarEsferas(cena, n = 64) {
       const [a, b, c] = at.map(q => q.array); L.forEach((l, i) => { i *= 4; a[i] = l[0]; a[i + 1] = l[1]; a[i + 2] = l[2]; a[i + 3] = l[3]; b[i] = l[5][0]; b[i + 1] = l[5][1]; b[i + 2] = l[5][2]; b[i + 3] = l[6]; c[i] = l[4]; c[i + 1] = l[7]; c[i + 2] = l[8]; c[i + 3] = l[9]; }); for (const q of at) q.needsUpdate = true;
     },
     descartar() { cena.remove(m); g.dispose(); b0.dispose(); mat.dispose(); },
+  };
+}
+
+// Placas: um quadrado por coisa, virado para a câmera ou deitado numa superfície, com o desenho todo no shader.
+export const PL = { halo: 0, azul: 1, vermelho: 2, roxo: 3, aurea: 4, buraco: 5, unha: 6, anel: 7, clarao: 8 };
+export function criarPlacas(cena, n = 72) {
+  const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const L = [];
+  const at = ['a0', 'a1', 'a2', 'a3'].map(k => { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b; });
+  const mat = new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, ...PREMULT, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+    vertexShader: `attribute vec4 a0, a1, a2, a3; varying vec2 vU; varying vec4 vC, vD; varying vec3 vMundo; void main() { vU = position.xy; vC = a2; vD = a3; float C = cos(a1.w), S = sin(a1.w); vec2 q = mat2(C, S, -S, C) * position.xy * a0.w; vec4 m;
+      if (dot(a1.xyz, a1.xyz) < .1) { m = viewMatrix * vec4(a0.xyz, 1.); m.xy += q; vMundo = a0.xyz; } else { vec3 N = normalize(a1.xyz), x = normalize(cross(N, abs(N.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))), y = cross(N, x); vMundo = a0.xyz + x * q.x + y * q.y; m = viewMatrix * vec4(vMundo, 1.); } gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `varying vec2 vU; varying vec4 vC, vD; varying vec3 vMundo; ${UNI}${LEIS}
+      const float PHI = 1.6180340;
+      float espiral(vec2 p, float voltas, float w) { // distância até r = φ^(2θ/π): cada quarto de volta cresce φ vezes
+        float r = length(p), th = atan(p.y, p.x), k = 3.14159 / 2. / log(PHI), e = log(max(r, 1e-4)) * k, d = abs(fract((e - th) / 6.28318 + .5) - .5) * 6.28318 / k * r; return smoothstep(w, w * .35, d) * step(e, .0) * step(-voltas * 6.28318, e); }
+      void main() { vec2 p = vU; float r = length(p); if (r > 1.) discard; int t = int(vD.x + .5); vec3 c = vC.rgb; float a = 0., soma = 1., q = vD.z, s = vD.y, A = atan(p.y, p.x), tm = uTp;
+        if (t == 0) a = pow(1. - r, 2.);
+        else if (t == 1) { // Azul: tudo escorre para o centro. O braço da espiral aperta como queda livre
+          float R = .30, z = r / R; float br = A + 3.2 * log(r + .04) + tm * 7., f = rv2(vec2(cos(br) * 2.6 + s * 9., sin(br) * 2.6 + r * 3. + tm * 3.)), f2 = rv2(vec2(cos(br * 1. + 2.) * 6., sin(br + 2.) * 6. + r * 9. + tm * 6.));
+          float fio = smoothstep(.55, .85, f * .65 + f2 * .45) * smoothstep(1., .35, r); vec3 az = vec3(.006, .045, 1.);
+          if (z < 1.) { float n = sqrt(1. - z * z), m = rv3(vec3(p / R * 2.2, n * 2.) + vec3(0., 0., tm * 2.5)); c = mix(az * 1.25, vec3(.10, .42, 1.6), smoothstep(.35, .7, m)); c = mix(c, vec3(1.5, 1.9, 2.1), smoothstep(.72, .16, z + (m - .5) * .25)); c = mix(c, vec3(.0, .004, .10), smoothstep(.86, .98, z) * .85); a = 1.; soma = 0.; }
+          else { a = fio * .95 + .30 * exp(-(z - 1.) * 2.2); c = mix(az, vec3(.35, .8, 1.5), fio * smoothstep(.95, .35, r)); soma = .55; } }
+        else if (t == 2) { // Vermelho: o mesmo desenho ao contrário, tudo é empurrado para fora
+          float R = .26, z = r / R, br = A - 2.4 * log(r + .05) - tm * 9., f = rv2(vec2(cos(br) * 2.4 + s * 9., sin(br) * 2.4 - r * 4. + tm * 9.)), fita = smoothstep(.58, .66, f) * smoothstep(1., .5, r + (1. - f) * .3);
+          if (z < 1.) { float m = rv3(vec3(p / R * 2.5, tm * 6.)); c = mix(vec3(1.3, .004, .02), vec3(1.7, .16, .12), smoothstep(.4, .75, m)); c = mix(c, vec3(2., 1.7, 1.5), smoothstep(.6, .12, z)); a = 1.; soma = 0.; }
+          else { float bo = smoothstep(.58, .61, f) * (1. - smoothstep(.63, .67, f)); c = mix(vec3(1.2, .008, .03), vec3(.05, 0., .005), bo * .8); a = max(fita * .95, .55 * exp(-(z - 1.) * 2.6)); soma = fita > .3 ? .15 : 1.; } }
+        else if (t == 3) { // Roxo: casca violeta, miolo magenta e branco, borda que come a luz
+          float R = .60, z = r / R, n = z < 1. ? sqrt(1. - z * z) : 0., m = rv3(vec3(p / R * 1.9, n * 1.9) + vec3(tm * 1.2, -tm * 2.2, tm * 1.7) + s), m2 = rv3(vec3(p / R * 4.6, n * 4.) - vec3(0., tm * 5., 0.));
+          if (z < 1.) { c = mix(vec3(.07, .003, .30), vec3(.36, .03, 1.5), smoothstep(.25, .60, m)); c = mix(c, vec3(1.5, .10, 1.8), smoothstep(.50, .72, m * .6 + m2 * .5)); c = mix(c, vec3(2.4, 1.7, 2.6), smoothstep(.68, .15, z + (m2 - .5) * .45)); c += vec3(.55, .08, 1.2) * pow(z, 7.) * 1.3; a = 1.; soma = 0.; }
+          else { float e = exp(-(z - 1.) * 4.), l = rv2(vec2(A * 5. + s, tm * 5. - z * 3.)); a = e * (.35 + .75 * smoothstep(.4, .8, l)) * smoothstep(1., .85, r); c = mix(vec3(.17, .01, 1.), vec3(1.1, .10, 1.5), e * l); soma = .6; } }
+        else if (t == 4) { // a espiral áurea com os quadrados que a constroem; q = quanto já se fechou
+          float w = .035, e = espiral(p, 2.2 * q, .05); vec2 o = vec2(0.); float qd = 0.; vec2 u = p * mat2(.9, .43, -.43, .9);
+          for (int i = 0; i < 6; i++) { float R = pow(PHI, -float(i)) * .78; vec2 k = abs(u); float b = abs(max(k.x, k.y / PHI * 1.618) - R * .8); qd = max(qd, smoothstep(.014, .004, b) * step(float(5 - i) / 6., q)); }
+          a = max(e, qd * .5) * smoothstep(1., .9, r) * vC.a; float br = pow(max(0., 1. - r), 3.) * q; c = mix(c, vec3(1.5, 1.05, .28), e * .8); a = max(a, br * .8); soma = .7; }
+        else if (t == 5) { // buraco: uma vírgula preta que gira, com aros azuis e um fio laranja
+          float an = A - q, k = 3.14159 / 2. / log(PHI), e = log(max(r, 1e-3)) * k * 1.1, v = fract((e - an) / 6.28318), nu = smoothstep(.46, .40, r); float braco = smoothstep(.0, .05, v) * smoothstep(.62, .56, v) * smoothstep(.98, .92, r); a = max(nu, braco);
+          float bo = (smoothstep(.10, .06, abs(v - .59)) + smoothstep(.06, .03, abs(v - .02))) * step(.36, r) * smoothstep(1., .9, r), fi = smoothstep(.045, .02, abs(v - .80)) * step(.3, r) * smoothstep(.98, .85, r); c = vec3(.004, .003, .010); c = mix(c, vec3(.10, .42, 1.1), bo); c = mix(c, vec3(1.3, .30, .02), fi); a = max(a, max(bo, fi)) * vC.a; float cn = .5 + .5 * sin(e * 3. - an * 3.); c += vec3(.02, .07, .22) * cn * nu * smoothstep(.1, .46, r); soma = 0.; }
+        else if (t == 6) { // unha girando: disco fino, com o borrão da ponta
+          float b = pow(.5 + .5 * cos(A * 1. - q), 6.) + pow(.5 + .5 * cos(A * 1. - q + 3.14), 6.) * .4, an = smoothstep(.10, .03, abs(r - .82)); a = max(an, smoothstep(.85, .8, r) * (.25 + .75 * b)); c = mix(c, vec3(1.3), max(an * .7, b * .6)); a *= vC.a; soma = .5; }
+        else if (t == 7) { float w = .02 + .05 * q; a = smoothstep(w, w * .3, abs(r - .92 + w)) * vC.a * (.55 + .45 * rv2(vec2(A * 3. + s * 9., uT * 2.))); soma = 1.; }
+        else { float k = pow(.5 + .5 * cos(A * 4. + s * 6.), 40.) * .8 + pow(.5 + .5 * cos(A * 6. - s * 9.), 60.) * .5; a = min(1., pow(1. - r, 3.) * 2.2 + k * pow(1. - r, 1.5)); c = mix(c, vec3(2.), smoothstep(.5, .1, r)); }
+        a = min(a, 1.) * (t >= 4 && t <= 7 ? 1. : vC.a); if (a < .004) discard; c = leis(c, vMundo, vD.w); gl_FragColor = vec4(c * a, a * (1. - soma));
+        #include <colorspace_fragment>
+      }` });
+  const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 26; cena.add(m);
+  return {
+    comecar() { L.length = 0; },
+    // n: normal [x,y,z] ou null para olhar a câmera. q: valor próprio de cada tipo
+    por(tipo, x, y, z, r, { cor = '#ffffff', a = 1, n: nor = null, giro = 0, semente = 0, q = 0, livre = 0 } = {}) { if (L.length < n && r > 0) L.push([x, y, z, r, nor, giro, rgb(cor), a, tipo, semente, q, livre, 0]); },
+    enviar(camera) {
+      m.visible = L.length > 0; g.instanceCount = L.length; if (!L.length) return; const e = camera.matrixWorld.elements; for (const l of L) l[12] = (l[0] - e[12]) ** 2 + (l[1] - e[13]) ** 2 + (l[2] - e[14]) ** 2; L.sort((p, q) => q[12] - p[12]);
+      const [a, b, c, d] = at.map(q => q.array); L.forEach((l, i) => { i *= 4; a[i] = l[0]; a[i + 1] = l[1]; a[i + 2] = l[2]; a[i + 3] = l[3]; b[i] = l[4]?.[0] || 0; b[i + 1] = l[4]?.[1] || 0; b[i + 2] = l[4]?.[2] || 0; b[i + 3] = l[5]; c[i] = l[6][0]; c[i + 1] = l[6][1]; c[i + 2] = l[6][2]; c[i + 3] = l[7]; d[i] = l[8]; d[i + 1] = l[9]; d[i + 2] = l[10]; d[i + 3] = l[11]; }); for (const q of at) q.needsUpdate = true;
+    },
+    descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
   };
 }

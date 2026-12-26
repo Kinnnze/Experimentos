@@ -44,7 +44,14 @@ export function criarMapa() {
     }
     const t = grande ? R / 60 : R / 24; for (const v of vistas.values()) { const [x, y] = pt(v.x, v.z), dx = x - R / 2, dy = y - R / 2, d = Math.hypot(dx, dy), lim = R / 2 - t * 1.6; if (d > lim) { if (grande || d > lim * 1.7) continue; itemC(c, v, R / 2 + dx / d * lim, R / 2 + dy / d * lim, t * .75); } else itemC(c, v, x, y, t); }
     for (const q of w.campos) if (q.tipo === 'lugar' && q.soDe === eu.id) { let [x, y] = pt(q.x, q.z); const dx = x - R / 2, dy = y - R / 2, d = Math.hypot(dx, dy), lim = R / 2 - t * 1.4; if (d > lim) { x = R / 2 + dx / d * lim; y = R / 2 + dy / d * lim; } c.beginPath(); c.arc(x, y, t * .8, 0, 7); c.fillStyle = '#4be38a'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#1b0f33'; c.stroke(); }
-    if (grande) { c.font = `${R / 30}px "Dela Gothic One",sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round'; for (const b of nomes) { const [x, y] = pt(b.x, b.z); c.lineWidth = R / 110; c.strokeStyle = '#1b0f33'; c.strokeText(b.nome, x, y); c.fillStyle = '#fff'; c.fillText(b.nome, x, y); } }
+    if (grande) { // bairros primeiro; um nome que cairia em cima de outro não aparece
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const postos = [], [ex, ey] = pt(eu.x, eu.z); postos.push([ex - t, ey - t, ex + t, ey + t]);
+      for (const b of [...nomes].sort((p, q) => (q.tipo === 'bairro') - (p.tipo === 'bairro'))) {
+        const f = R / (b.tipo === 'bairro' ? 29 : 36); c.font = `${f}px "Dela Gothic One",sans-serif`; let [x, y] = pt(b.x, b.z); const l = c.measureText(b.nome).width / 2 + f * .3; x = limitar(x, l + f * .4, R - l - f * .4); y = limitar(y, f * 1.1, R - f * 1.1);
+        const livre = [0, f * 1.25, -f * 1.25].find(d => !postos.some(q => x - l < q[2] && x + l > q[0] && y + d - f * .55 < q[3] && y + d + f * .55 > q[1])); if (livre === undefined) continue; y += livre;
+        postos.push([x - l, y - f * .55, x + l, y + f * .55]); c.lineWidth = f / 3.6; c.strokeStyle = '#1b0f33'; c.strokeText(b.nome, x, y); c.fillStyle = b.tipo === 'bairro' ? '#fff' : '#ffe98a'; c.fillText(b.nome, x, y);
+      }
+    }
     const [x, y] = pt(eu.x, eu.z); seta(c, x, y, (grande ? -cam.giro : giro - cam.giro), t * 1.15, '#ffd91a');
   }
   return { trabalhar, notar, desenhar, vistas, marcar(i) { vistas.set(i.id, { id: i.id, tipo: i.tipo, x: i.x, y: i.y, z: i.z }); }, get pronto() { return lin >= T.height && !fila.length; }, esquecer() { vistas.clear(); } };

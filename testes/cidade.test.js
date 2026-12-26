@@ -1,3 +1,4 @@
+import { Saida, malhar, iluminar, abrirLuz } from '../src/cena/cidade/malha.js';
 import test from 'node:test'; import assert from 'node:assert';
 import { criarCidade, rota, noPerto, passarTransito } from '../src/sim/cidade/index.js'; import { alturaEm, solidoEm, superficieEm, SUP } from '../src/sim/voxel.js'; import { criarLutador, passo } from '../src/sim/mundo.js';
 let ms = performance.now(); const w = criarCidade({ semente: 1 }); ms = performance.now() - ms; const N = w.cidade.nav, C = w.cidade;
@@ -21,3 +22,17 @@ test('pontos de item e de nascimento são livres e alcançáveis', () => {
 test('dá para subir da rua ao telhado de um arranha-céu', () => { let m = 0; for (let i = 0; i < N.n; i++) if (N.tipo[i] === 6 && N.y[i] > N.y[m]) m = i; assert.ok(N.y[m] > 40); assert.ok(rota(N, C.pontosDeNascimento[0].no, m, { max: 1e6 })); });
 test('achar o nó perto é certo', () => { const p = C.pontosDeNascimento[5]; assert.equal(noPerto(N, p.x, p.y, p.z), p.no); });
 test('trânsito: carros nascem perto de alguém e andam', () => { const b = C.pontosDeNascimento.find(p => Math.hypot(p.x - C.cruzes[7].x, p.z - C.cruzes[7].z) < 60) || C.pontosDeNascimento[0]; criarLutador(w, { x: b.x, y: b.y, z: b.z, bot: true }); let maxV = 0; for (let i = 0; i < 900; i++) { passo(w); passarTransito(w, 1 / 60); for (const c of w.corpos) if (c.dirige) maxV = Math.max(maxV, Math.hypot(c.vx, c.vz)); } const n = w.corpos.filter(c => c.dirige).length; assert.ok(n > 0 && maxV > 4, `${n} carros, ${maxV} m/s`); });
+
+test('malha: luz refeita aos pedaços é igual à do zero, e nada falta nem sobra na superfície', () => {
+  const w = criarCidade({ semente: 1 }), so = new Saida(), sv = new Saida(); let vistos = 0;
+  for (const e0 of w.est.values()) {
+    if (!['italia', 'japao', 'centro'].includes(e0.info?.bairro) || e0.tipo === 'muro' || vistos++ > 24) continue; const e = { ...e0, mat: e0.mat.slice(), dano: null, orig: e0.mat.slice() };
+    const L = iluminar(e, 15), saiu = [], cx = e.nx >> 1, cy = 4; for (let y = 0; y < Math.min(e.ny, 9); y++) for (let z = 0; z < Math.min(e.nz, 8); z++) for (let x = cx - 5; x < cx + 5; x++) { const i = (y * e.nz + z) * e.nx + x; if (x >= 0 && x < e.nx && e.mat[i] && Math.hypot(x - cx, y - cy, z) < 5) { e.mat[i] = 0; saiu.push(i); } }
+    abrirLuz(e, L, saiu); assert.deepEqual(L, iluminar(e, 15));
+    // sem telha nem vidro, a área da malha tem de ser a das faces à mostra
+    for (let i = 0; i < e.mat.length; i++) if ([1, 3].includes(e.mat[i] & 15)) e.mat[i] = 0; let faces = 0; const v = (x, y, z) => x < 0 || y < 0 || z < 0 || x >= e.nx || y >= e.ny || z >= e.nz ? 0 : e.mat[(y * e.nz + z) * e.nx + x];
+    for (let y = 0; y < e.ny; y++) for (let z = 0; z < e.nz; z++) for (let x = 0; x < e.nx; x++) if (v(x, y, z)) faces += !v(x - 1, y, z) + !v(x + 1, y, z) + (y > 0 && !v(x, y - 1, z)) + !v(x, y + 1, z) + !v(x, y, z - 1) + !v(x, y, z + 1);
+    so.zerar(); sv.zerar(); for (let y = 0; y < e.ny; y += 21) for (let z = 0; z < e.nz; z += 24) for (let x = 0; x < e.nx; x += 24) malhar(e, L, [x, y, z, Math.min(e.nx, x + 24), Math.min(e.ny, y + 21), Math.min(e.nz, z + 24)], 0, so, sv);
+    let area = 0; for (let k = 0; k < so.n; k++) area += so.a2[k * 16 + 2] * so.a2[k * 16 + 3]; assert.equal(area, faces); assert.equal(sv.n, 0);
+  }
+});

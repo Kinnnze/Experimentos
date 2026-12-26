@@ -97,12 +97,12 @@ function livreDeCorpos(l, dx, dz, max) {
 }
 // Dado para onde quer ir, escolhe a direção livre mais parecida. `nota(dx,dz)` soma preferências de luta. Devolve { x, z, pulo, livre, preso }.
 export function desviar(w, l, ang, alcance = 2.4, lado = 0, nota = null, medoBorda = QUEDA) {
-  const pe = pesDe(l); corposPerto(w, l, alcance); let m = null, mv = -1e9;
+  if (!Number.isFinite(ang)) ang = l.olhar || 0; const pe = pesDe(l); corposPerto(w, l, alcance); let m = null, mv = -1e9;
   for (const a of ANG) {
     const g = ang + a, dx = Math.sin(g), dz = Math.cos(g), s = sonda(w, l.x, pe, l.z, dx, dz, alcance, 0.6), c = livreDeCorpos(l, dx, dz, alcance); let d = Math.min(s.d, c), pulo = s.pulo >= 0 && s.pulo < 1.5 || c < 1.3 && s.d > c + 1;
     if (s.borda && s.d < 1.3) { for (const v of [2.4, 3.6, 5, VAO]) { const X = l.x + dx * v, Z = l.z + dz * v, f = passar(w, X, pe, Z, 0.7, 2.5); if (f === f) { d = Math.max(d, alcance * 0.7); pulo = s.d < 0.7; break; } } if (!pulo && medoBorda > QUEDA) { const f = piso(w, l.x + dx * 1.2, pe, l.z + dz * 1.2); if (pe - f < medoBorda) d = alcance * 0.6; } }
     const v = Math.min(1, d / alcance) * 2.2 - Math.abs(a) * 0.62 - (d < 0.7 ? 2 : 0) + (lado && Math.sign(a) === lado ? 0.12 : 0) - (pulo ? 0.15 : 0) + (nota ? nota(dx, dz) : 0);
-    if (v > mv) { mv = v; m = { x: dx, z: dz, pulo, livre: d, lado: Math.sign(a), a }; } if (!nota && a === 0 && d >= alcance - 0.01) break;
+    if (v > mv || !m) { mv = v; m = { x: dx, z: dz, pulo, livre: d, lado: Math.sign(a), a }; } if (!nota && a === 0 && d >= alcance - 0.01) break;
   }
   m.preso = m.livre < 0.6; return m;
 }

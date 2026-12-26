@@ -37,7 +37,7 @@ test('Roxo nasce da soma de Azul e Vermelho e apaga uma vala', () => {
   assert.ok(ev.some(q => q.t === 'roxoNasceu'), 'nasceu'); assert.ok(!solidoEm(w, 60.3, 0.8, 40), 'abriu a parede'); assert.ok(o.morto || o.vida < 60, 'quem estava na linha: ' + o.vida); assert.ok(e.mat.some(v => v));
 });
 test('Vazio: ninguém age, menos quem toca o Gojo; depois a técnica queima', () => {
-  const w = mundo(3), [g, a, b] = w.lutadores; a.x = 44; b.x = g.x + 0.95; darStand(w, g, 'gojo', 1); a.cmd.mx = 1; b.cmd.mx = 0; toque(w, g.id, 'vazio', a, 0.1); assert.ok(w.campos.some(c => c.tipo === 'vazio')); a.cmd.b.rajada = true; a.cmd.mx = -1; const x = a.x; andar(w, 1, () => { b.x = g.x + 0.95; b.vx = 0; a.cmd.b = { rajada: true }; a.cmd.mx = -1; }); assert.ok(Math.abs(a.x - x) < 1.6 && a.tonto > 1); assert.ok(!(b.inundado > 0) && b.tonto <= 0);
+  const w = mundo(3), [g, a, b] = w.lutadores; a.x = 44; b.x = g.x + 0.95; darStand(w, g, 'gojo', 1); toque(w, g.id, 'vazio', a, 0.1); assert.ok(w.campos.some(c => c.tipo === 'vazio')); a.cmd.b.rajada = true; a.cmd.mx = -1; const x = a.x; andar(w, 1, () => { b.x = g.x + 0.95; b.vx = 0; a.cmd.b = { rajada: true }; a.cmd.mx = -1; }); assert.ok(Math.abs(a.x - x) < 1.6 && a.tonto > 1); assert.ok(!(b.inundado > 0) && b.tonto <= 0);
   assert.equal(enxerga(w, criarLutador(w, { x: 80, y: 0.45, z: 40 }), a), false); andar(w, 2); assert.ok(g.stand.d.queimado > 0 && !w.campos.some(c => c.tipo === 'infinito'));
 });
 test('Passo azul não atravessa parede', () => { const w = mundo(1), [g] = w.lutadores; parede(w, 48, 34, 2, 24); darStand(w, g, 'gojo'); toque(w, g.id, 'passo', { x: 60, y: 0.45, z: 40 }, 0.6); assert.ok(g.x > 45 && g.x < 48, g.x); });

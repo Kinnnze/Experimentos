@@ -14,9 +14,9 @@ export function criarLuz(THREE, cena, renderer) {
         if (uNoite > .01) c += vec3(.85, .92, 1.) * (estrelas(d, 40., .10) + estrelas(d + 4., 71., .07) * .6) * uNoite * smoothstep(0., .25, d.y);
         float s = dot(d, uSolDir); c += (uSolCor * 1.2 + .4) * smoothstep(.9986, .9992, s) * (1. - uFaixa); vec3 lu = normalize(uLua); float m = dot(d, lu); c += vec3(.9, .94, 1.) * smoothstep(.9988, .9991, m) * (1. - .75 * smoothstep(.9988, .9991, dot(d, normalize(lu + vec3(.022, .012, 0.))))) * uNoite;
         if (uFaixa > .001) { float q = abs(dot(d, uEixo)), n = rv2(vec2(atan(d.y, dot(d, cross(uEixo, vec3(0., 1., 0.)))) * 9. - uTu * .02, q * 30.)); c = mix(c, vec3(.20, .16, .42) + vec3(.30, .16, .20) * smoothstep(.7, 0., q), uFaixa * .7); c += (vec3(1.5, 1.2, .75) * exp(-q * 26.) + vec3(1., .42, .12) * exp(-q * 7.) * .55) * uFaixa * (.8 + .3 * n); }
-        if (d.y > .015) { vec2 p = d.xz / (d.y + .16) * 1.25 + vec2(uTu * .006, uTu * .0025); float n = rv2(p) * .55 + rv2(p * 2.1 + 5.) * .28 + (uDetalhe > .5 ? rv2(p * 4.3 + 9.) * .14 + rv2(p * 9.1) * .07 : .10); float nb = smoothstep(.56, .62, n), lz = rv2(p + uSolDir.xz * .16) * .55 + rv2((p + uSolDir.xz * .16) * 2.1 + 5.) * .28 + .10;
-          vec3 nuv = mix(uNuvem, uNuvemS, smoothstep(-.03, .05, lz - n + .06)); c = mix(c, nuv, nb * smoothstep(.015, .16, d.y) * .92); }
-        gl_FragColor = vec4(leis(c, cameraPosition + d * 420., 0.), 1.);
+        if (d.y > .015) { vec2 p = d.xz / (d.y + .16) * 1.25 + vec2(uTu * .006, uTu * .0025); float n = rv2(p) * .55 + rv2(p * 2.1 + 5.) * .28 + (uDetalhe > .5 ? rv2(p * 4.3 + 9.) * .14 + rv2(p * 9.1) * .07 : .10); float nb = smoothstep(.50, .70, n), lz = rv2(p + uSolDir.xz * .16) * .55 + rv2((p + uSolDir.xz * .16) * 2.1 + 5.) * .28 + .10;
+          vec3 nuv = mix(uNuvem, uNuvemS, smoothstep(-.16, .20, lz - n + .06)); c = mix(c, nuv, nb * smoothstep(.015, .16, d.y) * .92); }
+        if (uDominio.w > 0.) c = dominioV(d, normalize(uAlvo - cameraPosition)); gl_FragColor = vec4(leis(c, cameraPosition + d * 420., 0.), 1.);
         #include <colorspace_fragment>
       }` });
   const ceu = new T.Mesh(g, mat); ceu.frustumCulled = false; ceu.renderOrder = 90; cena.add(ceu);
@@ -38,7 +38,7 @@ export function criarLuz(THREE, cena, renderer) {
       const p = lado * 2 / Math.max(1, sol.shadow.mapSize.x), f = v => Math.round(v / (p * 4)) * p * 4; sol.target.position.set(f(foco.x), f(foco.y), f(foco.z)); sol.position.set(sol.target.position.x + dx / l * 90, sol.target.position.y + dy / l * 90, sol.target.position.z + dz / l * 90);
       sol.shadow.autoUpdate = false; if (quadro++ % pula === 0) sol.shadow.needsUpdate = true;
     },
-    ajustar(q) { qual = q; const t = [1024, 1536, 2048][q]; lado = [22, 30, 42][q]; pula = q < 2 ? 2 : 1; Object.assign(cam, { left: -lado, right: lado, top: lado, bottom: -lado, near: 1, far: 190 }); cam.updateProjectionMatrix(); if (sol.shadow.mapSize.x !== t) { sol.shadow.mapSize.set(t, t); sol.shadow.map?.dispose(); sol.shadow.map = null; } sol.shadow.bias = -.0006; sol.shadow.normalBias = .035; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; mat.uniforms.uDetalhe.value = q > 0 ? 1 : 0; },
+    ajustar(q) { qual = q; const t = [1024, 1536, 2048][q]; lado = [22, 30, 42][q]; pula = q < 2 ? 2 : 1; Object.assign(cam, { left: -lado, right: lado, top: lado, bottom: -lado, near: 1, far: 190 }); cam.updateProjectionMatrix(); if (sol.shadow.mapSize.x !== t) { sol.shadow.mapSize.set(t, t); sol.shadow.map?.dispose(); sol.shadow.map = null; } sol.shadow.bias = -.0006; sol.shadow.normalBias = .035; sol.shadow.radius = [1, 1.8, 2.4][q]; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; mat.uniforms.uDetalhe.value = q > 0 ? 1 : 0; },
     hora: () => ((tAnt || 0) / DIA + luz.inicio) % 1, get taxa() { return taxa; },
     descartar() { cena.remove(sol, sol.target, amb, ceu); g.dispose(); mat.dispose(); sol.shadow.map?.dispose(); },
   };

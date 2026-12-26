@@ -143,7 +143,9 @@ registrar({
     return [{ botao: 'apagar', ligado: !!a, progresso: a ? 1 - a.dur / a.max : undefined, texto: a ? (a.max - a.dur).toFixed(1) : '' }, { botao: 'epitaph', ligado: !!d.epitaph, texto: d.perigo > 0 ? d.perigo.toFixed(1) : '' }, { botao: 'golpe', ligado: !!d.armado }, { botao: 'sangue', bloqueado: l.vida <= 6 }];
   },
   ia: {
-    distancia: [1.2, 3],
+    distancia: [1.2, 2.6],
+    // Dentro do tempo apagado só existe um lugar bom: as costas de quem se quer matar.
+    passiva(w, l, ctx) { const a = ctx.alvo; return l.foraDoTempo && a && a.dist > 1.4 ? { ...atras(a, 1.3), valor: 3 } : null; },
     avaliar(w, l, ctx) {
       const r = [], a = ctx.alvo, d = l.stand.d, p = ameaca(ctx, 0.55), dist0 = ctx.dist ?? 99, ap = w.tempo.apagado?.[l.id];
       if (ap) { // dentro do trecho apagado: ir para trás do alvo, cegar, deixar o corte armado e só então deixar o tempo voltar
@@ -158,6 +160,7 @@ registrar({
       if (!a) { if (d.epitaph) r.push({ botao: 'epitaph', valor: 0.3, motivo: 'poupar fôlego' }); return r; }
       const comprometido = a.cmd.b.rajada || preparando(a) || a.tonto > 0; // o que se vê de fora: já está golpeando ou preparando
       if (ctx.vis && apaga && dist0 < 11 && comprometido && l.folego > 0.45) r.push({ botao: 'apagar', valor: 0.82, motivo: 'atacar no salto', mover: atras(a) });
+      if (ctx.vis && apaga && dist0 > 3 && dist0 < 15 && l.folego > 0.5 && pronto(l, 'golpe')) r.push({ botao: 'apagar', valor: a.stand ? 0.74 : 0.6, motivo: 'encurtar sem existir', mover: atras(a) });
       if (ctx.vis && dist0 < 2.7) { r.push({ botao: 'golpe', valor: a.tonto > 0 || a.cego > 0 ? 0.92 : 0.66, mira: a }); r.push({ botao: 'rajada', valor: 0.6, mira: a, segura: 0.7 }); }
       if (ctx.vis && dist0 > 2 && dist0 < 7 && l.vida > 35 && !(a.cego > 0)) r.push({ botao: 'sangue', valor: 0.4, mira: { x: a.x + a.vx * dist0 / 17, y: a.y + 0.2, z: a.z + a.vz * dist0 / 17 } });
       const briga = dist0 < 14; if (!d.epitaph && briga && l.folego > 0.75 && l.stand.nivel) r.push({ botao: 'epitaph', valor: 0.5, motivo: 'vigiar' }); else if (d.epitaph && (!briga || l.folego < 0.4)) r.push({ botao: 'epitaph', valor: 0.55, motivo: 'poupar' });

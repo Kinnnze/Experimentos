@@ -156,7 +156,7 @@ registrar({
     const d = l.stand.d; if (d.carregando > 0 && (d.carregando -= h) <= 0) { d.carregando = 0; d.balas = 6; }
     if (d.dobra) { const f = w.corpos.find(c => c.id === d.dobra.id); d.dobra.t += h; if (!f || d.dobra.t > 0.7) { d.dobra = null; if (f) F.tirarCorpo(w, f); } else { const n = espremido(w, l); if (n) atravessar(w, l, n); } } // se levarem o pano embora, não há sanduíche
     if (d.fora) { const o = d.fora; o.t -= h; const x = l.x - o.x, z = l.z - o.z, n = Math.hypot(x, z); if (n > FORA_ALCANCE) { l.x = o.x + x / n * FORA_ALCANCE; l.z = o.z + z / n * FORA_ALCANCE; } if (l.camada !== 'mundo:' + l.id) { d.fora = null; l.stand.rec.bandeira = 5; } else if (o.t <= 0 && apoiado(w, l) || o.t < FORA_MAX - 0.25 && l.cmd.b.rajada && apoiado(w, l)) voltarDoMundo(w, l); else return; }
-    const c = noVao(w, l); if (rajada(w, l, h, c ? { E: 620, cadencia: 7, custo: 0.2, tipo: 'cutilada' } : { E: 1050, cadencia: 10, custo: 0.28, tipo: 'cutilada' }) && c && l.s) c.exposto = { x: l.s.x, y: l.s.y, z: l.s.z, ate: w.t + 0.25 };
+    const c = noVao(w, l); if (rajada(w, l, h, c ? { E: 620, cadencia: 7, custo: 0.2, tipo: 'cutilada' } : { E: 920, cadencia: 9, custo: 0.28, tipo: 'cutilada' }) && c && l.s) c.exposto = { x: l.s.x, y: l.s.y, z: l.s.z, ate: w.t + 0.25 };
     for (const k in d.desvio) if (w.t - d.desvio[k] > 1) delete d.desvio[k];
   },
   acabar(w, l) { const d = l.stand.d; delete l.entreMundos; if (d.fora && l.camada === 'mundo:' + l.id) delete l.camada; w.campos = w.campos.filter(c => !(c.tipo === 'lovetrain' && c.dono === l.id)); for (const o of w.lutadores.slice()) if (o.copia?.dono === l.id && !o.morto) { w.lutadores = w.lutadores.filter(q => q !== o); fato(w, 'voltou', { x: o.x, y: o.y, z: o.z, id: o.id, de: o.identidade }); } },

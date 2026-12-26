@@ -10,6 +10,9 @@ export function tratar(mat, { livre: dado, fura = false, vulto = null } = {}) {
     antes?.(s, r); Object.assign(s.uniforms, U, { uLivre: livre }, vulto ? { uVulto: vulto } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundoE;').replace('#include <project_vertex>', `#include <project_vertex>
       vec4 mundoE = vec4(transformed, 1.);
+      #ifdef USE_BATCHING
+        mundoE = batchingMatrix * mundoE;
+      #endif
       #ifdef USE_INSTANCING
         mundoE = instanceMatrix * mundoE;
       #endif

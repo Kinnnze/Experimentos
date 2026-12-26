@@ -12,7 +12,7 @@ import { batizar } from '../ia/personalidade.js';
    w.itens = [{ id, tipo, x, y, z, vy, dados }]
    l.arma = { tipo, n, rec } · l.oferta = { item, tipo, acao } o que o botão pegar faria agora · l.colocacao */
 export const ETAPAS = [ // espera, fechamento, raio final (fração do primeiro), dano por segundo fora
-  [115, 60, 0.62, 0.8], [75, 50, 0.38, 1.4], [60, 45, 0.23, 2.4], [45, 40, 0.13, 4], [35, 35, 0.07, 6.5], [25, 30, 0.028, 10], [15, 35, 0, 15],
+  [130, 60, 0.62, 0.8], [90, 50, 0.38, 1.4], [70, 45, 0.23, 2.4], [50, 40, 0.13, 4], [35, 35, 0.07, 6.5], [25, 30, 0.028, 10], [15, 35, 0, 15],
 ];
 export const ARMAS = {
   faca: { nome: 'Facas', n: 6, rec: 0.35, alcance: 22, v: 32 }, revolver: { nome: 'Revólver', n: 6, rec: 0.55, alcance: 70, v: 260 },

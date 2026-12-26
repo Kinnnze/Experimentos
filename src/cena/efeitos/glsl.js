@@ -19,6 +19,7 @@ export const U = {
   uLuzP: { value: Array.from({ length: NLUZ }, v4) }, uLuzC: { value: Array.from({ length: NLUZ }, v3) }, // luzes dos poderes: posição e alcance; cor
   uVivo: { value: v3().set(1, 0, 0) }, uVultoC: { value: .06 }, // gosto: que cores continuam vivas no tempo parado (dourado, vermelho, azul); quanto do cenário sobra no tempo apagado
   uTinge: { value: v4() }, uTingeC: { value: v3().set(0, 0, 0) }, // um poder enorme toma a luz em volta dele: centro e força; cor que sobra
+  uFuro: { value: v3().set(.42, .5, -.76) }, // para que lado fica o horizonte de eventos do Vazio
   uAbre: { value: 9 },           // s desde que o Vazio engoliu quem olha
   // ar e céu
   uSolDir: { value: v3().set(.4, .8, .3) }, uSolCor: { value: cor('#fff3dc') }, uZenite: { value: cor('#3f8fe0') }, uHorizonte: { value: cor('#cfeaff') },
@@ -33,8 +34,8 @@ float rv3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); 
 float pontos(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(.06711056, .00583715)))); }
 float estrelas(vec3 d, float n, float dens) { vec3 q = d * n, i = floor(q), f = fract(q) - .5; float s = h31(i); vec3 o = (vec3(h31(i + 7.), h31(i + 13.), h31(i + 29.)) - .5) * .55; return step(1. - dens, s) * smoothstep(.17 * (.4 + .6 * fract(s * 57.)), .02, length(f - o)); }`;
 export const UNI = `
-uniform float uT, uTp, uTu, uRaio, uGrosso, uApaga, uRebobina, uZero, uCosmo, uCamada, uFura, uNoite, uFaixa, uNevoa, uAbre, uVultoC;
-uniform vec3 uOnda, uApagaC, uAlvo, uSolDir, uSolCor, uZenite, uHorizonte, uNuvem, uNuvemS, uEixo, uVivo, uTingeC; uniform vec4 uDominio, uTinge;
+uniform float uT, uTp, uTu, uRaio, uGrosso, uApaga, uRebobina, uZero, uCosmo, uCamada, uFura, uNoite, uFaixa, uNevoa, uAbre, uCalmo, uVultoC;
+uniform vec3 uOnda, uApagaC, uAlvo, uSolDir, uSolCor, uZenite, uHorizonte, uNuvem, uNuvemS, uEixo, uVivo, uTingeC, uFuro; uniform vec4 uDominio, uTinge;
 uniform vec4 uLuzP[${NLUZ}]; uniform vec3 uLuzC[${NLUZ}];`;
 // As leis. `livre` = 1 para quem não é atingido por elas. Entrada e saída em luz linear.
 export const LEIS = RUIDO + `
@@ -50,7 +51,7 @@ vec3 nebulosa(vec3 d, float t) {
   return c + vec3(1., .95, .85) * (estrelas(d, 24., .12) + .7 * estrelas(d + 5., 43., .12)); }
 // Por dentro do Vazio Ilimitado: espaço, disco dourado e ciano em volta do horizonte de eventos.
 vec3 infinitoV(vec3 d, float t) {
-  vec3 o = normalize(vec3(.42, .50, -.76)), x = normalize(cross(o, vec3(0., 1., 0.))), y = cross(x, o); float f = dot(d, o); vec2 p = vec2(dot(d, x), dot(d, y)) / max(f, .12); float r = length(p), R = .34;
+  vec3 o = normalize(uFuro), x = normalize(cross(o, vec3(0., 1., 0.))), y = cross(x, o); float f = dot(d, o); vec2 p = vec2(dot(d, x), dot(d, y)) / max(f, .12); float r = length(p), R = .34;
   vec2 q = mat2(.94, .34, -.34, .94) * p; float dq = length(q * vec2(1., 3.4)), ang = atan(q.y * 3.4, q.x);
   vec3 dd = normalize(d - (f > 0. ? .10 * (x * p.x + y * p.y) / max(r * r * r * 6., .06) * smoothstep(1.6, .3, r) : vec3(0.)));
   float n = rv3(dd * 2.6 + 4.), m = rv3(dd * 5.5 + n * 2.); vec3 c = mix(vec3(.004, .004, .02), vec3(.05, .03, .20), n * n) + vec3(.02, .16, .30) * pow(m, 4.) * 1.6 + vec3(.24, .03, .30) * pow(rv3(dd * 3.7 + 9.), 4.);

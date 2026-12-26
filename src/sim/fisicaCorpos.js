@@ -163,8 +163,8 @@ export function chocar(w, a, b, nx, ny, nz, pen, x, y, z, Ra, Rb) {
     let tx = ux - vn * nx, ty = uy - vn * ny, tz = uz - vn * nz; const ga = giroDe(a), gb = giroDe(b); if (ga) { tx -= (ga.y * nz - ga.z * ny) * a.r; ty -= (ga.z * nx - ga.x * nz) * a.r; tz -= (ga.x * ny - ga.y * nx) * a.r; } if (gb) { tx -= (gb.y * nz - gb.z * ny) * b.r; ty -= (gb.z * nx - gb.x * nz) * b.r; tz -= (gb.x * ny - gb.y * nx) * b.r; }
     const vt = Math.hypot(tx, ty, tz); if (vt > .05 && !(la && ny > .5) && !(lb && ny < -.5)) {
       tx /= vt; ty /= vt; tz /= vt; const jt = Math.min(.4 * j, vt / inv * .28);
-      if (!a.parado) { if (a.I) aplicar(a, Ra, -jt, tx, ty, tz, ax, ay, az); else { a.vx -= jt * tx / a.m; a.vy -= jt * ty / a.m; a.vz -= jt * tz / a.m; rolar(a, -nx * a.r, -ny * a.r, -nz * a.r, -jt * tx, -jt * ty, -jt * tz); } }
-      if (!b.parado) { if (b.I) aplicar(b, Rb, jt, tx, ty, tz, bx, by, bz); else { b.vx += jt * tx / b.m; b.vy += jt * ty / b.m; b.vz += jt * tz / b.m; rolar(b, nx * b.r, ny * b.r, nz * b.r, jt * tx, jt * ty, jt * tz); } }
+      if (!a.parado) { if (a.I) aplicar(a, Ra, -jt, tx, ty, tz, ax, ay, az); else { a.vx -= jt * tx / a.m; a.vy -= jt * ty / a.m; a.vz -= jt * tz / a.m; rolar(a, -nx * a.r, -ny * a.r, -nz * a.r, -jt * tx, -jt * ty, -jt * tz, gb); } }
+      if (!b.parado) { if (b.I) aplicar(b, Rb, jt, tx, ty, tz, bx, by, bz); else { b.vx += jt * tx / b.m; b.vy += jt * ty / b.m; b.vz += jt * tz / b.m; rolar(b, nx * b.r, ny * b.r, nz * b.r, jt * tx, jt * ty, jt * tz, ga); } }
     }
   }
   const fixoA = a.parado || a.ritmo === 0, fixoB = b.parado || b.ritmo === 0, p = Math.max(0, pen - .01) * (a.I && b.I ? .35 : .8); if (p > 0 && !(fixoA && fixoB)) { const k = fixoA ? 0 : fixoB ? 1 : la && !lb && b.m > 200 ? 1 : lb && !la && a.m > 200 ? 0 : b.m / (a.m + b.m); a.x += nx * p * k; a.y += ny * p * k; a.z += nz * p * k; b.x -= nx * p * (1 - k); b.y -= ny * p * (1 - k); b.z -= nz * p * (1 - k); }
@@ -175,7 +175,7 @@ export function chocar(w, a, b, nx, ny, nz, pen, x, y, z, Ra, Rb) {
 }
 function velocidadeN(a, b, nx, ny, nz, x, y, z) { const ax = x - a.x, ay = y - a.y, az = z - a.z, bx = x - b.x, by = y - b.y, bz = z - b.z; return (a.vx + a.wy * az - a.wz * ay - b.vx - b.wy * bz + b.wz * by) * nx + (a.vy + a.wz * ax - a.wx * az - b.vy - b.wz * bx + b.wx * bz) * ny + (a.vz + a.wx * ay - a.wy * ax - b.vz - b.wx * by + b.wy * bx) * nz; }
 const giroDe = o => o.I ? null : o.tipo === 'lutador' ? o.giro3 : o.wx !== undefined && (o.wx || o.wy || o.wz) ? { x: o.wx, y: o.wy, z: o.wz } : null;
-function rolar(o, rx, ry, rz, jx, jy, jz) { const I = .4 * o.m * o.r * o.r, x = (ry * jz - rz * jy) / I, y = (rz * jx - rx * jz) / I, z = (rx * jy - ry * jx) / I; if (o.tipo === 'lutador') { if (o.giro3) { o.giro3.x += x; o.giro3.y += y; o.giro3.z += z; } } else { o.wx = (o.wx || 0) + x; o.wy = (o.wy || 0) + y; o.wz = (o.wz || 0) + z; } }
+function rolar(o, rx, ry, rz, jx, jy, jz, gira) { const I = .4 * o.m * o.r * o.r, x = (ry * jz - rz * jy) / I, y = (rz * jx - rx * jz) / I, z = (rx * jy - ry * jx) / I; if (o.tipo === 'lutador') { if (!o.giro3 && gira && x * x + y * y + z * z > 1) o.giro3 = { x: 0, y: 0, z: 0 }; if (o.giro3) { o.giro3.x += x; o.giro3.y += y; o.giro3.z += z; } } else { o.wx = (o.wx || 0) + x; o.wy = (o.wy || 0) + y; o.wz = (o.wz || 0) + z; } }
 function pisar(l, o, rx, ry, rz, p) { l.chao = true; l.ar = 0; if (l.vy < o.vy) l.vy = o.vy; l.sobreV = { x: (o.vx + (o.I ? o.wy * rz - o.wz * ry : 0)) * p, z: (o.vz + (o.I ? o.wx * ry - o.wy * rx : 0)) * p }; }
 
 // ponto do mundo dentro do corpo b (matriz R)? normal saindo de b, em N
@@ -218,7 +218,7 @@ export function chocarTodos(w, dt) {
     const p = ord[i], a = L[p], fim = a.x + raioDe[p]; if (a.fim) continue;
     for (let k = i + 1; k < n; k++) {
       const q = ord[k]; if (ini[q] > fim) break; if (!mexe[p] && !mexe[q]) continue; const b = L[q], R = raioDe[p] + raioDe[q]; if (Math.abs(a.z - b.z) > R || Math.abs(a.y - b.y) > R + 2 || b.fim || a.morto || b.morto) continue;
-      if (a.tipo === 'caco' ? !b.I ? b.tipo === 'caco' : (p & 1) !== par : b.tipo === 'caco' && a.I && (q & 1) !== par) continue; if (!mesmaCamada(a, b)) continue; // caco é leve: contra corpo grande, um instante sim, outro não if (a.semChoque || b.semChoque) continue;
+      if (a.tipo === 'caco' ? !b.I ? b.tipo === 'caco' : (p & 1) !== par : b.tipo === 'caco' && a.I && (q & 1) !== par) continue; if (!mesmaCamada(a, b) || a.semChoque || b.semChoque) continue; // caco é leve: contra corpo grande, um instante sim, outro não
       if (a.I && b.I) rigidoRigido(w, a, b); else if (a.I) esferaCorpo(w, b, a, dt); else if (b.I) esferaCorpo(w, a, b, dt); else esferas(w, a, b, dt);
     }
   }

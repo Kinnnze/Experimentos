@@ -8,7 +8,7 @@ import { nivelDe, pesosDe, NIVEIS, PESOS } from './parametros.js';
 import { novaPersona } from './personalidade.js';
 import { olhar, olharItens, entender, ameacas, acompanhar, reacao, angulo } from './percepcao.js';
 import { ver, contexto, decidir, seguirCombo, mexerBotoes, mirar, soltarBotao, distanciaDe } from './habilidade.js';
-import { escolherAlvo, objetivo, planejar, esquivar, tregua } from './tatica.js';
+import { escolherAlvo, objetivo, planejar, esquivar, tregua, notaDe } from './tatica.js';
 import { desviar, grafoDe, QUEDA } from './caminho.js';
 
 /* l.ia, dado puro: persona, dificuldade, mem {id: última visão}, sei {id: Stand descoberto, usos, dor/fiz por distância}, rancor, amigos, itens, sons, fila (o que ainda não passou do
@@ -34,7 +34,7 @@ function pensarFundo(w, l) {
 // Para onde o corpo vai neste momento, com desvio. ~10 vezes por segundo.
 function andar(w, l) {
   const ia = l.ia; if (ia.esq && w.t < ia.esq.ate) { ia.mv = { x: ia.esq.x, z: ia.esq.z, pulo: ia.esq.pulo }; ia.esq.pulo = false; return; } if (ia.parado || !ia.obj) { ia.mv = null; return; }
-  let r; if (ia.quer) r = desviar(w, l, ia.quer.ang, 2.4, ia.lado || 0, ia.quer.nota);
+  let r; if (ia.quer) r = desviar(w, l, ia.quer.ang, 2.4, ia.lado || 0, notaDe(w, l, ia.quer.nota));
   else if (ia.passo) {
     const dx = ia.passo.x - l.x, dz = ia.passo.z - l.z, d = Math.hypot(dx, dz); if (d < 0.35 && Math.abs(ia.passo.y - l.y) < 1.2) { ia.mv = null; if (ia.rota) ia.prox = Math.min(ia.prox, w.t); return; }
     r = desviar(w, l, Math.atan2(dx, dz), Math.min(2.4, Math.max(0.8, d + 0.2)), ia.lado || 0, null, ia.travou > 2 || ia.obj.k === 'zona' ? 7 : QUEDA); if (r.a && Math.abs(r.a) > 0.5) ia.lado = r.lado;

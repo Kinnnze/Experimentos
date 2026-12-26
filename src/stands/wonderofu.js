@@ -1,7 +1,7 @@
 // Wonder of U (Toru): perseguir ou atacar é pedir uma desgraça. O azar é um orçamento de energia que só aparece em batidas de verdade.
 /* Leis:
    Azar (0 a 3, um por perseguidor): sobe com atos (andar na direção dele, mirar atacando, acertá-lo, ver as costas do doutor) e cai parado ou indo embora. Se é ele quem se aproxima, não sobe.
-   Toque: em qualquer contato do azarado com matéria, E += azar·300·(m/1 g)^0,2, e cada joule gasta azar (E/4000). Nada em volta, nada acontece.
+   Toque: em qualquer contato do azarado com matéria, E += azar·300·(m/1 g)^0,2, e cada joule gasta azar (E/3200). Nada em volta, nada acontece.
    Trajetória: coisas soltas perto ganham 6·azar m/s² rumo a ele; blocos já rachados cedem; tiros dele mesmo voltam.
    Demora: batida com mais de 20 kg só vira ferida 0,8 s depois, e nesse tempo passa para quem ele encostar.
    CAMPOS (w.campos)
@@ -20,7 +20,7 @@ import { MAT, M } from '../sim/materiais.js';
 import * as F from '../sim/fisica.js';
 import { registrar, rumo, chamar, socoDoStand, ferirAndando } from './comum.js';
 
-const POR_AZAR = 300, GASTA = 1 / 4000, LONGE = [25, 45], CORRIDA = 9, ALCANCE_PASSEIO = 60;
+const POR_AZAR = 300, GASTA = 1 / 3200, LONGE = [25, 45], CORRIDA = 9, ALCANCE_PASSEIO = 60;
 const achar = (w, id) => w.lutadores.find(l => l.id === id);
 const campoDe = (w, id) => w.campos.find(c => c.tipo === 'calamidade' && c.dono === id);
 export function azarDe(w, id) { let m = 0; for (const c of w.campos) if (c.tipo === 'calamidade' && c.alvos[id]) m = Math.max(m, c.alvos[id].azar); return m; }
@@ -36,7 +36,7 @@ function medir(w, c, l, dt) { // l = dono
       if ((w.tick + (+v.id.slice(1) || 0)) % 12 === 0 && d0 < 60 && mesmaCamada(v, l) && ve(w, v, l)) (a ||= c.alvos[v.id] = { azar: 0, viu: w.t, x: v.x, y: v.y, z: v.z }).viu = w.t; // perseguir é intenção: precisa saber que ele está ali
       if (a && w.t - a.viu < (n1 ? 8 : 3)) for (const o of alvosDele) {
         const x = o.x - v.x, y = o.y - v.y, z = o.z - v.z, d = Math.hypot(x, y, z) || 1; if (d > lim) continue; const vem = Math.max(0, (v.vx * x + v.vz * z) / d) / CORRIDA, vontade = v.cmd.mx * x + v.cmd.mz * z > 0 ? 1 : 0; let s = 0.5 * Math.min(1.5, vem) * vontade; const m = v.cmd.mira, b = v.cmd.b;
-        if (m) { const mx = m.x - v.x, my = m.y - v.y, mz = m.z - v.z, k = Math.hypot(mx, my, mz) || 1; if ((mx * x + my * y + mz * z) / (k * d) > 0.985) { let ataca = false; for (const q in b) if (b[q]) ataca = true; if (ataca) s += 0.3; else if (n1) s += 0.1; } }
+        if (m) { const mx = m.x - v.x, my = m.y - v.y, mz = m.z - v.z, k = Math.hypot(mx, my, mz) || 1; if ((mx * x + my * y + mz * z) / (k * d) > 0.985) { let ataca = false; for (const q in b) if (b[q]) ataca = true; if (ataca) s += 0.3; } }
         if (o !== l && d < 25 && (Math.sin(o.giro ?? l.olhar) * x + Math.cos(o.giro ?? l.olhar) * z) / d > 0.6 && Math.abs(Math.sin(v.olhar) * x + Math.cos(v.olhar) * z) / d > 0.7) s += 0.2; // ver as costas do doutor
         soma = Math.max(soma, s);
       }
@@ -53,7 +53,7 @@ lei('contato', (w, a, b, c) => {
   for (const [l, o] of [[a, b], [b, a]]) {
     if (l.tipo !== 'lutador' || l.morto || o.tipo === 'golpe' && o.dono === l.id) continue; const az = azarDe(w, l.id); if (az < 0.05) { if (o.maldito && o.maldito.ate > w.t && o.maldito.dono !== l.id && c.E > 5) amaldicoar(w, l, o.maldito.dono, 0.8, o); continue; }
     if (l === a && c.tipo !== 'choque') { if (b.tipo !== 'lutador') castigar(w, l, extra(az, 1) * 0.6, 1, c); continue; } // a mão dele contra a matéria
-    if (c.tipo === 'choque' && c.vrel < 1.2) continue; const m = c.tipo === 'choque' || o.furou ? o.m : 1, mais = Math.min(extra(az, m), az * 4000); if (c.tipo !== 'choque') { c.E += mais; gastar(w, l, mais, m); } else castigar(w, l, mais, m, c);
+    if (c.tipo === 'choque' && c.vrel < 1.2) continue; const m = c.tipo === 'choque' || o.furou ? o.m : 1, mais = Math.min(extra(az, m), az / GASTA); if (c.tipo !== 'choque') { c.E += mais; gastar(w, l, mais, m); } else castigar(w, l, mais, m, c);
   }
 }, 30);
 function gastar(w, l, E, m, p = l) { for (const c of w.campos) if (c.tipo === 'calamidade' && c.alvos[l.id]) { c.alvos[l.id].azar = Math.max(0, c.alvos[l.id].azar - E * GASTA); fato(w, 'calamidade', { x: p.x, y: p.y, z: p.z, alvo: l.id, E, m, soDe: c.dono }); } fato(w, 'acidente', { x: p.x, y: p.y, z: p.z, alvo: l.id, E }); }
@@ -101,7 +101,7 @@ lei('passo', (w, dt) => {
       acidentes(w, c, dt);
     } else if (c.tipo === 'fluxo') {
       const l = achar(w, c.dono); if (!l || (c.vida -= dt) <= 0) { w.campos = w.campos.filter(q => q !== c); continue; } const k = campoDe(w, c.dono); if (!k) continue; let p = achar(w, c.presa); if (!p || p.morto) p = null; if (!p) for (const v of w.lutadores) if (v !== l && !v.morto && Math.hypot(v.x - c.x, v.z - c.z) < 40 && (!p || Math.hypot(v.x - c.x, v.z - c.z) < Math.hypot(p.x - c.x, p.z - c.z))) p = v;
-      if (p) { c.presa = p.id; const x = p.x - c.x, z = p.z - c.z, n = Math.hypot(x, z) || 1, u = Math.min(n, 4 * dt); c.x += x / n * u; c.z += z / n * u; c.y = p.y; } for (const v of w.lutadores) if (v !== l && !v.morto && v.copia?.dono !== l.id && Math.hypot(v.x - c.x, v.z - c.z) < c.r && Math.abs(v.y - c.y) < 8) { somar(w, k, v, (0.3 + 0.5 * Math.min(1, Math.hypot(v.vx, v.vz) / CORRIDA)) * dt); k.alvos[v.id].viu = w.t; }
+      if (p) { c.presa = p.id; const x = p.x - c.x, z = p.z - c.z, n = Math.hypot(x, z) || 1, u = Math.min(n, 4 * dt); c.x += x / n * u; c.z += z / n * u; c.y = p.y; } for (const v of w.lutadores) if (v !== l && !v.morto && v.copia?.dono !== l.id && Math.hypot(v.x - c.x, v.z - c.z) < c.r && Math.abs(v.y - c.y) < 8) { somar(w, k, v, (0.12 + 0.4 * Math.min(1, Math.hypot(v.vx, v.vz) / CORRIDA)) * dt); k.alvos[v.id].viu = w.t; }
     } else if (c.tipo === 'projecao') { // anda de costas para longe da vítima; ir atrás é persegui-lo
       const l = achar(w, c.dono), v = achar(w, c.soDe); if (!l || !v || v.morto || (c.vida -= dt) <= 0) { w.campos = w.campos.filter(q => q !== c); continue; } const x = c.x - v.x, z = c.z - v.z, n = Math.hypot(x, z) || 1; c.x = limitar(c.x + x / n * 1.6 * dt, 1, w.lado - 1); c.z = limitar(c.z + z / n * 1.6 * dt, 1, w.lado - 1); c.y = alturaEm(w, c.x, c.z) + 0.5; c.giro = Math.atan2(x, z); const k = campoDe(w, c.dono); if (!k) continue; const vem = (v.vx * x + v.vz * z) / n, m = v.cmd.mira; let s = vem > 1 && v.cmd.mx * x + v.cmd.mz * z > 0 ? 0.5 * vem / CORRIDA : 0; if (m && ((m.x - v.x) * x + (m.z - v.z) * z) / ((Math.hypot(m.x - v.x, m.z - v.z) || 1) * n) > 0.98) for (const q in v.cmd.b) if (v.cmd.b[q]) { s += 0.4; break; } if ((Math.sin(v.olhar) * x + Math.cos(v.olhar) * z) / n > 0.8 && n < 25) s += 0.2; if (s) { somar(w, k, v, s * dt); k.alvos[v.id].viu = w.t; }
     }
@@ -130,7 +130,7 @@ function saida(w, l, mira) { const q = rumo(l, l, mira), max = Math.min(25, q.d 
 
 function sequencia(w, l, h) {
   const d = l.stand.d; if (!l.cmd.b.rajada || l.tonto > 0 || l.folego < 0.03) { d.seq = 0; return; } const q = rumo(l), a = Math.min(1.6, Math.max(0.6, q.d - 0.9)); chamar(l, 'bengala', { x: l.x + q.x * (a + 0.9), y: l.y + q.y * (a + 0.9), z: l.z + q.z * (a + 0.9) }, 0.6); if (l.s) l.s.giro = l.olhar; d.passeio = null;
-  l.folego = Math.max(0, l.folego - 0.16 * h); d.seq = (d.seq || 0.5) + h * 4; if (d.seq < 1) return; d.seq -= 1; d.golpes = (d.golpes || 0) + 1; socoDoStand(w, l, d.golpes % 4 === 0 ? 1700 : 950, { alcance: 1.1, raio: 0.45, tipo: 'bengala', impulso: d.golpes % 4 === 0 ? 1.7 : 0.8 });
+  l.folego = Math.max(0, l.folego - 0.16 * h); d.seq = (d.seq || 0.5) + h * 4; if (d.seq < 1) return; d.seq -= 1; d.golpes = (d.golpes || 0) + 1; socoDoStand(w, l, d.golpes % 4 === 0 ? 1500 : 800, { alcance: 1.1, raio: 0.45, tipo: 'bengala', impulso: d.golpes % 4 === 0 ? 1.7 : 0.8 });
 }
 
 registrar({
@@ -152,7 +152,7 @@ registrar({
       o.maldito = { dono: l.id, ate: w.t + 12 }; chamar(l, 'apontar', o, 0.7); fato(w, 'tocou', { x: o.x, y: o.y, z: o.z, quem: l.id, corpo: o.id, soDe: l.id }); return; }
     if (b === 'diretor') { let v = null, m = 0.9; for (const o of vivos(w)) { if (o === l || o.copia || !mesmaCamada(o, l)) continue; const x = o.x - l.x, y = o.y - l.y, z = o.z - l.z, n = Math.hypot(x, y, z) || 1, k = (x * q.x + y * q.y + z * q.z) / n; if (n < 60 && k > m) { m = k; v = o; } } if (!v) return false; const a = v.olhar + (sorteio(w) - 0.5) * 0.8; let r = 7; const p = raio(w, v.x, v.y + 0.3, v.z, Math.sin(a), 0, Math.cos(a), r); if (p) r = Math.max(2.5, p.d - 0.4); const x = v.x + Math.sin(a) * r, z = v.z + Math.cos(a) * r; w.campos = w.campos.filter(c => !(c.tipo === 'projecao' && c.dono === l.id)); w.campos.push({ id: novoId(w, 'k'), tipo: 'projecao', dono: l.id, soDe: v.id, x, y: alturaEm(w, x, z) + 0.5, z, r: 0.5, vida: 6, giro: a }); fato(w, 'projetou', { x, y: l.y, z, quem: l.id, para: v.id, soDe: l.id }); d.passeio = null; return; }
     if (b === 'reflexo') { const r = refletor(w, { x: l.x, y: l.y + 0.2, z: l.z }, 3.2); if (!r) return false; const s = saida(w, l, mira); if (!s) return false; const f = (s.longe || 0) * 0.8 + l.r + 0.15, px = s.x + s.nx * f, pz = s.z + s.nz * f; let py = Math.max(s.y + s.ny * f, alturaEm(w, px, pz) + l.r); if (solidoEm(w, px, py, pz)) return false; fato(w, 'refletiu', { x: l.x, y: l.y, z: l.z, quem: l.id, px, py, pz }); l.x = px; l.y = py; l.z = pz; l.vx = s.nx * 2; l.vy = 0; l.vz = s.nz * 2; l.chao = false; if (l.s) { l.s.x = px; l.s.y = py; l.s.z = pz; l.s.vx = l.s.vy = l.s.vz = 0; } return; }
-    if (b === 'lei') { const c = campoDe(w, l.id); let p = null, m = 0; if (c) for (const id in c.alvos) if (c.alvos[id].azar > m) { m = c.alvos[id].azar; p = id; } w.campos.push({ id: novoId(w, 'k'), tipo: 'fluxo', dono: l.id, quem: l.id, soDe: l.id, x: l.x, y: l.y, z: l.z, r: 9, vida: 14, presa: p }); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + l.olhar; F.criarCorpo(w, { tipo: 'inseto', dono: l.id, autor: l.id, x: l.x + Math.sin(a) * 0.9, y: l.y + 0.3, z: l.z + Math.cos(a) * 0.9, vx: Math.sin(a) * 4, vy: 4, vz: Math.cos(a) * 4, r: 0.13, m: 0.5, vida: 14, quica: 0.4, pula: 0.6 }); } fato(w, 'fluxo', { x: l.x, y: l.y, z: l.z, quem: l.id, soDe: l.id }); }
+    if (b === 'lei') { const c = campoDe(w, l.id); let p = null, m = 0; if (c) for (const id in c.alvos) if (c.alvos[id].azar > m) { m = c.alvos[id].azar; p = id; } w.campos.push({ id: novoId(w, 'k'), tipo: 'fluxo', dono: l.id, quem: l.id, soDe: l.id, x: l.x, y: l.y, z: l.z, r: 9, vida: 10, presa: p }); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + l.olhar; F.criarCorpo(w, { tipo: 'inseto', dono: l.id, autor: l.id, x: l.x + Math.sin(a) * 0.9, y: l.y + 0.3, z: l.z + Math.cos(a) * 0.9, vx: Math.sin(a) * 4, vy: 4, vz: Math.cos(a) * 4, r: 0.13, m: 0.5, vida: 14, quica: 0.4, pula: 0.6 }); } fato(w, 'fluxo', { x: l.x, y: l.y, z: l.z, quem: l.id, soDe: l.id }); }
   },
   passo(w, l, h) {
     const d = l.stand.d, c = campoDe(w, l.id), s = l.s; sequencia(w, l, h); if (w.tick % 6 === 0) d.fios = c ? Object.keys(c.alvos).filter(id => c.alvos[id].azar > 0.05).map(id => ({ id, azar: c.alvos[id].azar })) : [];

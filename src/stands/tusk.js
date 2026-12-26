@@ -22,7 +22,7 @@ const PHI = (1 + Math.sqrt(5)) / 2, E0 = 500, M_UNHA = 0.004, R_UNHA = 0.03, I_U
 const CUSTO4 = 3200, GIRO4 = 4000, ESPIRAL = 0.45; // J tirados do movimento, J no giro, s para fechar a espiral
 const achar = (w, id) => w.lutadores.find(l => l.id === id);
 const prontas = d => d.unhas.reduce((n, t) => n + (t <= 0), 0);
-function gastarUnha(d, tempo) { const i = d.unhas.findIndex(t => t <= 0); if (i < 0) return false; let fila = 0; if (tempo < 2) for (const t of d.unhas) if (t > 0 && t < 8.1) fila = Math.max(fila, t); d.unhas[i] = tempo < 2 ? Math.min(8, fila + tempo) : tempo; return true; }
+function gastarUnha(d, tempo) { const i = d.unhas.findIndex(t => t <= 0); if (i < 0) return false; let fila = 0; if (tempo < 2) for (const t of d.unhas) if (t > 0 && t < 5.6) fila = Math.max(fila, t); d.unhas[i] = tempo < 2 ? Math.min(5.5, fila + tempo) : tempo; return true; }
 // De onde o tiro sai: da mão, ou da boca do buraco de saída se o corpo está dentro dele.
 function boca(l) { const d = l.stand.d, o = d.dentro; return o ? { x: o.sx + o.nx * 0.25, y: o.sy + o.ny * 0.25, z: o.sz + o.nz * 0.25 } : { x: l.x + Math.cos(l.olhar) * 0.3 * d.mao, y: l.y + 0.1, z: l.z - Math.sin(l.olhar) * 0.3 * d.mao }; }
 function disparar(w, l, mira, ato, k = 0, desvio = 0) {
@@ -121,15 +121,15 @@ function rajadaTusk(w, l, h) {
   const quatro = d.ato4 > 0, serra = !d.dentro && !quatro && naLinha(w, l, 1.6); d.raj = (d.raj || 0) + h * (quatro ? 8 : serra ? 7 : 6); l.folego = Math.max(0, l.folego - h * (quatro ? 0.32 : 0.18)); if (quatro && !d.dentro) { const q = rumo(l), a = Math.min(2.5, Math.max(1, q.d - 0.9)); if (d.raj < 0.2 && !d.ora) { d.ora = true; fato(w, 'grito', { x: l.x, y: l.y, z: l.z, quem: l.id, txt: 'オラ', deStand: true }); } chamar(l, 'rajada', { x: l.x + q.x * (a + 0.9), y: l.y + q.y * (a + 0.9), z: l.z + q.z * (a + 0.9) }, 0.5); }
   if (d.raj < 1) return; d.raj -= 1;
   if (quatro && !d.dentro) socoDoStand(w, l, 900 * (0.8 + sorteio(w) * 0.4), { alcance: 1.2, raio: 0.6 });
-  else if (serra) { const q = rumo(l); F.socar(w, l, { x: l.x, y: l.y, z: l.z }, q, 1.3, 0.35, 650, { tipo: 'serra', deStand: true, impulso: 0.4 }); d.mao = -(d.mao || 1); fato(w, 'soco', { x: l.x + q.x, y: l.y + q.y, z: l.z + q.z, quem: l.id, E: 650, stand: 'tusk', dx: q.x, dy: q.y, dz: q.z, serra: true }); }
-  else if (gastarUnha(d, 0.8)) disparar(w, l, miraDe(l), 1);
+  else if (serra) { const q = rumo(l); F.socar(w, l, { x: l.x, y: l.y, z: l.z }, q, 1.3, 0.4, 900, { tipo: 'serra', deStand: true, impulso: 0.4 }); d.mao = -(d.mao || 1); fato(w, 'soco', { x: l.x + q.x, y: l.y + q.y, z: l.z + q.z, quem: l.id, E: 900, stand: 'tusk', dx: q.x, dy: q.y, dz: q.z, serra: true }); }
+  else if (gastarUnha(d, 0.55)) disparar(w, l, miraDe(l), 1);
 }
 
 registrar({
   id: 'tusk', nome: 'Tusk', grito: 'チュミミ〜ン', cor: '#ff95c4', alcance: 2.5, forca: 1300, nivelMax: 1,
   botoes: [
     { id: 'rajada', nome: 'Unhas', icone: 'unha', modo: 'segurar' },
-    { id: 'leque', nome: 'Cinco unhas', icone: 'leque', modo: 'mira', recarga: 1.4, folego: 0.06 },
+    { id: 'leque', nome: 'Cinco unhas', icone: 'leque', modo: 'mira', recarga: 1.1, folego: 0.06 },
     { id: 'dourada', nome: 'Rotação dourada', icone: 'espiral', modo: 'segurar', recarga: 0.5, folego: 0.08 },
     { id: 'patins', nome: 'Deslizar', icone: 'passo', modo: 'toque', recarga: 3, folego: 0.08 },
     { id: 'buraco', nome: 'ACT 3', icone: 'buraco', modo: 'mira', recarga: 12, folego: 0.2, nivel: 1 },
@@ -138,7 +138,7 @@ registrar({
   iniciar(w, l) { l.stand.d = { unhas: new Array(10).fill(0), mao: 1, ato: 1, espiral: 0, segura: false, referencia: true, patins: 0, raj: 0, carga: 0, vel: { x: 0, y: 0, z: 0 }, ato4: 0, dentro: null, maoFora: null }; },
   impedido(w, l, b) { const d = l.stand.d; if (b === 'dourada' || b === 'leque') return !prontas(d); if (b === 'infinita') return d.carga < 1 || !prontas(d); if (b === 'patins') return !l.chao || !!d.dentro; if (b === 'buraco') return !d.dentro && (!prontas(d) || !!l.camada); return false; },
   usar(w, l, b, mira) {
-    const d = l.stand.d; if (b === 'leque') { for (let i = -2; i <= 2 && gastarUnha(d, 0.8); i++) disparar(w, l, mira, 1, 0, i * 0.045); return; }
+    const d = l.stand.d; if (b === 'leque') { for (let i = -2; i <= 2 && gastarUnha(d, 0.55); i++) disparar(w, l, mira, 1, 0, i * 0.045); return; }
     if (b === 'dourada') { d.segura = true; d.espiral = 0; d.referencia = verReferencia(w, l); d.ato = 2; chamar(l, 'apontar', mira, 2); return; }
     if (b === 'patins') { d.patins = 1.3; fato(w, 'patins', { x: l.x, y: l.y, z: l.z, quem: l.id }); return; }
     if (b === 'buraco') { if (d.dentro) { sair(w, l); return; } if (!entrar(w, l, mira)) return false; return false; } // a recarga só conta depois de sair
@@ -147,7 +147,7 @@ registrar({
       const v = Math.hypot(l.vx, l.vy, l.vz), k = v > 0.1 ? Math.sqrt(Math.max(0, v * v - 2 * CUSTO4 / l.m)) / v : 1; l.vx *= k; l.vy *= k; l.vz *= k; // a energia tem de sair de algum lugar
     }
   },
-  soltar(w, l, b, mira) { const d = l.stand.d; if (b !== 'dourada' || !d.segura) return; d.segura = false; const k = limitar(d.espiral, 0, 1); d.espiral = 0; if (l.tonto > 0) return; if (k < 0.35) { if (gastarUnha(d, 0.8)) disparar(w, l, mira, 1); } else if (gastarUnha(d, 9 * k)) disparar(w, l, mira, 2, k); },
+  soltar(w, l, b, mira) { const d = l.stand.d; if (b !== 'dourada' || !d.segura) return; d.segura = false; const k = limitar(d.espiral, 0, 1); d.espiral = 0; if (l.tonto > 0) return; if (k < 0.35) { if (gastarUnha(d, 0.55)) disparar(w, l, mira, 1); } else if (gastarUnha(d, 9 * k)) disparar(w, l, mira, 2, k); },
   passo(w, l, h) {
     const d = l.stand.d; for (let i = 0; i < 10; i++) if (d.unhas[i] > 0) d.unhas[i] = Math.max(0, d.unhas[i] - h); if (!l.cmd.b.rajada) d.ora = false;
     if (d.segura) { if (!l.cmd.b.dourada || l.tonto > 0) { if (l.tonto > 0) { d.segura = false; d.espiral = 0; } } else { if (w.tick % 8 === 0) d.referencia = verReferencia(w, l); d.espiral = Math.min(1, d.espiral + h / ESPIRAL * (d.referencia ? 1 : 0.5)); } }
