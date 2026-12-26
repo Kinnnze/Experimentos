@@ -23,12 +23,13 @@ const GERAL = [
 const TOQUE = [['Mover', 'Polegar no lado esquerdo. Até o fim, corre. Para cima do cadeado, corre sozinho.'], ['Câmera', 'Arrastar o lado direito, até por cima dos botões. Dois dedos mudam a distância.'], ['Atacar', 'Segurar e arrastar ao mesmo tempo ataca e mira.'], ['Poder de mira', 'Segurar mostra a mira, soltar usa. Soltar em Cancelar desiste.']];
 const TECLADO = [['Mover', 'W A S D. Shift corre, Espaço pula.'], ['Câmera', 'Mouse ou setas. A roda muda a distância, B troca o ombro.'], ['Atacar', 'Clique. Os outros poderes: botão direito ou Q, E, R, C, V.'], ['Pegar', 'F pega ou troca, G mantém o Stand. M abre o mapa, Esc pausa.'], ['Controle', 'RT e LT, X, Y, RB, LB usam os poderes. A pula, B pega.']];
 
+// Fora de criarMenus de propósito: a bolinha salva no aparelho é lida logo na abertura.
+const lista = l => l.map(i => Array.isArray(i) ? { id: i[0], nome: i[1] } : { id: i, cor: i });
+export function arrumarVisual(v) { if (!v || typeof v !== 'object') return visualAleatorio(); const r = { ...VISUAL_PADRAO, ...v }; for (const [k, , l] of LINHAS) if (!lista(l).some(i => i.id === r[k])) r[k] = VISUAL_PADRAO[k]; return r; }
 export function criarMenus(raiz, { ajustes, hud, som, retrato, stands = () => [], comecar, aoFechar, aoSair, aoAssistir, aoEditar }) {
   const m = el('div', 'menu'); m.dataset.ui = ''; m.hidden = true; raiz.append(m);
   const previa = el('canvas', 'previa'); previa.hidden = true; raiz.prepend(previa); const barra = el('div', 'barraEditar'); let editor = null, tEspia = 0;
   let tela = null, pilha = [], cv = null, dados = null, tempo = 0, fimT = 0, visual = arrumarVisual(ajustes.v.visual), abaAjuda = 'geral', dica = null;
-  const lista = l => l.map(i => Array.isArray(i) ? { id: i[0], nome: i[1] } : { id: i, cor: i });
-  function arrumarVisual(v) { if (!v || typeof v !== 'object') return visualAleatorio(); const r = { ...VISUAL_PADRAO, ...v }; for (const [k, , l] of LINHAS) if (!lista(l).some(i => i.id === r[k])) r[k] = VISUAL_PADRAO[k]; return r; }
   // Cor de algo que a bolinha não está usando não aparece na lista: escolher não mudaria nada.
   const DEPENDE = { corChapeu: v => v.chapeu !== 'nenhum', corCostas: v => v.costas !== 'nada', corCabelo: v => v.cabelo !== 'careca' }, serve = k => DEPENDE[k]?.(visual) ?? true;
   let giro = .35, giroA = .35, girando = null; // a bolinha gira com o dedo e vira de costas sozinha ao escolher algo das costas
