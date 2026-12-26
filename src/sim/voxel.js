@@ -53,13 +53,20 @@ export function perto(w, x, z, r, f) { // estruturas fixas que podem tocar o cí
     }
   }
 }
+// O mesmo, numa lista e só na altura pedida: é o que cada corpo pergunta a cada instante.
+export function estsPerto(w, x, y, z, r, sai) {
+  if (AQUI) return; const i0 = Math.floor((x - r) / PEDACO), i1 = Math.floor((x + r) / PEDACO), j0 = Math.floor((z - r) / PEDACO), j1 = Math.floor((z + r) / PEDACO), uma = i0 === i1 && j0 === j1;
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const l = w.grade.get(j * 4096 + i); if (!l) continue; for (let k = 0; k < l.length; k++) { const e = l[k]; if (x + r > e.x && x - r < e.x + e.nx * VOX && z + r > e.z && z - r < e.z + e.nz * VOX && y + r > e.y && y - r < e.y + e.ny * VOX && (uma || !sai.includes(e))) sai.push(e); }
+  }
+}
 // `w.abalados`: estruturas que perderam bloquinhos e ainda não foram conferidas { id: { t: tick, a: autor, b, p, y, s, n } }. Dado puro, vai nas fotos.
 // `caixa` [x0,y0,z0,x1,y1,z1]: onde sumiram bloquinhos, em células; sem ela a ligação é conferida inteira. p, y, s: até onde a conferência já andou (desabar.js). n: mudou no meio, confere de novo.
 export function abalar(w, e, autor, caixa = null) {
   const A = w.abalados ||= {}, v = A[e.id]; if (!v) { A[e.id] = { t: w.tick, a: autor, b: caixa, p: 0, y: 0, s: null, n: false }; return; } if (autor !== undefined) v.a = autor; if (v.p > 1) v.n = true;
   if (!v.b || !caixa) v.b = null; else if (!v.b.length) v.b = caixa; else if (caixa.some((c, k) => k < 3 ? c < v.b[k] : c > v.b[k])) v.b = v.b.map((c, k) => k < 3 ? Math.min(c, caixa[k]) : Math.max(c, caixa[k]));
 }
-const caixaDas = (e, L) => { const { nx, nz } = e, S = nx * nz, c = [nx, e.ny, nz, 0, 0, 0]; for (const i of L) { const x = i % nx, y = i / S | 0, z = (i / nx | 0) % nz; if (x < c[0]) c[0] = x; if (x > c[3]) c[3] = x; if (y < c[1]) c[1] = y; if (y > c[4]) c[4] = y; if (z < c[2]) c[2] = z; if (z > c[5]) c[5] = z; } return c; };
+const caixaDas = (e, L) => { const { nx, nz } = e, S = nx * nz, c = [nx, e.ny, nz, 0, 0, 0]; for (let q = 0; q < L.length; q++) { const i = L[q], y = i / S | 0, k = i - y * S, z = k / nx | 0, x = k - z * nx; if (x < c[0]) c[0] = x; if (x > c[3]) c[3] = x; if (y < c[1]) c[1] = y; if (y > c[4]) c[4] = y; if (z < c[2]) c[2] = z; if (z > c[5]) c[5] = z; } return c; };
 // Na primeira mudança guarda como a construção era: é dali que sai a carga que ela foi feita para aguentar.
 const primeira = e => { if (!e.solta && !e.orig && !e.projeto) e.orig = e.mat.slice(); };
 export function mexerBloco(w, e, i, mat, dano = 0, autor) {
@@ -69,7 +76,7 @@ export function mexerBloco(w, e, i, mat, dano = 0, autor) {
 }
 // Tira muitos bloquinhos de uma vez (lista de índices), com um único registro no diário.
 export function tirarBlocos(w, e, lista, autor, abala = true) {
-  if (!lista.length) return; primeira(e); const L = Int32Array.from(lista), v = new Uint8Array(L.length), d = e.dano ? new Uint8Array(L.length) : null;
+  if (!lista.length) return; primeira(e); const L = lista instanceof Int32Array ? lista : Int32Array.from(lista), v = new Uint8Array(L.length), d = e.dano ? new Uint8Array(L.length) : null;
   for (let k = 0; k < L.length; k++) { v[k] = e.mat[L[k]]; e.mat[L[k]] = 0; if (d) { d[k] = e.dano[L[k]]; e.dano[L[k]] = 0; } }
   w.diario.push([6, e.id, L, v, d]); e.ver++; const v0 = w.abalados?.[e.id]; if (abala || v0 && v0.p < 2) abalar(w, e, autor, e.solta ? null : caixaDas(e, L));
 }

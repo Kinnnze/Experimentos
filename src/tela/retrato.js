@@ -2,7 +2,7 @@
 const TINTA = '#1b0f33', T = Math.PI * 2;
 // O desenho conhece poucas formas; o visual completo é aproximado para elas.
 const CAB = { careca: 'nenhum', topete: 'topete', torre: 'topete', curto: 'franja', franjao: 'franja', chanel: 'franja', longo: 'franja', rabo: 'franja', chiquinhas: 'franja', coques: 'franja', tranca: 'franja', cachos: 'cachos', afro: 'cachos', ondulado: 'cachos', espetado: 'espeto', bagunca: 'espeto', moicano: 'espeto' }, CHA = { quepe: 'quepe', bone: 'quepe', boina: 'quepe', capacete: 'quepe', gorro: 'quepe', bandana: 'faixa', fone: 'faixa', laco: 'faixa', cartola: 'cartola', cowboy: 'cartola', palha: 'cartola', coroa: 'coroa', chifres: 'coroa' }, OLH = { afiado: 'frio', gato: 'frio', bravo: 'decidido', sono: 'calmo', gentil: 'calmo', redondo: 'fofo', grande: 'fofo' };
-export function desenharRetrato(cv, visual, t) {
+export function desenharRetrato(cv, visual, t, soFundo = false) {
   const v = { cor: visual?.pele, corCabelo: visual?.corCabelo, cabelo: CAB[visual?.cabelo], chapeu: CHA[visual?.chapeu], olhar: OLH[visual?.olhos], corChapeu: visual?.corChapeu };
   const c = cv.getContext('2d'), W = cv.width, H = cv.height, s = Math.min(W / 430, H / 380); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.translate(W / 2, H * .56);
   // riscos de velocidade
@@ -13,6 +13,7 @@ export function desenharRetrato(cv, visual, t) {
   c.beginPath(); c.moveTo(-78, -30); c.quadraticCurveTo(0, -112, 78, -30); c.quadraticCurveTo(0, -58, -78, -30); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-14, -56); c.lineTo(0, -108); c.lineTo(14, -56); c.closePath(); c.fill(); c.stroke();
   for (const l of [-1, 1]) { c.beginPath(); c.moveTo(l * 8, 0); c.lineTo(l * 50, -20); c.lineTo(l * 44, 10); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.stroke(); } c.beginPath(); c.moveTo(-26, 38); c.lineTo(26, 38); c.lineWidth = 7; c.stroke(); c.restore();
   for (const [x, y, f] of [[-6, 34, 0], [156, 6, 2]]) { c.save(); c.translate(x + Math.sin(t * 2.4 + f) * 8 - (f ? 0 : 110), y + Math.cos(t * 2 + f) * 8 - 16); bola(c, 27, '#ffd91a', '#e08a00'); c.beginPath(); for (const q of [-9, 0, 9]) { c.moveTo(q, -14); c.lineTo(q, 0); } c.lineWidth = 5; c.stroke(); c.restore(); }
+  if (soFundo) return; // o boneco 3D entra por cima
   // bolinha
   c.save(); c.translate(-34, 58 + oi); c.rotate(-.06 + Math.sin(t * 1.3) * .03); c.scale(1 + Math.sin(t * 3.8) * .012, 1 - Math.sin(t * 3.8) * .012); const cor = v?.cor || '#ffd9c2', cab = v?.corCabelo || '#2a1a4a'; bola(c, 92, cor, mescla(cor, '#5b2a63', .38)); c.lineWidth = 7; c.strokeStyle = TINTA;
   const ol = v?.olhar || 'decidido', pisca = (t % 3.7) < .12; for (const l of [-1, 1]) { const x = 14 + l * 31, fofo = ol === 'fofo'; if (pisca) { c.beginPath(); c.moveTo(x - 13, 8); c.lineTo(x + 13, 8); c.stroke(); } else { c.beginPath(); c.ellipse(x, 6, fofo ? 15 : 13, fofo ? 20 : ol === 'frio' ? 11 : 17, 0, 0, T); c.fillStyle = '#fff'; c.fill(); c.stroke(); c.beginPath(); c.ellipse(x + 3, 8, 7, fofo ? 12 : 9, 0, 0, T); c.fillStyle = TINTA; c.fill(); c.beginPath(); c.arc(x + 6, 2, 3.500, 0, T); c.fillStyle = '#fff'; c.fill(); } if (ol !== 'fofo') { const q = ol === 'calmo' ? 0 : 11; c.lineWidth = 9; c.beginPath(); c.moveTo(x - l * 18, -14 + q); c.lineTo(x + l * 17, -20 - q * .4); c.stroke(); c.lineWidth = 7; } }

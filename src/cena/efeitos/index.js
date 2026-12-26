@@ -50,6 +50,8 @@ export function criarEfeitos(THREE, cena, renderer) {
       noLugar(w, eu, () => { dia.fatos(w, lista, olho); dia.pisadas(w, dt, olho); dia.desabando(w, dt, olho, pod.ritmo); }); marcas.conferir((x, y, z) => solidoEm(w, x, y, z));
       pod.desenhar(w, { eu, camera }, dt, ve); esp.passo(w, { eu, camera }, dt, lista, ve, () => { coisas.atualizar(w, { eu, camera }, ve); tmp.passo(w, { eu, camera, linhaNova }, dt, lista, ve); mun.passo(w, { eu, camera }, dt, lista, ve); }); falar(camera); coisas.enviar(); part.enviar(); frag.enviar(); marcas.enviar(); letras.enviar(); fitas.enviar(); esferas.enviar(camera); placas.enviar(camera);
     },
+    acabou: () => pos.acabou(),
+    aquecer(c, camera, anda) { return pos.aquecer(c || cena, camera, anda); },
     desenhar(c, camera) { renderer.info.reset(); pos.desenhar(c || cena, camera); },
     ajustar(l, a, qualidade = 1) { FARTURA.n = [.45, .75, 1][qualidade] ?? 1; pos.ajustar(qualidade); },
     kit, dia, descartar() { for (const k of [part, frag, marcas, letras, fitas, esferas, placas, pos, coisas]) k.descartar(); },

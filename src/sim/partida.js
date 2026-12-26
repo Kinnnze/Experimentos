@@ -70,16 +70,22 @@ function usarItem(w, l, i, acao) {
 function largarArma(w, l) { if (l.arma?.n > 0) criarItem(w, 'arma', soltar(w, l, 0.7), { arma: l.arma.tipo, n: l.arma.n }); l.arma = null; }
 const soltar = (w, q, d) => { const l = posFora(w, q), a = sorteio(w) * TAU, x = limitar(l.x + Math.sin(a) * d, 1, w.lado - 1), z = limitar(l.z + Math.cos(a) * d, 1, w.lado - 1); return solidoEm(w, x, l.y, z) ? { x: l.x, y: l.y, z: l.z } : { x, y: l.y, z }; };
 const DE_ENCOSTAR = { despertar: 1, melhorar: 1, curar: 1, juntar: 1, pegar: 1 }; // o resto troca algo que a pessoa já tem: só com o botão
+// Índice dos itens (x e z nunca mudam): por casa de 8 m, e em 12 turnos para conferir o apoio. Só atalho: refeito sempre que a lista muda.
+const indices = new WeakMap();
+function indiceDe(w) {
+  const L = w.itens; let I = indices.get(L); if (I && I.n === L.length && I.ult === L[L.length - 1]) return I; I = { n: L.length, ult: L[L.length - 1], casas: new Map(), turnos: Array.from({ length: 12 }, () => []), caindo: new Set() };
+  for (const i of L) { const c = Math.floor(i.z / 8) * 4096 + Math.floor(i.x / 8), l = I.casas.get(c); if (l) l.push(i); else I.casas.set(c, [i]); i.n ??= +i.id.slice(1) || 0; I.turnos[i.n % 12].push(i); if (i.vy) I.caindo.add(i); } indices.set(L, I); return I;
+}
 function itens(w, dt) {
-  const h = dt * ritmoDe(w, w.zona);
-  for (const i of w.itens) { // caem quando o apoio some
-    if (!h || (w.tick + (i.n ??= +i.id.slice(1) || 0)) % 12 && !i.vy) continue; const base = i.y - 0.3;
-    if (base > alturaEm(w, i.x, i.z) + 0.02 && !solidoEm(w, i.x, base - 0.05, i.z)) { i.vy -= 9.8 * h; i.y = Math.max(alturaEm(w, i.x, i.z) + 0.3, i.y + i.vy * h); } else i.vy = 0;
-  }
+  const h = dt * ritmoDe(w, w.zona), I = indiceDe(w);
+  const cair = i => { // caem quando o apoio some
+    const base = i.y - 0.3; if (base > alturaEm(w, i.x, i.z) + 0.02 && !solidoEm(w, i.x, base - 0.05, i.z)) { i.vy -= 9.8 * h; i.y = Math.max(alturaEm(w, i.x, i.z) + 0.3, i.y + i.vy * h); I.caindo.add(i); } else { i.vy = 0; I.caindo.delete(i); }
+  };
+  if (h) { for (const i of [...I.caindo]) cair(i); for (const i of I.turnos[(12 - w.tick % 12) % 12]) if (!i.vy) cair(i); }
   for (let k = 0; k < w.lutadores.length; k++) {
     const l = w.lutadores[k]; if (!l.participa || l.morto || l.ritmo === 0 || lugarDe(w, l)) continue;
-    const bt = !!(l.cmd.b.trocar || l.cmd.b.pegar || l.cmd.pegar), aperta = bt && !l.jaPegou; l.jaPegou = bt; if (!aperta && (w.tick + k) % 4) continue; let m = null, md = PEGA, ma = null;
-    for (const i of w.itens) { const dx = i.x - l.x, dz = i.z - l.z; if (dx > md || dx < -md || dz > md || dz < -md) continue; const d = Math.hypot(dx, i.y - l.y, dz); if (d >= md) continue; const a = acaoDoItem(w, l, i); if (a) { m = i; md = d; ma = a; } }
+    const bt = !!(l.cmd.b.trocar || l.cmd.b.pegar || l.cmd.pegar), aperta = bt && !l.jaPegou; l.jaPegou = bt; if (!aperta && (w.tick + k) % 4) continue; let m = null, md = PEGA, ma = null; const J = indiceDe(w);
+    for (let z = Math.floor((l.z - PEGA) / 8); z <= Math.floor((l.z + PEGA) / 8); z++) for (let x = Math.floor((l.x - PEGA) / 8); x <= Math.floor((l.x + PEGA) / 8); x++) for (const i of J.casas.get(z * 4096 + x) || []) { const dx = i.x - l.x, dz = i.z - l.z; if (dx > md || dx < -md || dz > md || dz < -md) continue; const d = Math.hypot(dx, i.y - l.y, dz); if (d >= md) continue; const a = acaoDoItem(w, l, i); if (a) { m = i; md = d; ma = a; } }
     l.oferta = m ? { item: m.id, tipo: m.tipo, acao: ma } : null;
     if (m && (aperta || DE_ENCOSTAR[ma] && md < 1.1)) { usarItem(w, l, m, ma); l.oferta = null; }
   }
@@ -134,6 +140,14 @@ function entrega(w) {
 }
 
 // ---------- vida, quedas e fim ----------
+// Ninguém cai do nada: dentro da partida, um golpe só ou uma chuva deles tira até uns 55 inteiros; o que passa disso entra pela metade da metade.
+// A conta esvazia em pouco mais de um segundo, então insistir derruba. Área segura, aniquilação e destino de Bites the Dust não têm freio.
+const SEM_FREIO = { zona: 1, aniquilacao: 1, duplicata: 1, arrancar: 1, destino: 1, btd: 1 }, INTEIRO = 55, SOBRA = 0.25, ESVAZIA = 45;
+lei('dano', (w, l, d) => {
+  if (!w.partida.ativa || !l.participa || d.proprio || SEM_FREIO[d.tipo] || !(d.dano > 0)) return;
+  const p = l.pancada && w.t >= l.pancada.t ? Math.max(0, l.pancada.n - (w.t - l.pancada.t) * ESVAZIA) : 0, livre = Math.max(0, INTEIRO - p), n = d.dano;
+  if (n > livre) d.dano = livre + (n - livre) * SOBRA; l.pancada = { n: Math.min(INTEIRO, p + n), t: w.t };
+}, 100);
 function recuperar(w, dt) { for (const l of w.lutadores) if (l.participa && !l.morto && l.vida < l.vidaMax && l.ritmo && w.t - (l.ultimo?.t ?? -99) > 10) l.vida = Math.min(l.vidaMax, l.vida + 0.8 * dt * Math.min(2, l.ritmo)); }
 export const mandomVivo = w => w.lutadores.some(l => !l.morto && l.participa && l.stand && (l.stand.id === 'mandom' || moduloDe(l)?.desfazMortes));
 export const aindaVolta = (w, l) => l.morto && w.t - l.mortoEm < ESPERA_MANDOM && mandomVivo(w); // a tela de quem caiu usa isto
@@ -155,7 +169,7 @@ lei('passo', (w, dt) => { if (!w.partida.ativa) return; itens(w, dt); armas(w, d
 sistemas.partida = (w, dt) => { if (w.partida.ativa) quedas(w); };
 
 export function iniciarPartida(w, { bots = 29, dificuldade = 'dificil', eu = null, flechas, douradas, curas, armas: nArmas, ritmo = 1 } = {}) {
-  const n = bots + (eu ? 1 : 0), nasce = espalhar(w, pontosDeNascimento(w), n, [], 16), escala = Math.min(1.5, w.lado / 640);
+  F.ensaiar?.(); const n = bots + (eu ? 1 : 0), nasce = espalhar(w, pontosDeNascimento(w), n, [], 16), escala = Math.min(1.5, w.lado / 640);
   w.zona = { id: 'zona', tipo: 'zona', x: w.lado / 2, y: 0, z: w.lado / 2, vx: 0, vy: 0, vz: 0, r: w.lado * 0.72, alvo: null, dano: 0, fase: 0, fecha: false, falta: 0, total: 0 };
   w.partida = { ativa: true, viva: true, vencedor: null, desde: w.t, total: 0, dificuldade, eu: null, ordem: [], pendente: false, restam: n, raio0: w.lado * 0.72 };
   const nomes = batizar(w, bots, eu?.nome);

@@ -85,4 +85,4 @@ export { LIMIAR, POR_J, ferir, morrer, empurrar, empurrarEm, acordar, criarCorpo
 export { baterBloco, quebrarLista, blocosPerto, anunciar, corpoDaGrade, naGrade, explodir, socar, apagarEsfera, cratera, derrubarProp, baterProp, propsPerto, medidasProp, PROPS, noMundo, lancar, bloquear, girarLutador } from './fisicaQuebra.js';
 export { atirar, acertar } from './fisicaTiros.js';
 export { chocar, naAgua, nivelAgua } from './fisicaCorpos.js';
-export { medir } from './desabar.js';
+export { medir, ensaiar } from './desabar.js';

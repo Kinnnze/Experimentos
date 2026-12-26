@@ -2,8 +2,9 @@
 import { G, VOX, limitar } from './base.js';
 import { leis, podeTocar, mesmaCamada } from './leis.js';
 import { MAT } from './materiais.js';
-import { alturaEm, superficieEm, perto, SUP, aqui, noLugar } from './voxel.js';
+import { alturaEm, superficieEm, estsPerto, SUP, aqui, noLugar } from './voxel.js';
 import { fato } from './mundo.js';
+import { Mapa } from './mapa.js';
 import { matriz, girarInv, rodar, T, RA, RB, Q, S_, sairDoBloco, esferaGrade, esferaRigido, tirarCorpo, ferir, culpado, acordar, TANQUE } from './fisicaBase.js';
 import { baterBloco, cratera, explodir, baterProp, propsPerto, medidasProp } from './fisicaQuebra.js';
 
@@ -40,7 +41,7 @@ function atrito(b, R, j, mu, nx, ny, nz, rx, ry, rz) {
 }
 
 const ests = []; // construções perto do corpo da vez
-function juntarEsts(w, x, y, z, r) { ests.length = 0; perto(w, x, z, r, e => { if (y + r > e.y && y - r < e.y + e.ny * VOX) ests.push(e); }); }
+function juntarEsts(w, x, y, z, r) { ests.length = 0; estsPerto(w, x, y, z, r, ests); }
 export { ests, juntarEsts };
 
 const K = new Float64Array(64 * 6); let nK = 0; // contatos do instante: r e normal, para repassar até assentarem
@@ -82,13 +83,15 @@ function moverRigido(w, b, h) {
   // props no caminho
   if (v > .5) { matriz(b.q, RA); propsPerto(w, b.x, b.z, b.rb, (p, i) => { const m = medidasProp(p); if (b.idProp === p.id && b.tipo === 'prop') return; const y = limitar(b.y, p.y, p.y + m.h); if (!esferaRigido(w, b, RA, p.x, y, p.z, m.r)) return; const nx = Q.nx, nz = Q.nz, g = Math.hypot(nx, nz) || 1, vn = (b.vx * nx + b.vz * nz) / g; if (vn <= 0) return; const E = .5 * b.m * vn * vn; if (E > m.E) { baterProp(w, i, Math.min(E, m.E * 1.8), nx / g, .15, nz / g, y, b.autor); const k = vn - Math.sqrt(Math.max(0, vn * vn - 2 * m.E / b.m)); b.vx -= nx / g * k; b.vz -= nz / g * k; } else { b.vx -= nx / g * vn * 1.1; b.vz -= nz / g * vn * 1.1; b.x -= nx / g * Math.min(.1, Q.pen); b.z -= nz / g * Math.min(.1, Q.pen); } }); }
   if (toque || b.toque) { const k = Math.max(0, 1 - 1.2 * h); b.wx *= k; b.wy *= k; b.wz *= k; b.tocou = true; } else b.tocou = false;
-  dormir(b, w.t); b.toque = false;
+  dormir(w, b); b.toque = false;
 }
 // Dorme quem está encostado em algo e quase não saiu do lugar em 0,3 s. `anc`: onde estava quando a conta começou.
-function dormir(b, t) {
-  const a = b.anc, tol = .07 + limitar((t - b.nasceu) * .02, 0, .2); if (!b.tocou || b.motor) { b.sono = 0; return; }
+// Coisa solta longe de todo mundo (70 m) dorme na metade do tempo e com o dobro da folga. Pedaço de prédio não: começa a tombar devagar e congelaria em pé.
+function longeDeTodos(w, b) { for (const l of w.lutadores) if (!l.morto && Math.abs(l.x - b.x) < 70 && Math.abs(l.z - b.z) < 70) return false; return true; }
+function dormir(w, b) {
+  const a = b.anc, longe = b.sono > 8 && !b.est && longeDeTodos(w, b), tol = (.07 + limitar((w.t - b.nasceu) * .02, 0, .2)) * (longe ? 2 : 1); if (!b.tocou || b.motor) { b.sono = 0; return; }
   if (!a || b.sono === 0 || Math.abs(b.x - a[0]) + Math.abs(b.y - a[1]) + Math.abs(b.z - a[2]) > tol || Math.abs(b.q[0] * a[3] + b.q[1] * a[4] + b.q[2] * a[5] + b.q[3] * a[6]) < 1 - .5 * tol * tol / (b.rb * b.rb)) { b.anc = [b.x, b.y, b.z, ...b.q]; b.sono = 1; return; }
-  if (++b.sono > 18) { b.parado = true; b.sono = 0; b.anc = null; b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0; }
+  if (++b.sono > (longe ? 9 : 18)) { b.parado = true; b.sono = 0; b.anc = null; b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0; }
 }
 // `motor`: { v: velocidade desejada (m/s), dir: rumo (rad) }. Só vale com as rodas no chão.
 function dirigir(b, h, noChao) {
@@ -213,23 +216,27 @@ function rigidoRigido(w, a, b) {
     }
   }
 }
-const ordens = new WeakMap(); let ini = new Float64Array(0), raioDe = ini, mexe = new Uint8Array(0), prox = new Uint16Array(0); // rascunho, refeito a cada instante
-// Cruza todos os pares próximos, em ordem de x para não testar todos com todos.
+const ordens = new WeakMap(), quietos = new Mapa(), acordados = [], vizinhos = []; let ini = new Float64Array(64), raioDe = new Float64Array(64); // rascunho, refeito a cada instante
+const leveVez = (c, par) => ((c.fase || 0) & 1) !== par;
+// Dois corpos próximos podem se encostar? Caco é leve: não bate em caco, e contra corpo grande, um instante sim, outro não.
+function talvez(w, a, b, R, par, dt) {
+  const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z; if (dx > R || dx < -R || dz > R || dz < -R || dy > R + 2 || dy < -R - 2 || a.fim || b.fim || a.morto || b.morto) return;
+  if (a.tipo === 'caco' ? b.I ? leveVez(a, par) : b.tipo === 'caco' : b.tipo === 'caco' && a.I && leveVez(b, par)) return; if (a.semChoque || b.semChoque || !mesmaCamada(a, b)) return;
+  if (a.camada) noLugar(w, a, () => cruzar(w, a, b, dt)); else cruzar(w, a, b, dt);
+}
+const alcanceDe = (o, dt) => (o.rb || o.r) + Math.min((Math.abs(o.vx) + Math.abs(o.vz)) * dt * (o.ritmo || 0), 6);
+// Quem se mexe é cruzado entre si, em ordem de x, e com quem está quieto pelo mapa. Dois quietos não se cruzam.
 export function chocarTodos(w, dt) {
-  caixas.clear();
-  const par = w.tick & 1, L = []; for (const l of w.lutadores) if (!l.morto) L.push(l); for (const c of w.corpos) L.push(c); const n = L.length; if (ini.length < n) { ini = new Float64Array(n * 2); raioDe = new Float64Array(n * 2); mexe = new Uint8Array(n * 2); prox = new Uint16Array(n * 2 + 1); } const ord = new Uint16Array(n);
-  for (let i = 0; i < n; i++) { const o = L[i], v = (Math.abs(o.vx) + Math.abs(o.vz)) * dt * (o.ritmo || 0); raioDe[i] = (o.rb || o.r) + Math.min(v, 6); ini[i] = o.x - raioDe[i]; ord[i] = i; mexe[i] = o.parado || o.ritmo === 0 ? 0 : 1; }
+  caixas.clear(); const par = w.tick & 1, L = acordados; L.length = 0; quietos.limpar(); for (const l of w.lutadores) if (!l.morto) if (l.ritmo === 0) quietos.por(l); else L.push(l); for (const c of w.corpos) if (c.parado || c.ritmo === 0) quietos.por(c); else L.push(c);
+  const n = L.length, ord = new Uint16Array(n); if (ini.length < n) { ini = new Float64Array(n * 2); raioDe = new Float64Array(n * 2); } for (let i = 0; i < n; i++) { const o = L[i]; raioDe[i] = alcanceDe(o, dt); ini[i] = o.x - raioDe[i]; ord[i] = i; }
   // parte da ordem do instante anterior, que quase não muda; o resultado é sempre a mesma ordem única
   const velha = ordens.get(w); if (velha?.length === n) ord.set(velha); for (let i = 1; i < n; i++) { const p = ord[i], v = ini[p]; let k = i - 1; while (k >= 0 && (ini[ord[k]] > v || ini[ord[k]] === v && ord[k] > p)) { ord[k + 1] = ord[k]; k--; } ord[k + 1] = p; } ordens.set(w, ord);
-  prox[n] = n; for (let i = n - 1; i >= 0; i--) prox[i] = mexe[ord[i]] ? i : prox[i + 1]; // o próximo da fila que não está parado
   for (let i = 0; i < n; i++) {
-    const p = ord[i], a = L[p], fim = a.x + raioDe[p], todos = mexe[p]; if (a.fim) continue;
-    for (let k = todos ? i + 1 : prox[i + 1]; k < n; k = todos ? k + 1 : prox[k + 1]) { // dois parados não se cruzam
-      const q = ord[k]; if (ini[q] > fim) break; const b = L[q], R = raioDe[p] + raioDe[q]; if (Math.abs(a.z - b.z) > R || Math.abs(a.y - b.y) > R + 2 || b.fim || a.morto || b.morto) continue;
-      if (a.tipo === 'caco' ? !b.I ? b.tipo === 'caco' : (p & 1) !== par : b.tipo === 'caco' && a.I && (q & 1) !== par) continue; if (!mesmaCamada(a, b) || a.semChoque || b.semChoque) continue; // caco é leve: contra corpo grande, um instante sim, outro não
-      if (a.camada) noLugar(w, a, () => cruzar(w, a, b, dt)); else cruzar(w, a, b, dt);
-    }
+    const p = ord[i], a = L[p], R = raioDe[p], fim = a.x + R; if (a.fim) continue; for (let k = i + 1; k < n; k++) { const q = ord[k]; if (ini[q] > fim) break; talvez(w, a, L[q], R + raioDe[q], par, dt); }
+    quietos.perto(a.x, a.z, R, vizinhos); for (let k = 0; k < vizinhos.length; k++) { const b = vizinhos[k]; talvez(w, a, b, R + (b.rb || b.r), par, dt); }
   }
+  acordados.length = 0; quietos.limpar();
+  for (const l of w.lutadores) if (!l.morto && l.ritmo !== 0) noLugar(w, l, () => { const g = alturaEm(w, l.x, l.z) + l.r; if (l.y < g) l.y = g; }); // coisa pesada apoiada em cima não enterra ninguém no piso
 }
 function cruzar(w, a, b, dt) { if (a.I && b.I) rigidoRigido(w, a, b); else if (a.I) esferaCorpo(w, b, a, dt); else if (b.I) esferaCorpo(w, a, b, dt); else esferas(w, a, b, dt); }
 function esferas(w, a, b, dt) {

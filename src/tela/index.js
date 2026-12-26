@@ -32,8 +32,8 @@ export function criarTela({ raiz = document.getElementById('tela') || document.b
   function trocar(d) { if (!W || !EU) return; if (d === 0) { assistindo = false; hud.espectador(null); mostrarFim(); return; } assiste = espectador(W, assiste, d) || assiste; }
 
   function medir() { const r = raiz.getBoundingClientRect(), l = r.width || innerWidth, a = r.height || innerHeight; if (camera.largura === l && camera.altura === a && medir.ja) return; medir.ja = true; controles.tamanho(l, a); camera.tamanho(l, a); hud.tamanho(l, a); }
-  addEventListener('resize', () => { const e = hud.empe(); medir(); if (e !== hud.empe()) menu.virou(); }); try { new ResizeObserver(medir).observe(raiz); } catch { /* navegador antigo */ } document.fonts?.ready?.then(() => { medir.ja = false; medir(); });
-  ajustes.aoMudar((v, o) => { hud.arrumar(); if (o.canhoto !== undefined || o.tamanho !== undefined || o.pos) hud.arrumar(); if (o.qualidade || o.campo) aoAjustar?.(v); });
+  addEventListener('resize', () => { const e = hud.empe(); medir(); menu.virou(e !== hud.empe()); }); try { new ResizeObserver(medir).observe(raiz); } catch { /* navegador antigo */ } document.fonts?.ready?.then(() => { medir.ja = false; medir(); });
+  ajustes.aoMudar((v, o) => { if (['canhoto', 'tamanho', 'hud', 'opacidade', 'fixo', 'pos'].some(k => k in o)) hud.arrumar(); if (o.qualidade) aoAjustar?.(v); }); // o campo de visão é lido pela câmera
   controles.ligar(raiz);
   document.addEventListener('visibilitychange', () => { if (document.hidden && jogando && !morto) pausar(true); });
   // assistindo: arrastar gira, toque curto passa para a próxima pessoa

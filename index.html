@@ -11,12 +11,44 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icone.png">
 <link rel="apple-touch-icon" href="icone.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<style>
+html{background:#6a2bd9}#abre{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:16px;background:#ffd91a;color:#1b0f33;font:900 24px/1.2 "Arial Black",Impact,sans-serif;text-align:center;padding:24px}
+#abre i{display:block;width:min(260px,64vw);height:12px;border:3px solid #1b0f33;border-radius:9px;background:#fff;overflow:hidden}#abre b{display:block;height:100%;width:100%;background:#ff2e7e;transform:scaleX(.03);transform-origin:0 50%;transition:transform .25s}
+#abre small{font:700 14px/1.3 system-ui,sans-serif;min-height:18px}#abre button{font:700 16px system-ui,sans-serif;padding:12px 20px;border:3px solid #1b0f33;border-radius:12px;background:#fff;color:#1b0f33}#abre [hidden]{display:none}
+</style>
+<link rel="stylesheet" href="style.css?v=078d05883d">
 </head>
 <body>
 <canvas id="palco" aria-hidden="true"></canvas>
-<div id="tela"><p class="abrindo" role="status">Abrindo a cidade</p></div>
-<script src="jogo.js"></script>
+<div id="tela"></div>
+<div id="abre" role="status"><p>Bolinhas Bizarras</p><i><b></b></i><small>Baixando 0%</small><button type="button" hidden>Tentar de novo</button></div>
+<script id="carregador" data-versao="078d05883d" data-peso="1566587">
+(function () {
+  var eu = document.currentScript, v = eu.dataset.versao, peso = +eu.dataset.peso || 2e6, caixa = document.getElementById('abre'), barra = caixa.querySelector('b'), texto = caixa.querySelector('small'), botao = caixa.querySelector('button'), url = 'jogo.js?v=' + v;
+  function anda(k, t) { barra.style.transform = 'scaleX(' + Math.max(.03, k) + ')'; texto.textContent = t; }
+  // Dentro de um quadro restrito a página não pode baixar por conta própria: vale o caminho comum.
+  function direto() { barra.parentNode.style.opacity = 0; texto.textContent = 'Baixando'; var s = document.createElement('script'); s.src = url; s.onerror = function () { s.remove(); barra.parentNode.style.opacity = 1; falhou(); }; document.body.appendChild(s); }
+  function falhou() { anda(0, 'A internet falhou no meio do caminho.'); botao.hidden = false; }
+  botao.onclick = function () { botao.hidden = true; baixar(); };
+  // A barra só some quando o menu já está desenhado.
+  window.__abriu = function () { caixa.remove(); };
+  function rodar(js) {
+    anda(1, 'Preparando'); requestAnimationFrame(function () { setTimeout(function () {
+      var s = document.createElement('script'); if (js) s.textContent = js; else { s.src = url; s.onerror = falhou; } document.body.appendChild(s);
+    }, 0); });
+  }
+  function baixar() {
+    if (!window.fetch || !window.TextDecoder) return rodar();
+    var parado, ctl = window.AbortController ? new AbortController() : null, vivo = function () { clearTimeout(parado); parado = setTimeout(function () { ctl && ctl.abort(); }, 20000); }; vivo();
+    fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) {
+      if (!r.ok) throw 0; if (!r.body || !r.body.getReader) return r.text();
+      var le = r.body.getReader(), d = new TextDecoder(), t = '', n = 0;
+      return (function mais() { return le.read().then(function (q) { if (q.done) return t + d.decode(); vivo(); n += q.value.length; t += d.decode(q.value, { stream: true }); var k = Math.min(.99, n / peso); anda(k, 'Baixando ' + Math.round(k * 100) + '%'); return mais(); }); })();
+    }).then(function (js) { clearTimeout(parado); rodar(js); }, function () { clearTimeout(parado); direto(); });
+  }
+  baixar();
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && /github\.io$/.test(location.hostname)) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+})();
+</script>
 </body>
 </html>

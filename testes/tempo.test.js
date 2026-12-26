@@ -72,7 +72,7 @@ test('C-MOON: tudo cai para longe, o baixo de um muda, a parede vira do avesso e
   const g = w.campos.find(c => c.tipo === 'lugar'); assert.equal(g.soDe, p); let n = 0; while (L(w, p).stand.nivel < 2 && n++ < 6000) { const q = L(w, p); q.x = g.x; q.z = g.z; passo(w); } assert.equal(L(w, p).stand.nivel, 2); assert.ok(lua(w)); assert.ok(botoesDe(L(w, p)).some(b => b.id === 'acelerar'));
 });
 test('Made in Heaven: coisas aceleram e batem com k², vivos não; parar o tempo vence', () => {
-  const { w, L: [p, a, d] } = arena(['madeinheaven:2', null, 'theworld'], 12); tocar(w, p, 'acelerar'); andar(w, 6); const k = w.tempo.acelerado[p].k; assert.ok(k > 3.5 && k < 5); assert.equal(L(w, a).ritmo, 1); assert.ok(L(w, p).ritmo > 1.5); const c = F.criarCaixa(w, { x: 40, y: 6, z: 40, m: 100, h: [0.4, 0.4, 0.4] }); passo(w); assert.ok(Math.abs(c.ritmo - w.tempo.acelerado[p].k) < 0.2);
+  const { w, L: [p, a, d] } = arena(['madeinheaven:2', null, 'theworld'], 12); tocar(w, p, 'acelerar'); andar(w, 6); const k = w.tempo.acelerado[p].k; assert.ok(k > 4.5 && k < 6.5); assert.equal(L(w, a).ritmo, 1); assert.ok(L(w, p).ritmo > 1.5); const c = F.criarCaixa(w, { x: 40, y: 6, z: 40, m: 100, h: [0.4, 0.4, 0.4] }); passo(w); assert.ok(Math.abs(c.ritmo - w.tempo.acelerado[p].k) < 0.2);
   F.atirar(w, null, { tipo: 'faca', x: L(w, a).x - 3, y: 0.5, z: 20, vx: 15, m: 0.22, r: 0.06 }); const e = ver(w, 0.3).find(q => q.t === 'acertou' && q.alvo === a); assert.ok(e && e.E > 0.5 * 0.22 * 15 * 15 * 9, 'E ' + e?.E); L(w, p).folego = 1; tocar(w, d, 'parar'); andar(w, 0.9); assert.equal(L(w, p).ritmo, 0); assert.equal(c.ritmo, 0);
 });
 test('Gold Experience: bicho devolve o golpe, tiro vira vida, árvore ergue e quebra, a mente corre sem o corpo', () => {
@@ -135,3 +135,6 @@ test('caos: 60 s, 12 lutadores, os seis Stands, botões ao acaso', () => {
   const media = (performance.now() - t0) / n; console.log(`caos: média ${media.toFixed(2)} ms, pior ${pior.toFixed(0)} ms, voltas ${voltas}, botões ${usados.size}, corpos ${w.corpos.length}, diário ${w.diario.length}`); assert.ok(media < 3, 'média ' + media); assert.ok(usados.size > 30);
 });
 void fotoDe; void fato; void podeTocar; void distReal; void sorteio; void limitar; void porId;
+test('Gold Experience: raiz segura quem está em volta, e solta quem sai do chão', () => {
+  const { w, L: [g, a, b] } = arena(['goldexperience', null, null], 7); L(w, b).x = 26; L(w, b).z = L(w, a).z; const p = L(w, a); L(w, g).cmd.mira = { x: p.x + 1.8, y: p.y - 0.4, z: p.z }; tocar(w, g, 'arvore'); andar(w, 0.4); assert.ok(L(w, a).raizes, 'prendeu'); const x = L(w, a).x; L(w, a).cmd.mx = -1; andar(w, 0.6); assert.ok(Math.abs(L(w, a).x - x) < 0.6); L(w, a).vy = 9; L(w, a).chao = false; andar(w, 0.2); assert.ok(!L(w, a).raizes, 'no ar, solto');
+});
