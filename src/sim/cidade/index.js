@@ -1,7 +1,7 @@
 // A cidade inteira a partir da semente. Só grava dado puro em `w`; o desenho é de src/cena/cidade.
 import { VOX, TAU, sorteio, limitar } from '../base.js';
 import { criarMundo } from '../mundo.js';
-import { SUP, criarEstrutura, solidoEm } from '../voxel.js';
+import { SUP, criarEstrutura, solidoEm, superficieEm } from '../voxel.js';
 import { predio, casa, torre, galpao, conteiner, nomear, letreiro } from './predios.js';
 import * as K from './marcos.js';
 import { V, D, T, R, J, C, A, E, F, B } from './pinturas.js';
@@ -48,14 +48,19 @@ export function criarCidade({ semente = 1, lado = 768 } = {}) {
   const propLote = (l, tipo, u, v, g = 0, mais) => { const [x, z] = doLote(l, u, v); prop(tipo, x, z, giroLote(l, g), mais); };
   const repartir = (L, a, b) => { const k = Math.max(1, Math.round(L / ((a + b) / 2))), r = []; let s = 0; for (let i = 0; i < k; i++) { const e = i === k - 1 ? L : Math.round((i + 1) * L / k + (k > 2 ? ac(-.12, .12) * L / k : 0)); r.push([s, e - s]); s = e; } return r; };
   // Lotes em volta do quarteirão, de frente para a rua. Estreito demais: duas fileiras de costas.
-  function lotes(q, prof, a, b, f) {
+  const BECO = 3, bocas = []; // largura em m; onde cada beco encontra a rua (ali não se estaciona)
+  function lotes(q, prof, a, b, f, beco = { sup: SUP.pedra, arco: [D.torii, T.cinza, 0] }) {
     const W = q.x1 - q.x0, H = q.z1 - q.z0, h = q.h; if (W < 9 || H < 9) return;
     if (H < 2 * prof + 8 || W < 2 * prof + 8) {
       if (W >= H) { if (H < 2 * 10) { for (const [s, l] of repartir(W, a, b)) f({ x: q.x0 + s, z: q.z0, l, p: H, g: 0, h, so: 1 }); return; } const p = Math.min(prof, H >> 1); for (const [s, l] of repartir(W, a, b)) f({ x: q.x0 + s, z: q.z0, l, p, g: 0, h }); for (const [s, l] of repartir(W, a, b)) f({ x: q.x0 + s, z: q.z1 - p, l, p, g: 2, h }); }
       else { if (W < 2 * 10) { for (const [s, l] of repartir(H, a, b)) f({ x: q.x0, z: q.z0 + s, l, p: W, g: 3, h, so: 1 }); return; } const p = Math.min(prof, W >> 1); for (const [s, l] of repartir(H, a, b)) f({ x: q.x0, z: q.z0 + s, l, p, g: 3, h }); for (const [s, l] of repartir(H, a, b)) f({ x: q.x1 - p, z: q.z0 + s, l, p, g: 1, h }); }
       return;
     }
-    for (const [s, l] of repartir(W, a, b)) f({ x: q.x0 + s, z: q.z0, l, p: prof, g: 0, h, ponta: 1 }); for (const [s, l] of repartir(W, a, b)) f({ x: q.x0 + s, z: q.z1 - prof, l, p: prof, g: 2, h, ponta: 1 });
+    // o pátio do meio sempre tem um beco para a rua (às vezes dois, e aí dá para cortar caminho pelo quarteirão); entre casas com jardim (lote fundo) ele acompanha o morro
+    const plano = prof < 20, lado1 = ai(0, 1), dois = W > 40 && sim(.4); for (const g of [0, 2]) {
+      const z = g ? q.z1 - prof : q.z0, tem = dois || lado1 === g / 2, c = tem ? prof + ai(0, W - 2 * prof - BECO) : W; for (const [s, l] of repartir(c, a, b)) f({ x: q.x0 + s, z, l, p: prof, g, h, ponta: 1 }); if (!tem) continue;
+      for (const [s, l] of repartir(W - c - BECO, a, b)) f({ x: q.x0 + c + BECO + s, z, l, p: prof, g, h, ponta: 1 }); const x = q.x0 + c, o = K.arco(w, g, BECO * 2, plano ? prof * 2 : 4, ...beco.arco); pinta(x, z, x + BECO, z + prof, beco.sup); if (plano) nivelar(x, z, x + BECO, z + prof, h); por(o, x, g ? z + prof - 2 : z, 'portal', { beco: 1 }, plano ? h : undefined); bocas.push([x + BECO / 2, g ? z + prof : z]);
+    }
     const v = H - 2 * prof; for (const [s, l] of repartir(v, a, b)) f({ x: q.x0, z: q.z0 + prof + s, l, p: prof, g: 3, h }); for (const [s, l] of repartir(v, a, b)) f({ x: q.x1 - prof, z: q.z0 + prof + s, l, p: prof, g: 1, h });
     return { x0: q.x0 + prof, z0: q.z0 + prof, x1: q.x1 - prof, z1: q.z1 - prof, h };
   }
@@ -116,7 +121,7 @@ export function criarCidade({ semente = 1, lado = 768 } = {}) {
   const sh = { larg: 9, min: 44, max: 84, s: 3, tipo: 'rua' };
   const quadraSh = (q, k) => { const W = q.x1 - q.x0, H = q.z1 - q.z0; nivelar(q.x0, q.z0, q.x1, q.z1, q.h); pinta(q.x0, q.z0, q.x1, q.z1, SUP.praca); const alto = k || sim(.62);
     if (alto) { const nx = W > 58 ? 2 : 1, nz = H > 58 ? 2 : 1, a = W / nx, b = H / nz; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = Math.round(q.x0 + i * a), z = Math.round(q.z0 + j * b), X = Math.round(a), Z = Math.round(b), g = nz > 1 ? (j ? 2 : 0) : nx > 1 ? (i ? 1 : 3) : ai(0, 3); arranha({ x, z, l: g & 1 ? Z : X, p: g & 1 ? X : Z, g, h: q.h }, k?.(i, j, nx, nz)); } }
-    else { const m = lotes(q, 15, 9, 13, lojaTorre); if (m) { pinta(m.x0, m.z0, m.x1, m.z1, SUP.praca); for (let i = 0; i < 4; i++) prop(um(['arvore', 'lixeira', 'bicicleta']), ac(m.x0 + 2, m.x1 - 2), ac(m.z0 + 2, m.z1 - 2), i); } } };
+    else { const m = lotes(q, 15, 9, 13, lojaTorre, { sup: SUP.praca, arco: [C.grafite, um([A.vermelho, A.amarelo, A.azul]), 0] }); if (m) { pinta(m.x0, m.z0, m.x1, m.z1, SUP.praca); for (let i = 0; i < 4; i++) prop(um(['arvore', 'lixeira', 'bicicleta']), ac(m.x0 + 2, m.x1 - 2), ac(m.z0 + 2, m.z1 - 2), i); } } };
   // as quatro esquinas do cruzamento grande
   const cruzX = meio(LX[2]), cruzZ = meio(LZ[1]);
   { const a = cel(1, 1), b = cel(2, 1), t = 62; for (const [c, dir] of [[a, 1], [b, 0]]) { const e = dir ? { x0: c.x1 - t, z0: c.z0, x1: c.x1, z1: c.z0 + t } : { x0: c.x0, z0: c.z0, x1: c.x0 + t, z1: c.z0 + t }; e.h = base(cruzX, cruzZ + 20); pinta(e.x0, e.z0, e.x1, e.z1, SUP.praca); nivelar(e.x0 + 1, e.z0 + 1, e.x1 - 1, e.z1 - 1, e.h);
@@ -135,7 +140,7 @@ export function criarCidade({ semente = 1, lado = 768 } = {}) {
     assentar(l, o, 'predio', { bairro: 'italia', fechado: 1, andares: N });
   };
   const it = { larg: 5, min: 34, max: 60, s: 2, tipo: 'viela', sup: SUP.pedra, passeio: SUP.pedra, o: { semLinha: 1 } };
-  const quadraIt = q => { nivelar(q.x0 - 1, q.z0 - 1, q.x1 + 1, q.z1 + 1, q.h); const m = lotes(q, 12, 10, 14, predioIt); if (m) { pinta(m.x0, m.z0, m.x1, m.z1, SUP.praca); const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2; if (m.x1 - m.x0 > 6 && m.z1 - m.z0 > 6) { pinta(cx - 2, cz - 2, cx + 2, cz + 2, SUP.grama); prop('arvore', cx, cz); for (const [a, b] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) prop('vaso', cx + a * 3, cz + b * 3, 0, { flor: 1 }); } } };
+  const quadraIt = q => { nivelar(q.x0 - 1, q.z0 - 1, q.x1 + 1, q.z1 + 1, q.h); const m = lotes(q, 12, 10, 14, predioIt, { sup: SUP.pedra, arco: [J.pedra, T.terracota, 1] }); if (m) { pinta(m.x0, m.z0, m.x1, m.z1, SUP.praca); const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2; if (m.x1 - m.x0 > 6 && m.z1 - m.z0 > 6) { pinta(cx - 2, cz - 2, cx + 2, cz + 2, SUP.grama); prop('arvore', cx, cz); for (const [a, b] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) prop('vaso', cx + a * 3, cz + b * 3, 0, { flor: 1 }); } } };
   { const c = cel(2, 2), P = 62, x0 = Math.round((c.x0 + c.x1) / 2 - 38), z0 = c.z0 + 34, pr = { x0, z0, x1: x0 + 76, z1: z0 + P }, h = base(x0 + 38, z0 + 30); // praça com igreja e fonte
     for (const r of [{ ...c, z1: z0 - 5 }, { ...c, z0: pr.z1 + 5 }, { ...c, z0, z1: pr.z1, x1: x0 - 5 }, { ...c, z0, z1: pr.z1, x0: pr.x1 + 5 }]) if (r.x1 - r.x0 > 14 && r.z1 - r.z0 > 14) quarteiroes(r, it, quadraIt);
     rua(c.x0, z0 - 5, c.x1, z0, 'viela', SUP.pedra, { semLinha: 1 }); rua(c.x0, pr.z1, c.x1, pr.z1 + 5, 'viela', SUP.pedra, { semLinha: 1 }); rua(x0 - 5, z0, x0, pr.z1, 'viela', SUP.pedra, { semLinha: 1 }); rua(pr.x1, z0, pr.x1 + 5, pr.z1, 'viela', SUP.pedra, { semLinha: 1 });
@@ -158,7 +163,7 @@ export function criarCidade({ semente = 1, lado = 768 } = {}) {
     if (chao === 'loja') nomear(o, nome(2), 1 + l.l, 7.6, 3.4, { alt: .8, cor: 12 + ai(0, 3), fora: .04 }); assentar(l, o, 'predio', { bairro: 'cairo', fechado: 1, andares: N }); if (sim(.5)) propLote(l, um(['barril', 'vaso', 'vaso']), l.l - 1, -.55);
   };
   const eg = { larg: 5, min: 30, max: 52, s: 1, tipo: 'viela', sup: SUP.areia, passeio: SUP.areia, o: { semLinha: 1 } };
-  const quadraEg = q => { nivelar(q.x0 - 1, q.z0 - 1, q.x1 + 1, q.z1 + 1, q.h); const m = lotes(q, 11, 8, 13, casaEg); if (m && m.x1 - m.x0 > 5 && m.z1 - m.z0 > 5) { pinta(m.x0, m.z0, m.x1, m.z1, SUP.terra); prop('palmeira', (m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2, ac(0, 6)); prop('barril', m.x0 + 1, m.z0 + 1); prop('barril', m.x0 + 2, m.z0 + 1.2); } };
+  const quadraEg = q => { nivelar(q.x0 - 1, q.z0 - 1, q.x1 + 1, q.z1 + 1, q.h); const m = lotes(q, 11, 8, 13, casaEg, { sup: SUP.terra, arco: [R.adobe, R.adobeClaro, 1] }); if (m && m.x1 - m.x0 > 5 && m.z1 - m.z0 > 5) { pinta(m.x0, m.z0, m.x1, m.z1, SUP.terra); prop('palmeira', (m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2, ac(0, 6)); prop('barril', m.x0 + 1, m.z0 + 1); prop('barril', m.x0 + 2, m.z0 + 1.2); } };
   { const c = cel(0, 2), bz = { x0: c.x0, x1: c.x1, z0: Math.round((c.z0 + c.z1) / 2) - 9 }; bz.z1 = bz.z0 + 18; const h = base((c.x0 + c.x1) / 2, bz.z0 + 9); // bazar numa rua larga
     quarteiroes({ ...c, z1: bz.z0 }, eg, quadraEg); quarteiroes({ ...c, z0: bz.z1 }, eg, quadraEg); rua(bz.x0, bz.z0, bz.x1, bz.z1, 'viela', SUP.areia, { semLinha: 1, bazar: 1 }); nivelar(bz.x0 + 3, bz.z0, bz.x1 - 3, bz.z1, h);
     for (let x = bz.x0 + 8, i = 0; x < bz.x1 - 9; x += 6.5, i++) for (const s of [0, 1]) if (sim(.88)) { const X = Math.round(x * 2) / 2; por(K.banca(w, s ? 0 : 2, um([F.vermelho, F.azul, F.laranja, F.roxo, F.amarelo, F.branco])), X, bz.z0 + (s ? 11.5 : 3.5), 'banca', {}, h); if (sim(.5)) prop(um(['barril', 'vaso']), X + 5, bz.z0 + (s ? 13 : 5), 0); } lugar('Bazar do Deserto', (bz.x0 + bz.x1) / 2, bz.z0 + 9, 50); const o = K.minarete(w); por(o, bz.x1 - 9, bz.z0 + 6, 'predio', { bairro: 'cairo', marco: 'minarete' }, h); }
@@ -223,7 +228,7 @@ export function criarCidade({ semente = 1, lado = 768 } = {}) {
   for (const c of cruzes) if (c.sinal) { const h = 7.4; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) prop('semaforo', c.x + a * h, c.z + b * h, a * b > 0 ? (a > 0 ? 0 : Math.PI) : (a > 0 ? Math.PI / 2 : -Math.PI / 2), { cruz: cruzes.indexOf(c), eixo: a * b > 0 ? 'z' : 'x' }); }
   for (let k = 0; k < 90; k++) { const t = k * 7.6, q = k & 3; const [x, z] = q === 0 ? [50 + t, 31 + ac(-2, 1)] : q === 1 ? [31 + ac(-2, 1), 50 + t] : q === 2 ? [737 + ac(-1, 2), 50 + t] : [50 + t, 737 + ac(-1, 2)]; if (S(x, z) === SUP.areia) prop(k % 5 ? 'palmeira' : 'guardaSol', x, z, k, { cor: k % 4 }); }
   // ---------- carros parados ----------
-  const cabe = (x, z, g) => { const s = Math.abs(Math.sin(g)) > .7, a = s ? 2.4 : 1.1, b = s ? 1.1 : 2.4; for (const [i, j] of [[-a, -b], [a, -b], [a, b], [-a, b], [0, 0]]) { const q = S(x + i, z + j); if (q !== SUP.asfalto && q !== SUP.calcada) return false; if (!livre(x + i, z + j, .3)) return false; } return !cruzes.some(c => Math.abs(c.x - x) < 14 && Math.abs(c.z - z) < 14); };
+  const cabe = (x, z, g) => { const s = Math.abs(Math.sin(g)) > .7, a = s ? 2.4 : 1.1, b = s ? 1.1 : 2.4; for (const [i, j] of [[-a, -b], [a, -b], [a, b], [-a, b], [0, 0]]) { const q = S(x + i, z + j); if (q !== SUP.asfalto && q !== SUP.calcada) return false; if (!livre(x + i, z + j, .3)) return false; } return !bocas.some(c => Math.hypot(c[0] - x, c[1] - z) < 4.2) && !cruzes.some(c => Math.abs(c.x - x) < 14 && Math.abs(c.z - z) < 14); };
   for (const r of ruas) if (r.tipo !== 'viela' && !r.anel) { const ex = r.eixo === 'x', L = ex ? r.x1 - r.x0 : r.z1 - r.z0, off = r.larg / 2 - 1.15; for (let s = 9; s < L - 9; s += ac(5.6, 7) + (sorteio(w) < .6 ? ac(6, 22) : 0)) for (const q of r.tipo === 'avenida' ? [-1, 1] : [1]) { if (sim(.68)) continue; const x = ex ? r.x0 + s : (r.x0 + r.x1) / 2 + q * off, z = ex ? (r.z0 + r.z1) / 2 + q * off : r.z0 + s; if (S(x, z) === SUP.asfalto) carros.push([x, z, (ex ? Math.PI / 2 : 0) + (q > 0 === ex ? Math.PI : 0)]); } }
   // ---------- props definitivos ----------
   const alturaP = (x, z) => { const X = limitar(x, 0, n - 1.001), Z = limitar(z, 0, n - 1.001), i = X | 0, j = Z | 0, u = X - i, v = Z - j, k = j * n + i; return (alt[k] * (1 - u) + alt[k + 1] * u) * (1 - v) + (alt[k + n] * (1 - u) + alt[k + n + 1] * u) * v; };
@@ -253,6 +258,6 @@ export function pontosDeItem(w) {
 }
 // Lugares de nascer: ao ar livre, afastados entre si.
 export function pontosDeNascimento(w, sep = 34) {
-  const N = w.cidade.nav, r = []; for (let k = 0; k < N.n; k++) { const i = (k * 7919 + w.semente * 13) % N.n; if (N.tipo[i] > 2) continue; const x = N.x[i], z = N.z[i]; if (x < 40 || z < 40 || x > w.lado - 40 || z > w.lado - 40) continue; if (r.every(p => (p.x - x) ** 2 + (p.z - z) ** 2 > sep * sep)) r.push({ x, y: N.y[i], z, no: i }); }
+  const N = w.cidade.nav, r = []; for (let k = 0; k < N.n; k++) { const i = (k * 7919 + w.semente * 13) % N.n; if (N.tipo[i] > 2) continue; const x = N.x[i], z = N.z[i]; if (x < 40 || z < 40 || x > w.lado - 40 || z > w.lado - 40 || superficieEm(w, x, z) === SUP.agua) continue; if (r.every(p => (p.x - x) ** 2 + (p.z - z) ** 2 > sep * sep)) r.push({ x, y: N.y[i], z, no: i }); }
   return r;
 }

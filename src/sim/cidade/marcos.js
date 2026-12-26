@@ -109,5 +109,10 @@ export function viaduto(w, nu, nv, H, rampa) { // trecho reto ao longo de u; ram
   if (!rampa) { const m = nu >> 1; o.cx(m - 2, 0, (nv >> 1) - 2, m + 2, H - 2, (nv >> 1) + 2, C.claro); o.cx(m - 2, H - 3, 2, m + 2, H - 1, nv - 2, C.claro); o.cx(0, H - 1, (nv >> 1) - 1, nu, H, (nv >> 1) + 1, C.claro); } return o; }
 export function muro(w, nu, nv, giro, val, portao, topo) { // mureta em volta do lote, com portão na frente
   const o = new Obra(w, nu, nv, 4, giro); o.paredes(0, 0, 0, nu, 3, nv, val); if (topo) o.paredes(0, 3, 0, nu, 4, nv, topo); for (const [a, b] of portao) { o.cx(a, 0, 0, b, 4, 1, 0); o.liga(o.no((a + b) / 2, 1, -2, 3), o.no((a + b) / 2, 1, 3, 3)); } return o; }
+// Boca de beco: portal de uma parede à outra, com luz no alto, e os nós do caminho até o pátio, P bloquinhos adentro. `redondo`: cantos do vão em curva.
+export function arco(w, giro, L, P, val, topo, redondo) {
+  const o = new Obra(w, L, 4, 10, giro); o.cx(0, 0, 0, L, 1, 4, C.medio); o.cx(0, 0, 1, L, 9, 3, val); o.cx(1, 1, 1, L - 1, 7, 3, 0); if (redondo) for (const u of [1, L - 2]) o.cx(u, 6, 1, u + 1, 7, 3, val); o.cx(0, 9, 0, L, 10, 4, topo); o.po(L >> 1, 6, 2, A.luz); o.po((L >> 1) - 1, 6, 2, A.luz);
+  const l = [o.no(L / 2, 1, -2.6, 3)]; for (let v = 2; v < P; v += 6) l.push(o.no(L / 2, 1, v, 1)); l.push(o.no(L / 2, 1, P + 2.6, 3)); o.liga(...l); return o;
+}
 export function escorregador(w) { const o = new Obra(w, 4, 14, 8, 0); for (let k = 0; k < 5; k++) o.cx(0, Math.max(0, k - 1), k, 4, k + 1, k + 1, A.azul); o.cx(0, 3, 5, 4, 5, 7, A.amarelo); for (let k = 0; k < 5; k++) o.cx(1, Math.max(0, 3 - k), 7 + k, 3, 5 - k, 8 + k, A.vermelho); for (const u of [0, 3]) { o.cx(u, 0, 5, u + 1, 8, 6, A.amarelo); } o.cx(0, 7, 5, 4, 8, 7, F.vermelho); return o; }
 export function prancha(w) { const o = new Obra(w, 6, 16, 4, 0); o.cx(0, 0, 0, 6, 2, 3, C.medio); o.cx(0, 0, 3, 6, 3, 7, C.medio); o.cx(0, 2, 7, 6, 3, 16, D.caixote); o.liga(o.no(3, 1, -1.5, 1), o.no(3, 2, 1.5, 1), o.no(3, 3, 5, 1), o.no(3, 3, 13, 1)); return o; }
