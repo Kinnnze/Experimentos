@@ -6,7 +6,7 @@ const { PI, sin, cos, sqrt, max, min, round, hypot } = Math, TAU = PI * 2;
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
 // Estampas do shader (material.js).
-export const PAD = { liso: 0, listraH: 1, listraV: 2, bolinha: 3, xadrez: 4, losango: 5, costura: 6, estrela: 7, anel: 8, sulco: 9, acolchoado: 10, joaninha: 11, degrade: 12, risco: 13, cabelo: 19, dna: 21, relogio: 14, espiral: 15, quadro: 16, couro: 17, chama: 18, rosto: 20 };
+export const PAD = { liso: 0, listraH: 1, listraV: 2, bolinha: 3, xadrez: 4, losango: 5, costura: 6, estrela: 7, anel: 8, sulco: 9, acolchoado: 10, joaninha: 11, degrade: 12, risco: 13, cabelo: 19, mecha: 22, dna: 21, relogio: 14, espiral: 15, quadro: 16, couro: 17, chama: 18, rosto: 20 };
 
 // ---------- formas: { P, N, U, I } ----------
 const forma = () => ({ P: [], N: [], U: [], I: [] });

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert'; import * as T from 'three';
-import { criarBonecos, criarBoneco, criarStand, formaDe, visualAleatorio, OPCOES } from '../src/cena/bonecos/index.js';
+import { criarBonecos, criarBoneco, criarStand, formaDe, visualAleatorio, OPCOES, moldesGuardados, tom, visualDe } from '../src/cena/bonecos/index.js'; import { luzDe } from '../src/cena/bonecos/lutador.js';
 import { STANDS_MOLDE } from '../src/cena/bonecos/moldes.js'; import { tratar } from '../src/cena/efeitos/leis.js';
 import { criarVila } from '../src/sim/vila.js'; import { passo, fotografar, restaurar, criarLutador } from '../src/sim/mundo.js'; import { STANDS, darStand } from '../src/stands/index.js'; import { enxerga } from '../src/sim/leis.js';
 const olho = (x = 60, y = 6, z = 30) => { const c = new T.PerspectiveCamera(60, 1.7, .1, 300); c.position.set(x, y, z); c.lookAt(60, .5, 55); return c; };
@@ -47,3 +47,19 @@ test('30 lutadores e 10 Stands cabem no orçamento', () => {
   const bs = criarBonecos(T, new T.Scene()), camera = olho(60, 14, 22); for (let i = 0; i < 90; i++) bs.atualizar(w, { eu: null, camera, dt }); assert.ok(bs.estat.chamadas <= 60 && bs.estat.chamadas > 30, 'chamadas ' + bs.estat.chamadas); assert.ok(bs.estat.tri <= 120000, 'triângulos ' + bs.estat.tri); bs.descartar();
 });
 test('toda opção de visual monta', () => { for (const k of ['cabelo', 'chapeu', 'roupa', 'costas', 'acess']) for (const [id] of OPCOES[k]) assert.ok(criarBoneco({ [k]: id }, { det: 2 }).tri > 300, k + id); });
+test('correndo e caindo, mãos e pés não se soltam do corpo', () => {
+  const b = criarBoneco({}), l = { vx: 0, vy: 0, vz: 9, olhar: 0, chao: true, vida: 100, cmd: { b: {} } }, d = o => { const i = b.rig.i(o) * 12; return Math.hypot(b.rig.M[i + 3], b.rig.M[i + 7], b.rig.M[i + 11]) / b.raio; };
+  let mao = 0, pe = 0; for (let i = 0; i < 240; i++) { if (i === 150) Object.assign(l, { tonto: 3, chao: false, vz: 18, vy: 6 }); b.anima.passo(l, dt, b.raio, { dx: 0, dy: l.vy * dt, dz: l.vz * dt }); mao = Math.max(mao, d('maoE'), d('maoD')); pe = Math.max(pe, d('peE'), d('peD')); } assert.ok(mao < 2.1 && pe < 1.75, mao + ' ' + pe); b.descartar();
+});
+test('visuais de uma partida que acabou saem da memória', () => {
+  const ciclo = s => { const w = criarVila(1, 6); w.lutadores.forEach((l, i) => l.visual = visualAleatorio(rng(s * 50 + i + 1))); const bs = criarBonecos(T, new T.Scene()); bs.atualizar(w, { camera: olho(), dt }); const n = moldesGuardados(); bs.descartar(); return [n, moldesGuardados()]; };
+  const [cheio, a] = ciclo(1), [, c] = ciclo(2); assert.ok(a < cheio); assert.equal(c, a);
+});
+test('quem caiu, voltou e caiu de novo aparece caindo outra vez', () => {
+  const w = vila(2), a = w.lutadores[0], bs = criarBonecos(T, new T.Scene()), camera = olho(), v = n => { for (let i = 0; i < n; i++) bs.atualizar(w, { camera, dt }); }; v(3); a.morto = true; v(300); assert.equal(bs.lutadores.get(a.id).malha.visible, false);
+  a.morto = false; const [x] = [a.x]; a.x = 900; v(3); a.morto = true; a.x = x; v(2); assert.equal(bs.lutadores.get(a.id).malha.visible, true); bs.descartar();
+});
+test('cabelo escuro ganha luz que se enxerga; o claro fica como era', () => { const L = c => new T.Color(c).getHSL({}, T.SRGBColorSpace).l; assert.ok(L(luzDe('#2a1c22')) - L('#2a1c22') > .15); assert.equal(luzDe('#e6b457'), tom('#e6b457', 1.32)); });
+test('bot sem visual ganha um só dele, sempre o mesmo, e a cópia sai igual ao original', () => {
+  const w = criarVila(1, 30); w.lutadores.forEach(l => l.visual = {}); const vs = w.lutadores.map(l => JSON.stringify(visualDe(w, l))); assert.equal(new Set(vs).size, 30); const c = { id: 'copia', identidade: w.lutadores[4].id, visual: {} }; assert.equal(JSON.stringify(visualDe(w, c)), vs[4]);
+});
