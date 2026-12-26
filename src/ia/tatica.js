@@ -37,7 +37,7 @@ const dentro = (w, x, z, m = 0.92) => { const Z = w.zona, A = Z.fecha && Z.alvo 
 function vagar(w, l) { // lugares onde costuma haver item, dentro da área; sem mapa, um ponto qualquer
   const ia = l.ia, pts = w.itensPts ||= pontosDeItem(w), n = pts.length; let m = null, mv = -1e9; const alvo = w.zona.alvo || w.zona;
   for (let i = 0; i < 14; i++) { let p; if (n) p = pts[Math.floor(sorteio(w) * n)]; else { const a = sorteio(w) * TAU, d = 15 + sorteio(w) * 45; p = { x: l.x + Math.sin(a) * d, z: l.z + Math.cos(a) * d }; p.y = alturaEm(w, limitar(p.x, 0, w.lado), limitar(p.z, 0, w.lado)) + RAIO; }
-    if (p.x < 4 || p.z < 4 || p.x > w.lado - 4 || p.z > w.lado - 4 || !dentro(w, p.x, p.z)) continue; const d = distXZ(p, l), v = -Math.abs(d - 45) * 0.02 - Math.hypot(p.x - alvo.x, p.z - alvo.z) / Math.max(30, alvo.r) * (w.partida.restam > 10 ? 0.15 : 0.6) - Math.abs(p.y - l.y) * (0.05 - ia.persona.ousa * 0.03) - (ia.fui || []).filter(q => Math.hypot(q[0] - p.x, q[1] - p.z) < 22).length * 0.8; if (v > mv) { mv = v; m = p; } }
+    if (p.x < 4 || p.z < 4 || p.x > w.lado - 4 || p.z > w.lado - 4 || !dentro(w, p.x, p.z)) continue; const d = distXZ(p, l), v = -Math.abs(d - 45) * 0.02 - Math.hypot(p.x - alvo.x, p.z - alvo.z) / Math.max(30, alvo.r) * (w.partida.restam > 10 ? 0.15 : w.partida.restam > 3 ? 0.6 : 2.5) - Math.abs(p.y - l.y) * (0.05 - ia.persona.ousa * 0.03) - (ia.fui || []).filter(q => Math.hypot(q[0] - p.x, q[1] - p.z) < 22).length * 0.8; if (v > mv) { mv = v; m = p; } }
   return m ? { x: m.x, y: m.y, z: m.z } : null;
 }
 export function objetivo(w, l, a, ameacas, ctx) {
@@ -66,29 +66,40 @@ export function objetivo(w, l, a, ameacas, ctx) {
 
 // ---------- rota ----------
 const p3 = (r, k) => r.p[Math.min(r.i, r.p.length / 3 - 1) * 3 + k];
-function novaRota(w, l, D, p) { if (!p.chegou && distXZ(l, D) < 30 && p.length < 7) l.ia.semSaida = (l.ia.semSaida || 0) + 1; else l.ia.semSaida = 0; const r = l.ia.rota = { p: Array.from(p, v => Math.round(v * 100) / 100), i: 0, para: { x: D.x, y: D.y, z: D.z }, t: w.t, ids: null }; if (p.chegou) r.p.push(D.x, D.y, D.z); return r; }
+function novaRota(w, l, D, p) { if (!p.chegou && distXZ(l, D) < 30) l.ia.semSaida = (l.ia.semSaida || 0) + 1; else l.ia.semSaida = 0; const r = l.ia.rota = { p: Array.from(p, v => Math.round(v * 100) / 100), i: 0, para: { x: D.x, y: D.y, z: D.z }, t: w.t, ids: null }; if (p.chegou) r.p.push(D.x, D.y, D.z); return r; }
 /* A busca de perto leva alguns instantes: `ia.busca` (dado puro) guarda { s: até onde foi, D: destino, de: de onde saiu, resto: caminho pela cidade que vem depois, v: última vez que alguém quis }.
    As de todos os bots dividem a cota de casas do instante (w.iaCota.n). */
 function procurar(w, l, a, limite, raio, D, p) {
-  l.ia.busca = { s: abrirMalha(l, a, limite, raio), D: { x: D.x, y: D.y, z: D.z }, de: { x: l.x, z: l.z }, resto: p ? Array.from(p) : null, chegou: !!p?.chegou, v: w.t }; seguirBusca(w, l, 40);
+  l.ia.busca = { s: abrirMalha(l, a, limite, raio), D: { x: D.x, y: D.y, z: D.z }, de: { x: l.x, z: l.z }, resto: p ? Array.from(p) : null, chegou: !!p?.chegou, no: p?.ids?.[0], v: w.t }; seguirBusca(w, l, 40);
 }
 export function seguirBusca(w, l, minimo = 0) {
   const ia = l.ia, B = ia.busca, n = Math.max(minimo, w.iaCota.n); if (n <= 0) return; const antes = B.s.limite, q = seguirMalha(w, B.s, n); w.iaCota.n -= antes - B.s.limite; if (q === undefined) return;
-  ia.busca = null; let p = q; if (B.resto) { p = (q || []).concat(B.resto); p.chegou = B.chegou; } if (!p) return; const r = novaRota(w, l, B.D, p); if (!minimo) ia.passo = { x: r.p[0], y: r.p[1], z: r.p[2] };
+  ia.busca = null; let p = q;
+  if (B.resto && !q?.chegou && Math.hypot(q ? q[q.length - 3] - B.resto[0] : 9, q ? q[q.length - 1] - B.resto[2] : 9) > 1.2) { ia.maus = [...(ia.maus || []).filter(m => m[1] > w.t), [B.no, w.t + 20]].slice(-8); if ((ia.semSaida = (ia.semSaida || 0) + 1) > 6) ia.semT = w.t + 1.2; return; } // o começo da rota está do outro lado de uma parede: na próxima, sai por outro ponto
+  if (B.resto) { p = (q || []).concat(B.resto); p.chegou = B.chegou; } if (!p) return; const r = novaRota(w, l, B.D, p); if (!minimo) ia.passo = { x: r.p[0], y: r.p[1], z: r.p[2] };
 }
 export function irPara(w, l, D) { // escreve ia.passo = próximo ponto a pisar
   const ia = l.ia; if (D.y === undefined) D = { x: D.x, y: alturaEm(w, D.x, D.z) + RAIO, z: D.z }; const d = distXZ(l, D); if (d < 13 && Math.abs(D.y - l.y) < 6 && podeReto(w, l, D, 13)) { ia.passo = { x: D.x, y: D.y, z: D.z }; ia.rota = null; return true; }
   let r = ia.rota; if (r && (Math.hypot(r.para.x - D.x, r.para.z - D.z) > Math.max(3, d * 0.2) || Math.abs(r.para.y - D.y) > 3 || w.t - r.t > 14 || r.i * 3 >= r.p.length && (w.t - r.t > 1.2))) r = null;
   if (r && Math.hypot(p3(r, 0) - l.x, p3(r, 2) - l.z) < 0.7 && Math.abs(p3(r, 1) - l.y) > 1.5) { r = null; ia.perdido = w.t + 4; } // embaixo ou em cima do ponto: a rota não serve daqui
+  // empurrado para longe da rota (golpe, tempo apagado): se o próximo ponto só dá voltando para trás, a rota já não vale
+  if (r && ia.mv && Math.abs(ia.mv.a || 0) > 1.7) { if ((ia.torto = (ia.torto || 0) + 1) > 3) { r = null; ia.torto = 0; } } else ia.torto = 0;
   if (!r) {
     const B = ia.busca; if (B && Math.hypot(B.D.x - D.x, B.D.z - D.z) <= Math.max(3, d * 0.2) && Math.abs(B.D.y - D.y) <= 3 && distXZ(l, B.de) < 4) { B.v = w.t; ia.passo ||= { x: D.x, y: D.y, z: D.z }; return false; } ia.busca = null; // ainda procurando
-    const G = grafoDe(w); let p = null; if (G && (d > 20 || Math.abs(D.y - l.y) > 2.5 || ia.travou % 2) && w.iaCota.g > 0) { w.iaCota.g--; p = pelaCidade(w, l, D, ia.ruins); if (p && p.solto && distXZ(l, { x: p[0], z: p[2] }) > 1.2 && w.iaCota.m > 0) { w.iaCota.m--; const perdido = ia.perdido > w.t; procurar(w, l, { x: p[0], y: p[1], z: p[2] }, perdido ? 1100 : 600, perdido ? 24 : 16, D, p); r = ia.rota; } else if (p) r = novaRota(w, l, D, p); }
+    const G = grafoDe(w); let p = null; if (G && (d > 20 || Math.abs(D.y - l.y) > 2.5 || ia.travou % 2 || ia.semSaida % 2) && w.iaCota.g > 0) { w.iaCota.g--; p = pelaCidade(w, l, D, ia.ruins, 3000, ia.maus?.filter(m => m[1] > w.t).map(m => m[0])); if (p && p.solto && distXZ(l, { x: p[0], z: p[2] }) > 1.2) { if (w.t < ia.semT) { ia.passo = { x: D.x, y: D.y, z: D.z }; return false; } /* cercado: não procura toda hora */ if (w.iaCota.m <= 0) return false; /* outro bot está usando a busca: tenta já já, sem ir reto na parede */ w.iaCota.m--; const perdido = ia.perdido > w.t; procurar(w, l, { x: p[0], y: p[1], z: p[2] }, perdido ? 1100 : 600, perdido ? 24 : 16, D, p); r = ia.rota; } else if (p) r = novaRota(w, l, D, p); }
     if (!p && w.iaCota.m > 0 && (!G || d < 24)) { w.iaCota.m--; procurar(w, l, D, G ? 700 : 900, G ? 22 : 30, D, null); r = ia.busca || ia.rota?.t !== w.t ? null : ia.rota; p = r; }
     if (ia.busca || !r) { if (!ia.rota) ia.passo = { x: D.x, y: D.y, z: D.z }; return false; }
   }
   const p = r.p, n = p.length / 3, em = i => ({ x: p[i * 3], y: p[i * 3 + 1], z: p[i * 3 + 2] }); while (r.i < n - 1 && Math.hypot(p[r.i * 3] - l.x, p[r.i * 3 + 2] - l.z) < 0.85 && Math.abs(p[r.i * 3 + 1] - l.y) < 1.7) r.i++;
-  for (let k = Math.min(n - 1, r.i + 2); k > r.i; k--) if (podeReto(w, l, em(k), 12)) { r.i = k; break; }
-  if (r.i >= n - 1 && Math.hypot(p[n * 3 - 3] - l.x, p[n * 3 - 1] - l.z) < 0.85) { r.i = n; ia.passo = { x: D.x, y: D.y, z: D.z }; return true; } ia.passo = em(Math.min(r.i, n - 1)); return true;
+  // atalho só no mesmo andar: numa escada, cortar a quina joga a pessoa no lance de baixo
+  const plano = (a, b) => Math.abs(p[a * 3 + 1] - p[b * 3 + 1]) < 0.8;
+  for (let k = Math.min(n - 1, r.i + 2); k > r.i; k--) { let ok = Math.abs(p[k * 3 + 1] - l.y) < 0.8; for (let q = r.i; ok && q < k; q++) ok = plano(q, q + 1); if (ok && podeReto(w, l, em(k), 12)) { r.i = k; break; } }
+  if (r.i >= n - 1 && Math.hypot(p[n * 3 - 3] - l.x, p[n * 3 - 1] - l.z) < 0.85) { r.i = n; ia.passo = { x: D.x, y: D.y, z: D.z }; return true; } const i = Math.min(r.i, n - 1), q = ia.passo = em(i); if (i > 0 && !plano(i - 1, i)) q.de = em(i - 1); return true;
+}
+// Num lance de escada, o alvo é um ponto logo adiante sobre a linha dele, e não a ponta: assim o corpo não escorrega para o lance vizinho.
+export function rumoDoPasso(l, q) {
+  if (!q.de) return q; const dx = q.x - q.de.x, dz = q.z - q.de.z, L = Math.hypot(dx, dz); if (L < 1.5) return q; const t = ((l.x - q.de.x) * dx + (l.z - q.de.z) * dz) / L, fora = Math.abs((l.x - q.de.x) * dz - (l.z - q.de.z) * dx) / L;
+  const a = limitar(t + (fora > 0.45 ? 0.35 : 1.6), 0, L) / L; return { x: q.de.x + dx * a, y: q.y, z: q.de.z + dz * a };
 }
 // Lugar para sumir da vista de `a`: perto, fora da linha e longe dele.
 function cobertura(w, l, a) {
