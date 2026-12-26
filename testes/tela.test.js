@@ -50,3 +50,11 @@ test('a bolinha salva volta igual, e valor desconhecido vira o padrão', async (
   const { arrumarVisual } = await import('../src/tela/menus.js'), a = arrumarVisual(null);
   assert.deepEqual(arrumarVisual(a), a); const r = arrumarVisual({ ...a, chapeu: 'inexistente' }); assert.notEqual(r.chapeu, 'inexistente'); assert.equal(r.pele, a.pele);
 });
+
+test('dados salvos estragados voltam ao padrão, sem travar nada', () => {
+  const com = o => criarAjustes({ getItem: () => JSON.stringify(o), setItem() {} }).v;
+  const v = com({ versao: 2, dificuldade: 'xx', qualidade: 'ultra', autoQ: ['x', 9], nome: 'N'.repeat(400), hud: 9999, sens: 'NaN', pos: { deitado: { mapa: null, vida: { x: 1, y: 2, ax: 'em', ay: 5 } }, empe: 3 } });
+  assert.equal(v.dificuldade, 'dificil'); assert.equal(v.qualidade, 'auto'); assert.deepEqual(v.autoQ, []); assert.equal(v.nome.length, 14); assert.equal(v.hud, 160); assert.equal(v.sens, 100);
+  assert.deepEqual(v.pos.deitado, { vida: { x: 1, y: 2 } }); assert.deepEqual(com({ versao: 2, autoQ: [0, .7] }).autoQ, [0, .7]);
+  for (const g of [7, 'oi', [1, 2], null]) assert.equal(com(g).dificuldade, 'dificil');
+});

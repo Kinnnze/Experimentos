@@ -191,11 +191,18 @@ lei('visivel', (w, obs, o) => { // por fora, uma esfera opaca: o que está atrá
   if (o.x === undefined || o.casca || obs.id === o.id || obs.camada) return undefined;
   for (const c of w.campos) if (c.tipo === 'vazio') { const x = o.x - obs.x, y = o.y - obs.y, z = o.z - obs.z, u2 = x * x + y * y + z * z || 1e-9, k = limitar(((c.x - obs.x) * x + (c.y - obs.y) * y + (c.z - obs.z) * z) / u2, 0, 1); if (Math.hypot(obs.x + x * k - c.x, obs.y + y * k - c.y, obs.z + z * k - c.z) < c.r * 0.97) return false; }
 });
-function fecharVazio(w, c, quebrou) {
+function despejar(w, c) { // todos os que estão lá dentro voltam para a cidade, e o lugar acaba
   for (const o of [...vivos(w), ...w.corpos.slice(), ...w.tiros]) if (dentro(c, o)) mudar(w, o, null, lugarLivre(w, c, o, Math.min(1.2, o.rb || o.r || 0.05)));
-  for (const z of w.campos) if (z !== c && z.camada === c.camada) { Object.assign(z, posFora(w, z)); z.camada = 0; } for (const o of w.lutadores) if (dentro(c, o)) mudar(w, o, null, posFora(w, o));
-  tirar(w, c); delete w.camadas[c.camada]; const l = achar(w, c.dono); fato(w, 'dominio', { x: c.x, y: c.y, z: c.z, r: c.r, quem: c.dono, fase: quebrou ? 'quebra' : 'fecha', camada: 0 });
+  for (const z of w.campos) if (z !== c && z.camada === c.camada) { Object.assign(z, posFora(w, z)); z.camada = 0; } for (const o of w.lutadores) if (dentro(c, o)) mudar(w, o, null, posFora(w, o)); delete w.camadas[c.camada];
+}
+function fecharVazio(w, c, quebrou) {
+  despejar(w, c); tirar(w, c); const l = achar(w, c.dono); fato(w, 'dominio', { x: c.x, y: c.y, z: c.z, r: c.r, quem: c.dono, fase: quebrou ? 'quebra' : 'fecha', camada: 0 });
   if (l?.stand?.id === 'gojo') { l.stand.d.queimado = 8; desligar(w, l); }
+}
+// O lugar só existe enquanto o campo dele existe. Um poder que desfaz atos (o retorno ao zero) pode apagar o campo, ou devolver alguém a um lugar que já acabou.
+function recolher(w) {
+  for (const k in w.camadas) if (k.startsWith('vazio:') && !w.campos.some(c => c.camada === k && c.tipo === 'vazio')) despejar(w, { ...w.camadas[k].porFora, camada: k });
+  for (const o of w.lutadores) if (typeof o.camada === 'string' && o.camada.startsWith('vazio:') && !w.camadas?.[o.camada]) mudar(w, o, null, lugarLivre(w, { x: o.x, y: o.y, z: o.z, r: R_VAZIO }, o, o.r));
 }
 function passoVazio(w, c, dt) {
   const g = achar(w, c.dono); if (!g || g.morto || g.camada !== c.camada) return fecharVazio(w, c, true); c.vida -= dt; c.ate = w.t + dt + c.vida;
@@ -216,14 +223,14 @@ lei('ideia', (w, l, x, r) => {
 });
 
 lei('passo', (w, dt) => {
-  if (!w.campos.length) return;
+  recolher(w); if (!w.campos.length) return;
   for (const c of w.campos.slice()) {
     if (c.tipo === 'azul') noLugar(w, c, () => passoAzul(w, c, dt)); else if (c.tipo === 'roxo') noLugar(w, c, () => passoRoxo(w, c, dt)); else if (c.tipo === 'vazio') passoVazio(w, c, dt);
     else if (c.tipo === 'infinito') { const l = achar(w, c.dono); if (!l || l.morto || l.stand?.id !== 'gojo') tirar(w, c); else { c.x = l.x; c.y = l.y; c.z = l.z; } }
     else if (c.tipo === 'vermelho') {
       const t = w.tiros.find(q => q.id === c.tiro), e = t ? null : w.eventos.find(q => q.t === 'cravou' && q.tiro === c.tiro), a = { x: c.x, y: c.y, z: c.z }, p = t || e || c, ux = p.x - a.x, uy = p.y - a.y, uz = p.z - a.z, u2 = ux * ux + uy * uy + uz * uz; let nasceu = false;
       // Convergência e divergência no mesmo ponto: o espaço ali deixa de ter medida.
-      for (const z of w.campos) if (z.tipo === 'azul' && z.trab > z.total * 0.4) { const k = u2 ? limitar(((z.x - a.x) * ux + (z.y - a.y) * uy + (z.z - a.z) * uz) / u2, 0, 1) : 0; if (Math.hypot(a.x + ux * k - z.x, a.y + uy * k - z.y, a.z + uz * k - z.z) < 0.8 + (z.r - 0.35)) { nascerRoxo(w, z.x, z.y, z.z, c.dx * 90, c.dy * 90, c.dz * 90, 1, c.dono); tirar(w, z); nasceu = true; const g = achar(w, c.dono), R = g?.stand?.id === 'gojo' && desperto(g) && g.stand.rec; if (R) { R.azul = Math.max(R.azul || 0, 14); R.vermelho = Math.max(R.vermelho || 0, 14); } break; } /* somar os dois cansa a técnica inteira */ }
+      for (const z of w.campos) if (z.tipo === 'azul' && mesmaCamada(z, c) && z.trab > z.total * 0.4) { const k = u2 ? limitar(((z.x - a.x) * ux + (z.y - a.y) * uy + (z.z - a.z) * uz) / u2, 0, 1) : 0; if (Math.hypot(a.x + ux * k - z.x, a.y + uy * k - z.y, a.z + uz * k - z.z) < 0.8 + (z.r - 0.35)) { nascerRoxo(w, z.x, z.y, z.z, c.dx * 90, c.dy * 90, c.dz * 90, 1, c.dono); tirar(w, z); nasceu = true; const g = achar(w, c.dono), R = g?.stand?.id === 'gojo' && desperto(g) && g.stand.rec; if (R) { R.azul = Math.max(R.azul || 0, 14); R.vermelho = Math.max(R.vermelho || 0, 14); } break; } /* somar os dois cansa a técnica inteira */ }
       if (nasceu) { tirar(w, c); w.tiros = w.tiros.filter(q => q.id !== c.tiro); continue; }
       c.x = p.x; c.y = p.y; c.z = p.z; if (t) { const v = Math.hypot(t.vx, t.vy, t.vz); if (v > 5) { c.dx = t.vx / v; c.dy = t.vy / v; c.dz = t.vz / v; } } else { tirar(w, c); noLugar(w, c, () => repelir(w, c.x - c.dx * 0.15, c.y - c.dy * 0.15, c.z - c.dz * 0.15, { x: c.dx, y: c.dy, z: c.dz }, c.E, c.dono)); }
     }
@@ -274,7 +281,7 @@ registrar({
     { id: 'vazio', nome: 'Vazio Ilimitado', icone: 'dominio', modo: 'toque', recarga: 120, folego: 0.5, nivel: 1, preparo: 1.1 },
   ],
   iniciar(w, l) { l.stand.d = { soco: 0, seq: 0, mao: 1, passo: null, carga: 0, queimado: 0, zona: 0, olhos: [] }; },
-  impedido: (w, l, b) => l.stand.d.queimado > 0 && b !== 'rajada' || l.stand.d.carga > 0,
+  impedido: (w, l, b) => l.stand.d.queimado > 0 && b !== 'rajada' || l.stand.d.carga > 0 || b === 'vazio' && !!l.camada, // um domínio não abre dentro de outro
   usar(w, l, b, mira) {
     const d = l.stand.d, q = rumo(l, l, mira);
     if (b === 'infinito') { const c = campoDe(w, l, 'infinito'); d.tecla = 0; d.ligou = !c; if (!c) { if (l.folego < 0.12) return false; ligar(w, l); } return; }

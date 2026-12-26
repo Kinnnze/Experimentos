@@ -36,7 +36,7 @@ let L = 0, A = 0, qual = 1, escala = 1; const movel = matchMedia('(pointer:coars
 function desmontar() { const d = T.Material.prototype.dispose; T.Material.prototype.dispose = function () {}; try { cidade?.descartar(); bonecos?.descartar(); itens?.descartar(); } finally { T.Material.prototype.dispose = d; } cidade = bonecos = itens = w = null; euId = null; }
 function comecar(op) {
   desmontar(); { const g = tela.ajustes.v.autoQ; if (tela.ajustes.v.qualidade === 'auto' && g?.length === 2 && (g[0] !== qual || g[1] !== escala)) { [qual, escala] = g; ajustar(); } } semente = (semente * 48271 + 11) % 2147483647;
-  cobrir(true, 0); carregando = { op, fase: 0 };
+  cobrir(true, 0); medido.piorQuadro = 0; carregando = { op, fase: 0, t0: performance.now() };
 }
 // A montagem é feita aos pedaços, com a barra andando, para a página não congelar.
 function carregar() {
@@ -48,17 +48,17 @@ function carregar() {
     cidade = criarCenaCidade(T, cena, w); bonecos = criarBonecos(T, cena, { tratar: ef.tratar }); itens = criarItens(cena, ef.tratar); c.fase = 3; c.n = 0; c.ini = performance.now(); return;
   }
   const eu = porId(w, euId); cam.position.set(eu.x, eu.y + 3, eu.z - 5); cam.lookAt(eu.x, eu.y, eu.z); cam.updateMatrixWorld();
-  if (c.fase >= 4) { if (c.pronto || performance.now() - c.ini > 15000 && !c.abrindo) { c.pronto = false; c.abrindo = true; abrir(c).catch(e => console.error(e)).then(() => { if (carregando !== c) return; carregando = null; cobrir(false); sobra = 0; antes = performance.now(); media = 16; }); } return; }
+  if (c.fase >= 4) { if (c.pronto || performance.now() - c.ini > 15000 && !c.abrindo) { c.pronto = false; c.abrindo = true; abrir(c).catch(e => console.error(e)).then(() => { if (carregando !== c) return; carregando = null; cobrir(false); (medido.cargas ||= []).push(Math.round(performance.now() - c.t0) / 1000); medido.abriu = performance.now(); sobra = 0; antes = performance.now(); media = 16; }); } return; }
   const falta = cidade.preparar(w, cam, opCidade(), 80); c.n++; c.max = Math.max(c.max || 1, falta || 0); cobrir(true, .3 + .45 * (1 - (falta || 0) / c.max));
   if (c.fase === 3 && (c.n > 3 && !falta || performance.now() - c.ini > 6000)) { c.fase = 4; c.ini = performance.now(); 
     bonecos.atualizar(w, { eu, camera: cam, dt: DT, enxerga, soltos: () => 0, oculto: null }); itens.atualizar(w, cam, 0, 0); const mod = criarStand('theworld', 0, { tratar: ef.tratar }); mod.malha.frustumCulled = false; cena.add(mod.malha); // ninguém tem Stand ainda: um de modelo adianta o desenho deles
-    ef.aquecer(cena, cam, k => cobrir(true, .75 + .25 * k)).catch(() => {}).then(() => { cena.remove(mod.malha); c.pronto = true; }); }
+    ef.aquecer(cena, cam, k => { if (carregando !== c || c.abrindo) return false; cobrir(true, .75 + .25 * k); }).catch(() => {}).then(() => { cena.remove(mod.malha); c.pronto = true; }); }
 }
 // Os primeiros quadros saem atrás da cobertura. Se já ali o aparelho sofre, a partida começa na qualidade baixa, em vez de trocar no meio da luta.
 async function abrir(c) {
   const um = async () => { const t = performance.now(); luz.atualizar({ foco: porId(w, euId), tu: 0, dt: DT, apagado: 0 }); ef.desenhar(cena, cam); await ef.acabou(); return performance.now() - t; };
-  await um(); await um(); const m = Math.min(await um(), await um(), await um());
-  if (m > 34 && qual > 0 && tela.ajustes.v.qualidade === 'auto' && carregando === c) { qual = 0; escala = m > 60 ? .7 : .85; luz.ajustar(0); tamanho(true); guardarQual(); await um(); await um(); }
+  const t0 = performance.now(); let m = 1e9; for (let i = 0; i < 5; i++) { const d = await um(); if (i > 1 || d > 1500) m = Math.min(m, d); if (performance.now() - t0 > 3500) break; } // no máximo uns 4 s de espera a mais
+  if (m > 34 && qual > 0 && tela.ajustes.v.qualidade === 'auto' && carregando === c) { qual = 0; escala = m > 60 ? .7 : .85; luz.ajustar(0); tamanho(true); guardarQual(); await um(); if (performance.now() - t0 < 4500) await um(); }
 }
 let capa = null;
 function cobrir(v, k = 0) {
@@ -81,6 +81,7 @@ function tamanho(forca) {
 // No automático, desce rápido quando engasga e sobe devagar quando sobra.
 const guardarQual = () => { media = 20; tela.ajustes.guardar({ autoQ: [qual, escala] }); }; // a próxima partida já começa no ponto certo
 function medirQuadro(ms) {
+  { const t = performance.now(), d = t - medido.ult; medido.ult = t; if (t - medido.abriu > 1000 && d > 0 && d < 4000) { medido.soma += d; medido.n++; medido.piorQuadro = Math.max(medido.piorQuadro, d); } }
   media += (Math.min(ms, 120) - media) * .04; if (tela.ajustes.v.qualidade !== 'auto') return;
   if (media > 24) { // conta em tempo, não em quadros: quanto mais lento o aparelho, mais cedo desce
     folga = 0; lento += ms; if (lento < (media > 45 ? 900 : 1600)) return; lento = 0;
@@ -89,9 +90,12 @@ function medirQuadro(ms) {
     else if (media < 17.4 && folga > 1800 && escala >= 1 && qual < 1 && !tentou) { tentou = true; folga = 0; tela.ajustes.guardar({ autoQ: [1, .85] }); } } // sobrando muito, a próxima partida começa um degrau acima
 }
 
+// Uma linha para quem joga poder mandar por foto: sem isto, só dá para adivinhar como está em cada aparelho.
+const medido = { cargas: null, abriu: 1e12, soma: 0, n: 0, ult: 0, piorQuadro: 0 };
+const relato = () => { const g = R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), placa = String(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)).replace(/^ANGLE \(|\)$/g, '').replace(/[<>&]/g, '').slice(0, 60); return `Desempenho: ${medido.cargas ? 'carga ' + medido.cargas.slice(-3).map(v => v.toFixed(1).replace('.', ',') + ' s').join(', ') : 'nenhuma partida ainda'}${medido.n > 20 ? ` · ${Math.round(1000 * medido.n / medido.soma)} quadros/s · pior parada ${Math.round(medido.piorQuadro)} ms` : ''} · qualidade ${['baixa', 'média', 'alta'][qual]} ${Math.round(escala * 100)}% · ${placa}`; };
 let est = null, menuEm = Infinity; // o boneco de verdade na capa e na tela de criação
 const retrato = (cv, visual, t, dt, op) => { if (est === false || performance.now() < menuEm) return false; try { return (est ||= estudioAoVivo())(cv, visual, t, dt, op); } catch (e) { console.warn(e); est = false; return false; } }; // falhou uma vez, fica o desenho em 2D
-const tela = criarTela({ retrato, aoComecar: comecar, aoReiniciar: comecar, aoSair: desmontar, aoAjustar: ajustar });
+const tela = criarTela({ retrato, relato, aoComecar: comecar, aoReiniciar: comecar, aoSair: desmontar, aoAjustar: ajustar });
 if (tela.ajustes.v.qualidade === 'auto') { const g = tela.ajustes.v.autoQ; if (g?.length === 2 && [0, 1, 2].includes(g[0]) && g[1] >= .5 && g[1] <= 1) [qual, escala] = g; else if (movel) { qual = 1; escala = .85; } } ajustar(); addEventListener('resize', () => tamanho());
 
 // ---------- laço ----------
@@ -99,7 +103,7 @@ let antes = performance.now(), sobra = 0, extra = [];
 function quadro(agora) {
   requestAnimationFrame(quadro); const dt = Math.min(.1, (agora - antes) / 1000); antes = agora;
   if (carregando) { try { carregar(); } catch (e) { console.error(e); carregando = null; cobrir(false); } return; }
-  if (!w || !tela.jogando || tela.pausado) { if (w && tela.pausado && refaz) { refaz = false; ef.desenhar(cena, cam); } tela.parada(dt); return; }
+  if (!w || !tela.jogando || tela.pausado) { if (w && tela.pausado && refaz) { refaz = false; ef.desenhar(cena, cam); } tela.parada(dt); medido.ult = 1e12; return; }
   sobra = Math.min(sobra + dt, DT * 3.5); if (sobra < DT * .9) return; // tela de 90 ou 120 Hz: espera o próximo instante
   let eu = porId(w, euId); tela.lerComando(eu, tela.camera, dt);
   const fatos = extra; extra = []; let pulados = 0, falta = false, n = 0;

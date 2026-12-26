@@ -14,9 +14,9 @@
 import { DT, limitar, sorteio } from '../sim/base.js';
 import { fato, novoId, vivos } from '../sim/mundo.js';
 import { lei, mesmaCamada, distReal } from '../sim/leis.js';
-import { raio, solidoEm, alturaEm, superficieEm, SUP } from '../sim/voxel.js';
+import { raio, solidoEm, alturaEm, superficieEm, SUP, noLugar } from '../sim/voxel.js';
 import * as F from '../sim/fisica.js';
-import { registrar, rumo, miraDe, chamar, socoDoStand, ferirAndando } from './comum.js';
+import { registrar, rumo, miraDe, chamar, socoDoStand, ferirAndando, largarCamada } from './comum.js';
 
 const PHI = (1 + Math.sqrt(5)) / 2, E0 = 700, M_UNHA = 0.004, R_UNHA = 0.03, I_UNHA = 0.4 * M_UNHA * R_UNHA * R_UNHA;
 const CHEIA = 0.95, CUSTO4 = 3200, GIRO4 = 4000, ESPIRAL = 0.45; // J tirados do movimento, J no giro, s para fechar a espiral
@@ -54,20 +54,20 @@ function girarVitima(w, l, dt) {
 }
 
 // ---------- o buraco que persegue ----------
-function abrirBuraco(w, x, y, z, n, dono, em = null) {
-  let presa = null, m = 25; for (const o of w.lutadores) { if (o.morto || o.id === dono || o.semRasto) continue; const d = Math.hypot(o.x - x, o.y - y, o.z - z); if (d < m) { m = d; presa = o.id; } }
-  w.campos.push({ id: novoId(w, 'k'), tipo: 'buraco', dono, quem: dono, x, y, z, nx: n.x, ny: n.y, nz: n.z, r: 0.12, vida: 7.5, presa, em, desceu: 0 }); fato(w, 'buraco', { x, y, z, quem: dono });
+function abrirBuraco(w, x, y, z, n, dono, em = null, camada = 0) {
+  let presa = null, m = 25; for (const o of w.lutadores) { if (o.morto || o.id === dono || o.semRasto || (o.camada || 0) !== camada) continue; const d = Math.hypot(o.x - x, o.y - y, o.z - z); if (d < m) { m = d; presa = o.id; } }
+  w.campos.push({ id: novoId(w, 'k'), tipo: 'buraco', dono, quem: dono, x, y, z, nx: n.x, ny: n.y, nz: n.z, r: 0.12, vida: 7.5, presa, em, desceu: 0, ...(camada ? { camada } : {}) }); fato(w, 'buraco', { x, y, z, quem: dono });
 }
 function entrarBuraco(w, l, dono) { ferirAndando(w, l, { s: l.r, v: 0.3, E: 2900, autor: dono, tipo: 'buraco' }); fato(w, 'buracoEntrou', { x: l.x, y: l.y, z: l.z, alvo: l.id, quem: dono }); }
 function andarBuraco(w, c, dt) {
   if ((c.vida -= dt) <= 0) return false;
-  for (const l of w.lutadores) if (!l.morto && l.id !== c.dono && Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) < l.r + c.r + 0.06) { entrarBuraco(w, l, c.dono); return false; } // encostou, passou
-  const p = achar(w, c.presa); if (!p || p.morto) { let m = 25, id = null; for (const o of w.lutadores) if (!o.morto && o.id !== c.dono) { const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < m) { m = d; id = o.id; } } if (!id) return true; c.presa = id; return true; }
+  for (const l of w.lutadores) if (!l.morto && l.id !== c.dono && mesmaCamada(l, c) && Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) < l.r + c.r + 0.06) { entrarBuraco(w, l, c.dono); return false; } // encostou, passou
+  const p = achar(w, c.presa); if (!p || p.morto || !mesmaCamada(p, c)) { let m = 25, id = null; for (const o of w.lutadores) if (!o.morto && o.id !== c.dono && mesmaCamada(o, c)) { const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < m) { m = d; id = o.id; } } if (!id) return true; c.presa = id; return true; }
   if (c.em) { // atravessando uma coisa solta: quem encosta nela serve de ponte
     const o = w.corpos.find(q => q.id === c.em); if (!o) { c.em = null; return true; } const R = o.rb || o.r; const x = p.x - o.x, y = p.y - o.y, z = p.z - o.z, n = Math.hypot(x, y, z) || 1; c.x = o.x + x / n * Math.min(R, n); c.y = o.y + y / n * Math.min(R, n); c.z = o.z + z / n * Math.min(R, n); c.nx = x / n; c.ny = y / n; c.nz = z / n;
     c.desceu += dt; if (n < p.r + R + 0.15 && (!o.I || c.desceu > R / 5)) { entrarBuraco(w, p, c.dono); return false; } if (c.desceu > R / 5 + 0.1 && c.y - R * 0.5 < alturaEm(w, c.x, c.z) + 0.6) { c.y = alturaEm(w, c.x, c.z) + 0.01; c.em = null; c.livre = 0.4; } return true;
   }
-  c.livre = Math.max(0, (c.livre || 0) - dt); if (!c.livre) for (const o of w.corpos) { if (o.semChoque) continue; const d = Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z); if (d < (o.rb || o.r) * 0.9 + 0.15) { c.em = o.id; c.desceu = 0; return true; } }
+  c.livre = Math.max(0, (c.livre || 0) - dt); if (!c.livre) for (const o of w.corpos) { if (o.semChoque || !mesmaCamada(o, c)) continue; const d = Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z); if (d < (o.rb || o.r) * 0.9 + 0.15) { c.em = o.id; c.desceu = 0; return true; } }
   const dx = p.x - c.x, dz = p.z - c.z, n = Math.hypot(dx, dz) || 1, u = 6 * dt, hx = n > 0.05 ? dx / n : 0, hz = n > 0.05 ? dz / n : 0, x = c.x + hx * Math.min(u, n), z = c.z + hz * Math.min(u, n), g = alturaEm(w, x, z);
   if (n < 0.3 && p.y - c.y > 0.8 && !solidoEm(w, x + 0.1, c.y + 0.1, z)) { c.nx = 0; c.ny = 1; c.nz = 0; return true; } // a presa está no ar: o buraco espera embaixo
   if (solidoEm(w, x + hx * 0.05, c.y + 0.06, z + hz * 0.05)) { c.y += u; c.nx = -hx; c.ny = 0; c.nz = -hz; return true; } // sobe a parede
@@ -84,7 +84,7 @@ function entrar(w, l, mira) {
   d.dentro = { t: 10, v: Math.hypot(l.vx, l.vy, l.vz), sx: s.x, sy: s.y, sz: s.z, nx: s.nx, ny: s.ny, nz: s.nz }; l.camada = 'buraco:' + l.id; d.ato = 3; fato(w, 'entrouBuraco', { x: l.x, y: l.y, z: l.z, quem: l.id }); return true;
 }
 function sair(w, l) {
-  const d = l.stand.d, o = d.dentro; if (!o) return; d.dentro = null; if (l.camada === 'buraco:' + l.id) delete l.camada; w.campos = w.campos.filter(c => !(c.tipo === 'portal' && c.dono === l.id));
+  const d = l.stand.d, o = d.dentro; if (!o) return; d.dentro = null; largarCamada(w, 'buraco:' + l.id); w.campos = w.campos.filter(c => !(c.tipo === 'portal' && c.dono === l.id));
   let x = o.sx + o.nx * (l.r + 0.05), y = o.sy + o.ny * (l.r + 0.05), z = o.sz + o.nz * (l.r + 0.05); for (let i = 0; i < 12 && solidoEm(w, x, y, z); i++) { x += o.nx * 0.25; y += o.ny * 0.25; z += o.nz * 0.25; } y = Math.max(y, alturaEm(w, x, z) + l.r);
   l.x = x; l.y = y; l.z = z; const v = Math.max(2.5, o.v); l.vx = o.nx * v; l.vy = o.ny * v; l.vz = o.nz * v; l.chao = false; l.stand.rec.buraco = 12; fato(w, 'saiuBuraco', { x, y, z, quem: l.id, dx: o.nx, dy: o.ny, dz: o.nz }); // a velocidade é a mesma; só a direção é a da saída
 }
@@ -95,7 +95,7 @@ lei('passo', (w, dt) => {
   for (const l of w.lutadores) if (l.giroInf && !l.morto) girarVitima(w, l, dt);
   for (const e of w.eventos) {
     if (e.t === 'acertou' && !e.stand && (e.tipo === 'unhaAurea' || e.tipo === 'unhaInfinita')) { const l = achar(w, e.alvo); if (!l || l.morto) continue; if (e.tipo === 'unhaInfinita') { if (l.vaiGirar) girarSemFim(w, l, l.vaiGirar); } else entrarBuraco(w, l, e.dono); }
-    else if (e.t === 'cravou' && e.tipo === 'unhaAurea' && !achar(w, e.alvo)) { const n = Math.hypot(e.vx, e.vy, e.vz) || 1, b = raio(w, e.x - e.vx / n * 0.2, e.y - e.vy / n * 0.2, e.z - e.vz / n * 0.2, e.vx / n, e.vy / n, e.vz / n, 0.6); abrirBuraco(w, b ? b.x : e.x, b ? b.y : e.y, b ? b.z : e.z, b ? { x: b.nx, y: b.ny, z: b.nz } : { x: -e.vx / n, y: -e.vy / n, z: -e.vz / n }, e.dono, w.corpos.some(c => c.id === e.alvo) ? e.alvo : null); }
+    else if (e.t === 'cravou' && e.tipo === 'unhaAurea' && !achar(w, e.alvo)) { const n = Math.hypot(e.vx, e.vy, e.vz) || 1, b = raio(w, e.x - e.vx / n * 0.2, e.y - e.vy / n * 0.2, e.z - e.vz / n * 0.2, e.vx / n, e.vy / n, e.vz / n, 0.6); abrirBuraco(w, b ? b.x : e.x, b ? b.y : e.y, b ? b.z : e.z, b ? { x: b.nx, y: b.ny, z: b.nz } : { x: -e.vx / n, y: -e.vy / n, z: -e.vz / n }, e.dono, w.corpos.some(c => c.id === e.alvo) ? e.alvo : null, e.camada || 0); }
   }
   for (const t of w.tiros) if (t.giroInfinito) { // força a parede entre dimensões: passa para a camada de quem estiver no caminho
     const v = Math.hypot(t.vx, t.vy, t.vz) || 1; let m = 6, c; for (const l of w.lutadores) { if (l.morto || l.id === t.dono) continue; const x = l.x - t.x, y = l.y - t.y, z = l.z - t.z, k = (x * t.vx + y * t.vy + z * t.vz) / v; if (k < 0 || k > m) continue; if (Math.hypot(x - t.vx / v * k, y - t.vy / v * k, z - t.vz / v * k) < l.r + 0.1) { m = k; c = l.camada || 0; } } if (c !== undefined) t.camada = c;
@@ -104,7 +104,7 @@ lei('passo', (w, dt) => {
   for (const l of w.lutadores) if (l.vaiGirar) delete l.vaiGirar;
   if (!w.campos.length) return; let some = false;
   for (const c of w.campos.slice()) {
-    if (c.tipo === 'buraco') { if (!andarBuraco(w, c, dt)) { c.fim = true; some = true; } }
+    if (c.tipo === 'buraco') { if (!noLugar(w, c, () => andarBuraco(w, c, dt))) { c.fim = true; some = true; } }
     else if (c.tipo === 'portal') { if ((c.vida -= dt) <= 0) { c.fim = true; some = true; continue; } for (const l of vivos(w)) if (l.id !== c.dono && mesmaCamada(l, c) && Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) < l.r + 0.2) { if ((c.corte[l.id] = (c.corte[l.id] || 0) + dt) > 0.15) { c.corte[l.id] = 0; F.ferir(w, l, { E: 650, autor: c.dono, tipo: 'corte', x: c.x, y: c.y, z: c.z }); fato(w, 'cortou', { x: c.x, y: c.y, z: c.z, alvo: l.id }); } } }
   }
   if (some) w.campos = w.campos.filter(c => !c.fim);
@@ -163,7 +163,7 @@ registrar({
     const o = d.dentro; if (o) { if ((o.t -= h) <= 0 || l.camada !== 'buraco:' + l.id) sair(w, l); else { l.x = o.sx + o.nx * 0.5; l.y = Math.max(o.sy + o.ny * 0.5, alturaEm(w, l.x, l.z) + l.r); l.z = o.sz + o.nz * 0.5; l.vx = l.vy = l.vz = 0; } }
     rajadaTusk(w, l, h);
   },
-  acabar(w, l) { if (l.stand.d.dentro) { l.stand.d.dentro = null; if (l.camada === 'buraco:' + l.id) delete l.camada; } w.campos = w.campos.filter(c => !(c.tipo === 'portal' && c.dono === l.id)); },
+  acabar(w, l) { if (l.stand.d.dentro) { l.stand.d.dentro = null; largarCamada(w, 'buraco:' + l.id); } w.campos = w.campos.filter(c => !(c.tipo === 'portal' && c.dono === l.id)); },
   situacao(w, l) {
     const d = l.stand.d, n = prontas(d); return [{ botao: 'rajada', texto: String(n), progresso: n / 10, bloqueado: !n && !(d.ato4 > 0) }, { botao: 'leque', texto: String(Math.min(5, n)), bloqueado: !n }, { botao: 'dourada', ligado: d.segura, progresso: d.espiral, texto: d.segura && !d.referencia ? 'sem referência' : undefined, bloqueado: !n }, { botao: 'patins', ligado: d.patins > 0, bloqueado: !l.chao }, { botao: 'buraco', ligado: !!d.dentro, progresso: d.dentro ? d.dentro.t / 10 : 0, texto: d.dentro ? 'sair' : undefined }, { botao: 'infinita', ligado: d.carga >= CHEIA, progresso: Math.min(1, d.carga / CHEIA), texto: d.carga >= CHEIA ? 'pronta' : Math.floor(d.carga * 100) + '%', bloqueado: d.carga < CHEIA }];
   },

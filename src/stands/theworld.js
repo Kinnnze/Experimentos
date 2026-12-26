@@ -80,7 +80,7 @@ registrar({
     if (!c) { const antes = d.rajA || 0; if (rajada(w, l, h, { E: l.stand.nivel ? 1050 : 950, cadencia: 11 }) && l.stand.nivel && (d.rajA || 0) < antes && mirado(w, l, 3)) l.vida = Math.min(l.vidaMax, l.vida + 0.12); }
   },
   acabar(w, l) { soltarTempo(w, l.id); const c = cargaDe(w, l); if (c) delete c.seguradoPor; delete l.percebeParado; },
-  situacao(w, l) { const d = l.stand.d, p = w.tempo.parado?.[l.id]; return [{ botao: 'parar', ligado: !!p, progresso: p ? p.resta / p.total : undefined, texto: p ? p.resta.toFixed(1) : '' }, { botao: 'facas', texto: String(d.facas), bloqueado: d.facas < 1 }, { botao: 'carregar', ligado: !!d.carga }]; },
+  situacao(w, l) { const d = l.stand.d, p = w.tempo.parado?.[l.id]; return [{ botao: 'parar', ligado: !!p, progresso: p ? p.resta / p.total : undefined, texto: p ? p.resta.toFixed(1) : '' }, { botao: 'facas', texto: String(d.facas), bloqueado: d.facas < 1 }, { botao: 'carregar', ligado: !!d.carga, bloqueado: !d.carga && !alcancavel(w, l) && propPerto(w, l) < 0 }]; },
   ia: {
     distancia: [2, 9],
     avaliar(w, l, ctx) {

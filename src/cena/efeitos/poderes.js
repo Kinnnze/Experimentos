@@ -20,7 +20,8 @@ export function criarPoderes({ part, letras, fitas, esferas, placas, cor }) {
       if (resta < .4 && u >= 1) { const q = resta / .4; r = 150 * q * q; U.uGrosso.value = U.uCalmo.value ? 2 : 5 + r * .3; R.volta = 9; const l = quem(w, p.quem); if (l) U.uOnda.value.set(l.x, l.y, l.z); } // a cor volta para dentro dele
       V.uAber.value += u < 1 ? .0035 : 0;
       if (u < 1) lente(p, r * .9, .035, 1);
-    } else if (R.volta < .38) { R.volta += dt; const u = limitar(R.volta / .38, 0, 1); r = 150 * (1 - u) * (1 - u); U.uGrosso.value = U.uCalmo.value ? 2 : 5 + r * .3; if (u >= 1) r = 0; R.parado = null; }
+    } else if (R.volta < .38) { R.volta += dt; const u = limitar(R.volta / .38, 0, 1); r = 150 * (1 - u) * (1 - u); U.uGrosso.value = U.uCalmo.value ? 2 : 5 + r * .3; if (u >= 1) r = 0; }
+    if (!parou) R.parado = null; // acabou por qualquer motivo: a aura dourada e a borda escura vão junto, e a próxima parada começa do zero
     U.uRaio.value = r; if (parou && R.parado.t > .5) fiosNoAr(w, eu, R.parado.t);
   }
   // Fios brancos curvos que ficam suspensos no ar do tempo parado: presos ao lugar, não à câmera.
@@ -30,7 +31,7 @@ export function criarPoderes({ part, letras, fitas, esferas, placas, cor }) {
   }
   // Tempo apagado: só quem está fora dele vê. O resto do mundo é vulto, e cada um arrasta onde esteve e onde vai estar.
   function tempoApagado(w, eu, dt) {
-    const A = w.tempo.apagado, meu = eu && A && (A[eu.id] || eu.foraDoTempo || eu.percebeApagado); const d = quem(w, A && Object.values(A)[0]?.dono) || eu;
+    const A = Object.keys(w.tempo.apagado || {}).length ? w.tempo.apagado : null, meu = eu && A && (A[eu.id] || eu.foraDoTempo || eu.percebeApagado); const d = quem(w, A && Object.values(A)[0]?.dono) || eu;
     if (meu && !R.apagado) { R.apagado = { t: 0 }; R.risca = 1; } else if (!meu && R.apagado) { R.apagado = null; R.risca = .8; R.clarao = .0; }
     const alvo = meu ? 1 : 0; U.uApaga.value = alvo ? Math.min(1, U.uApaga.value + dt / .55) : Math.max(0, U.uApaga.value - dt / .22); if (d && (meu || U.uApaga.value > 0)) U.uApagaC.value.set(d.x, d.y, d.z); if (!meu) return; R.apagado.t += dt;
     for (const l of w.lutadores) {
@@ -60,6 +61,7 @@ export function criarPoderes({ part, letras, fitas, esferas, placas, cor }) {
   }
   return {
     get ritmo() { return R.ritmo; }, lente, aura, salto,
+    limpar() { R.trilha.clear(); Object.assign(R, { parado: null, apagado: null, volta: 9, ritmo: 1, risca: 0, foco: 0, corte: 0 }); U.uRaio.value = U.uApaga.value = 0; V.uRiscos.value = V.uCorte.value = V.uAber.value = V.uBorda.value.w = V.uFoco.value.z = 0; },
     ler(w, o, dt, fatos, ve) { // antes das partículas: tempo e tela
       cam = o.camera; nl = 0; for (const l of V.uLente.value) l.w = 0; V.uAber.value = 0; const eu = o.eu; R.ritmo = ritmoMundo(w, eu);
       if (w.linha !== R.linha) { R.linha = w.linha; R.trilha.clear(); }

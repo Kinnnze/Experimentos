@@ -54,5 +54,5 @@ export function criarEditor(raiz, painel, { ajustes, hud }) {
   addEventListener('keydown', e => { // setas movem a peça escolhida
     const d = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.code]; if (!d || !hud.arrumando || !sel || e.target.matches?.('input')) return; e.preventDefault(); const c = hud.caixas[sel]; guardar(sel, hud.registro(sel, c.x + d[0], c.y + d[1])); hud.destacar(sel);
   });
-  return { abrir() { px = py = null; escolher(null); }, por };
+  return { abrir() { px = py = null; if (arr) { arr = null; painel.classList.remove('longe'); hud.rascunhar(null); } escolher(null); }, por };
 }

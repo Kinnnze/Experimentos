@@ -87,12 +87,12 @@ export function apertar(w, l, o, a) {
 export function soltarBotao(l) { l.ia.ap = null; }
 // Todo instante: aperta, segura e solta. A mira precisa ter chegado antes do disparo quando `firme`.
 export function mexerBotoes(w, l, alinhado) {
-  const ia = l.ia, b = l.cmd.b = {}, ap = ia.ap; if (!ap) return;
+  const ia = l.ia, b = l.cmd.b = {}, ap = ia.ap; if (ia.mirando && ap?.b !== ia.mirando) { b['nao_' + ia.mirando] = true; ia.mirando = null; } if (!ap) return; // desistiu no meio da mira: guarda o tiro em vez de soltar para qualquer lado
   if (!ap.on) { // há sempre um instante solto antes de apertar de novo
     if (l.antes[ap.b]) return; if (ap.modo === 'mira') { ap.on = true; ap.ate = w.t + ap.segura; } else if (ap.firme && !alinhado && w.t < ap.limite) return; else { ap.on = true; ap.ate = w.t + ap.segura; }
     ap.t = w.t; (ia.util[ap.b] ||= [0, 0])[0]++; ia.ultimoBotao = ap.b;
   }
-  if (w.t < ap.ate || ap.modo === 'mira' && !alinhado && w.t < ap.limite + ap.segura) { if (l.tonto > 0 && ap.modo === 'mira') b['nao_' + ap.b] = true; b[ap.b] = true; return; } ia.ap = null; (ia.usei ||= {})[ap.b] = w.t;
+  if (w.t < ap.ate || ap.modo === 'mira' && !alinhado && w.t < ap.limite + ap.segura) { if (l.tonto > 0 && ap.modo === 'mira') b['nao_' + ap.b] = true; b[ap.b] = true; if (ap.modo === 'mira') ia.mirando = ap.b; return; } if (ap.modo === 'mira' && ap.alvo && !ia.mem[ap.alvo]) b['nao_' + ap.b] = true; ia.mirando = null; ia.ap = null; (ia.usei ||= {})[ap.b] = w.t;
 }
 
 // ---------- sequências ---------- ia.combo = { stand, i, p: passo, fase: 'antes'|'aperta'|'depois', t }

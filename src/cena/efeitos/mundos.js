@@ -82,7 +82,7 @@ export function criarMundos({ part, frag, letras, fitas, esferas, placas, dia, p
     lei(s, u, v) { const e = s.e; for (let i = 0; i < 3; i++) placas.por(PL.anel, e.x, e.y - .35 + i * .1, e.z, .5 + (8.5 - i) * Math.sqrt(u), { cor: i ? '#5a3c10' : '#f0b83a', n: CIMA, a: v, q: .3, semente: i, livre: 1 }); },
   };
   return {
-    limpar() { solto.length = 0; },
+    limpar(tudo) { solto.length = 0; if (tudo) fora = pres = 0; },
     passo(w, { eu, camera }, dt, lista, ve) {
       const cam = olho = camera.position; for (const e of lista) if (FATO[e.t] && e.x !== undefined) FATO[e.t](w, e, eu);
       for (const c of w.campos) { const f = CAMPO[c.tipo]; if (f && ve(c) === true) f(w, c, eu, dt); } duplicatas(w, eu, dt, ve);

@@ -115,12 +115,12 @@ function moverSolto(w, c, h) { // esfera livre: caco ou o que os poderes criarem
 // Um corpo parado ainda tem em que se apoiar? Se nem ele nem o cenário em volta mudaram desde a última resposta, a resposta é a mesma.
 const firmes = new WeakMap();
 function apoiado(w, b) {
+  if (b.sobre) { const o = w.corpos.find(c => c.id === b.sobre); if (o && (o.parado || o.sono > 3)) return true; b.sobre = null; } // antes do atalho: ele não pode mudar o que fica guardado no corpo
   juntarEsts(w, b.x, b.y, b.z, (b.rb || b.r) + .3); let v = w.terreno.ver; for (const e of ests) v += e.ver; const f = firmes.get(b); if (f && f[0] === v && f[1] === b.x && f[2] === b.y && f[3] === b.z) return true;
   const r = apoiadoAgora(w, b); if (r === 1) firmes.set(b, [v, b.x, b.y, b.z]); return !!r;
 }
 // 1: no cenário; 2: em outro corpo, que pode sair dali; 0: em nada.
 function apoiadoAgora(w, b) {
-  if (b.sobre) { const o = w.corpos.find(c => c.id === b.sobre); if (o && (o.parado || o.sono > 3)) return 2; b.sobre = null; }
   if (!b.I) return +(b.y - b.r < alturaEm(w, b.x, b.z) + .12 || ests.some(e => esferaGrade(e, b.x - e.x, b.y - e.y, b.z - e.z, b.r + .1)));
   matriz(b.q, RA); const P = b.pts; let ok = 0, dx = 0, dz = 0;
   for (let k = 0; k < P.length; k += 3) { const rx = RA[0] * P[k] + RA[1] * P[k + 1] + RA[2] * P[k + 2], rz = RA[6] * P[k] + RA[7] * P[k + 1] + RA[8] * P[k + 2], x = b.x + rx, y = b.y + RA[3] * P[k] + RA[4] * P[k + 1] + RA[5] * P[k + 2], z = b.z + rz; if (y < alturaEm(w, x, z) + .12 || ests.some(e => esferaGrade(e, x - e.x, y - e.y, z - e.z, .12))) { ok++; dx |= rx < 0 ? 1 : 2; dz |= rz < 0 ? 1 : 2; } }

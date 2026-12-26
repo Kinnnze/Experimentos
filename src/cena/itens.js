@@ -1,6 +1,7 @@
 // O que está no chão para pegar (flechas, curas, armas) e a cortina da área segura. Só lê o mundo.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { U, UNI, LEIS } from './efeitos/glsl.js';
 import { ruidoCortina } from './itens-cortina.js';
 const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), E = new T.Euler();
 const pintar = (g, cor) => { g = g.index ? g.toNonIndexed() : g; const c = new T.Color(cor), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
@@ -30,7 +31,7 @@ export function criarItens(cena, tratar = m => m) {
   for (const k in FORMAS) { const m = L[k] = new T.InstancedMesh(FORMAS[k](), mat, MAX); m.frustumCulled = false; m.castShadow = false; m.count = 0; cena.add(m); }
   // feixe de luz: mostra a flecha de longe, some de perto
   const gf = new T.CylinderGeometry(1, 1, 1, 10, 1, true); gf.translate(0, .5, 0);
-  const mf = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, vertexShader: 'varying float h; varying vec3 c; varying vec3 n; varying vec3 e; void main(){ h = uv.y; c = instanceColor; vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.); n = normalize(mat3(modelViewMatrix) * vec3(normal.x, 0., normal.z)); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float h; varying vec3 c; varying vec3 n; varying vec3 e; void main(){ float b = pow(abs(dot(normalize(n), normalize(vec3(e.x, 0., e.z)))), 2.); gl_FragColor = vec4(c, (1. - h) * (1. - h) * b * .5); }' });
+  const mf = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: U, vertexShader: 'varying vec3 w; varying float h; varying vec3 c; varying vec3 n; varying vec3 e; void main(){ h = uv.y; c = instanceColor; vec4 q = modelMatrix * instanceMatrix * vec4(position, 1.), p = viewMatrix * q; w = q.xyz; n = normalize(mat3(modelViewMatrix) * vec3(normal.x, 0., normal.z)); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: `varying vec3 w; varying float h; varying vec3 c; varying vec3 n; varying vec3 e; ${UNI}${LEIS} void main(){ float b = pow(abs(dot(normalize(n), normalize(vec3(e.x, 0., e.z)))), 2.); gl_FragColor = vec4(leis(c, w, 0.), (1. - h) * (1. - h) * b * .5 * (1. - uApaga * .85)); }` });
   const feixe = new T.InstancedMesh(gf, mf, 160); feixe.frustumCulled = false; feixe.count = 0; feixe.setColorAt(0, new T.Color('#fff')); feixe.renderOrder = 5; cena.add(feixe);
   const cor = {}; for (const k in BRILHO) cor[k] = new T.Color(BRILHO[k][0]);
   const cortina = ruidoCortina(); cena.add(cortina);

@@ -4,21 +4,21 @@ import { criarGravacoes } from './gravacoes.js';
 import { TOMADAS, RECEITAS } from './receitas.js';
 import { limitar, mistura } from '../sim/base.js';
 import { MAT } from '../sim/materiais.js';
-import { ritmoDe, enxerga } from '../sim/leis.js';
-import { solidoEm, superficieEm, alturaEm, SUP } from '../sim/voxel.js';
+import { ritmoDe, enxerga, mesmaCamada } from '../sim/leis.js';
+import { solidoEm, superficieEm, alturaEm, lugarDe, SUP } from '../sim/voxel.js';
 
 // fato → som. `s`: receita; `v`: volume; `r`: alcance em metros; `livre`: não abafa com o tempo parado; `perto`: sempre junto do ouvido
 const J = r => ({ r, livre: true, perto: true }); // ouvido no mapa inteiro, sem abafar
 const raizE = (E, cheio, min, max) => limitar(Math.sqrt((E || 0) / cheio), min, max);
 const FATOS = {
   // corpo e cidade
-  dano: f => ({ s: /queda|batida|desab|carro|corpo|prop/.test(f.tipo || '') ? 'baque' : /tiro|bala|faca|unha|sangue|corte|caco|cutilada/.test(f.tipo || '') ? 'fura' : /zona|acido/.test(f.tipo || '') ? 'chia' : 'pancada', v: limitar(.3 + (f.n || 0) / 25, .3, 1), r: 45, vel: mistura(1.1, .8, limitar((f.n || 0) / 40, 0, 1)) }),
+  dano: f => ({ s: /queda|batida|desab|esmag|carro|corpo|prop/.test(f.tipo || '') ? 'baque' : /tiro|bala|faca|unha|sangue|corte|caco|cutilada/.test(f.tipo || '') ? 'fura' : /zona|acido/.test(f.tipo || '') ? 'chia' : 'pancada', v: limitar(.3 + (f.n || 0) / 25, .3, 1), r: 45, vel: mistura(1.1, .8, limitar((f.n || 0) / 40, 0, 1)) }),
   soco: f => ({ s: f.serra ? 'serra' : f.arma === 'revolver' ? 'bala' : (f.E || 0) >= 2600 || f.forte ? 'murroForte' : (f.E || 400) < 700 ? 'murroLeve' : 'murro', v: limitar(.45 + (f.E || 400) / 6000, .45, 1), r: f.arma === 'revolver' ? 130 : 45, junto: .05 }),
   morreu: ['morreu', .9, 70], explosao: f => ({ s: f.tipo === 'bomba' ? 'detona' : 'explosao', v: raizE(f.E || 1e5, 4e5, .3, 1.2), r: 260 }),
   desabou: f => ({ s: 'desabar', v: limitar((f.m || 3000) / 20000, .3, 1), r: 160, junto: .5 }), baque: f => ({ s: f.E > 6e4 ? 'pousoDuro' : 'pouso', v: raizE(f.E, 2e5, .08, .9), r: 60, junto: .07 }), rachou: ['concretos', .5, 50], cratera: ['terras', .9, 70], estalo: ['madeiras', .4, 30], propCaiu: ['metais', .5, 50], cortou: ['corte', .5, 25],
   pulou: ['pulo', .4, 22], pousou: f => ({ s: f.E > 3500 ? 'pousoDuro' : 'pouso', v: raizE(f.E, 6000, .15, .8), r: 28 }), rolou: ['cambalhota', .5, 18], escalou: ['pulo', .3, 18], mergulhou: ['agua', .8, 40], bloqueou: ['desviou', .7, 35], aparou: ['aparou', .8, 35], rebateu: ['ricochete', .8, 40], gesto: null,
   // itens e partida
-  pegou: f => /flecha/i.test(f.tipo) ? null : { s: 'pegar', v: .7, r: 16 }, curou: ['cura', .5, 20], stand: f => ({ s: (f.nivel || 1) > 1 ? 'melhorou' : 'flecha', v: 1, r: 45 }), trocou: null, zonaAviso: null, zonaPerto: ['sinoLuta', .6, 'j'], zonaFecha: ['aviso', .7, 'j'], entrega: ['entrega', .6, 'j'], caiu: null, fim: ['vitoria', .9, 'j'], buzina: ['buzina', .5, 70], miau: ['miau', .5, 25],
+  pegou: f => /flecha/i.test(f.tipo) ? null : { s: 'pegar', v: .7, r: 16 }, curou: ['cura', .5, 20], stand: f => ({ s: (f.nivel || 1) > 1 ? 'melhorou' : 'flecha', v: 1, r: 45 }), trocou: null, zonaAviso: null, zonaPerto: ['sinoLuta', .6, 'j'], zonaFecha: ['aviso', .7, 'j'], entrega: ['entrega', .6, 'j'], caiu: null, fim: ['sinoLuta', .7, 'j'], buzina: ['buzina', .5, 70], miau: ['miau', .5, 25],
   // tiros
   tiro: f => f.tipo === 'bala' ? { s: 'bala', v: 1, r: 160 } : { s: 'arremesso', v: .6, r: 40 }, acertou: ['fura', .5, 40], ricochete: ['ricochete', .5, 40], furou: ['pedras', .4, 40], cravou: ['fura', .6, 35], bala: ['municao', .5, 12], vazio: ['vazioArma', .6, 15], facas: ['facas', .9, 45],
   // tempo: quem está fora dele escuta, no mapa inteiro
@@ -42,21 +42,25 @@ export function somDoFato(f) {
 }
 const PISO = { [SUP.grama]: 'passoGrama', [SUP.terra]: 'passoTerra', [SUP.areia]: 'passoTerra', [SUP.cratera]: 'passoTerra', [SUP.agua]: 'passoAgua', [SUP.madeira]: 'passoMadeira', [SUP.trilho]: 'passoMetal' };
 const QUEBRA = { tijolo: 'pedras', telha: 'pedras', reboco: 'concretos', concreto: 'concretos', marmore: 'concretos', vidro: 'vidros', madeira: 'madeiras', tecido: 'madeiras', aco: 'metais', terra: 'terras' };
-const MAX = 26; // gravações soando ao mesmo tempo
+// Ouvir não é ver: sangue nos olhos ou a esfera do Vazio na frente não calam nada. O que separa é estar em outro lugar, ou ser só de outra pessoa.
+const DE_FORA = /^(fim|zonaPerto|zonaFecha|entrega|dominio|casca)$/; // chegam a quem está num lugar fechado
+export function ouve(w, o, c) { if (!o || c.id !== undefined && c.id === o.id || DE_FORA.test(c.t)) return true; if (!mesmaCamada(o, c)) return false; return enxerga(w, o.cego > 0 ? { ...o, cego: 0 } : o, { ...c, casca: true }) !== false; }
+const MUNDO = .75, MAX = 26; // gravações soando ao mesmo tempo
 
 export function criarSom({ ajustes }) {
-  let ctx, saida, filtro, livre, gMus, fMus, musica, fundo, gFundo, estado = 'normal', tique = 0, passoTique = 0, bate = 0, ativas = [], intens = 0, tensao = 0, visto = 0;
+  let ctx, saida, filtro, mundo, passa, abafado = false, gMus, fMus, musica, fundo, gFundo, estado = 'normal', tique = 0, passoTique = 0, bate = 0, ativas = [], intens = 0, tensao = 0, visto = 0;
   const ultimo = {}, tomada = {}, pes = new Map(), rajada = new Map(), ouvido = { x: 0, y: 0, z: 0, dx: 1, dz: 0 };
   const grav = criarGravacoes({ musica: () => ajustes.v.musica > 0 }), { prontos } = grav;
   const sonda = { id: 'sonda', tipo: 'relogio', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .1, m: 1 };
   function ligar() {
-    grav.baixar(); if (ctx) { if (ctx.state !== 'running') ctx.resume?.(); return; }
-    const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!A) return; try { ctx = new A({ latencyHint: 'interactive' }); } catch { return; } ctx.resume?.();
-    // junta tudo (comp) e depois segura o pico (teto), para muita coisa junta não estourar
-    const comp = ctx.createDynamicsCompressor(), teto = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .18; teto.threshold.value = -3; teto.knee.value = 0; teto.ratio.value = 20; teto.attack.value = .001; teto.release.value = .08; const folga = ctx.createGain(); folga.gain.value = .8; comp.connect(teto).connect(folga).connect(ctx.destination); // os compressores do navegador sobem o volume sozinhos
-    saida = ctx.createGain(); saida.gain.value = 0; saida.connect(comp); filtro = ctx.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 15500; filtro.connect(saida); livre = saida;
-    gMus = ctx.createGain(); gMus.gain.value = 0; fMus = ctx.createBiquadFilter(); fMus.type = 'lowpass'; fMus.frequency.value = 15500; fMus.connect(gMus).connect(comp); musica = criarMusica(ctx, fMus, n => prontos[n]); volumes();
+    grav.baixar(); if (ctx) { acordar(); return; }
+    const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!A) return; try { ctx = new A({ latencyHint: 'interactive' }); } catch { return; } acordar();
+    // o mundo passa pelo compressor (comp) e abaixa quando o golpe é meu (mundo → passa); tudo junto ainda passa pelo limite de pico (teto)
+    const comp = ctx.createDynamicsCompressor(), teto = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .18; teto.threshold.value = -3; teto.knee.value = 0; teto.ratio.value = 20; teto.attack.value = .001; teto.release.value = .08; const folga = ctx.createGain(); folga.gain.value = .8; teto.connect(folga).connect(ctx.destination); // os compressores do navegador sobem o volume sozinhos
+    saida = ctx.createGain(); saida.gain.value = 0; saida.connect(teto); filtro = ctx.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 15500; filtro.connect(saida); mundo = ctx.createGain(); passa = ctx.createGain(); passa.gain.value = MUNDO; mundo.connect(comp).connect(passa).connect(filtro);
+    gMus = ctx.createGain(); gMus.gain.value = 0; fMus = ctx.createBiquadFilter(); fMus.type = 'lowpass'; fMus.frequency.value = 15500; fMus.connect(gMus).connect(teto); musica = criarMusica(ctx, fMus, n => prontos[n]); volumes();
   }
+  function acordar() { if (ctx && ctx.state !== 'running' && !globalThis.document?.hidden) ctx.resume?.()?.catch?.(() => { /* ainda sem toque: fica para o próximo */ }); }
   function volumes() { grav.faixas(); if (!ctx) return; saida.gain.setTargetAtTime(ajustes.v.volume / 100, ctx.currentTime, .05); gMus.gain.setTargetAtTime(ajustes.v.musica / 100 * .6, ctx.currentTime, .05); }
   ajustes.aoMudar(volumes);
 
@@ -64,18 +68,21 @@ export function criarSom({ ajustes }) {
   function cabe(n, prio, t) {
     ativas = ativas.filter(a => a.fim > t); let soma = n; for (const a of ativas) soma += a.n; if (soma <= MAX) return true;
     const sai = ativas.filter(a => a.prio < prio || a.prio === prio && t - a.t > .5).sort((a, b) => a.prio - b.prio || a.t - b.t);
-    for (const a of sai) { a.g.gain.cancelScheduledValues(t); a.g.gain.setTargetAtTime(0, t, .012); for (const s of a.fontes) try { s.stop(t + .07); } catch { /* já acabou */ } a.fim = 0; soma -= a.n; if (soma <= MAX) return true; } return false;
+    for (const a of sai) { sumir(a, t, .012); soma -= a.n; if (soma <= MAX) return true; } return false;
   }
+  function sumir(a, t, em) { a.g.gain.cancelScheduledValues(t); a.g.gain.setTargetAtTime(0, t, em); for (const s of a.fontes) try { s.stop(t + em * 6); } catch { /* já acabou */ } a.fim = 0; }
   function escolher(s) { const q = TOMADAS[s]; if (!q) return null; if (q === 1) return prontos[s] ? s : null; let i = Math.random() * q | 0; if (i === tomada[s]) i = (i + 1) % q; for (let k = 0; k < q; k++, i = (i + 1) % q) if (prontos[s + (i + 1)]) { tomada[s] = i; return s + (i + 1); } return null; }
   // Toca num ponto do mundo (p) ou no ouvido. Mais longe: mais baixo e mais abafado. prio: 0 passo, 1 mundo, 2 de quem joga, 3 em quem joga, 4 lei do mundo
-  function tocar(nome, { v = 1, vel = 1, p = null, r = 40, livre: solto = false, junto = .06, prio = p ? 1 : 3 } = {}) {
-    if (!ctx || ctx.state !== 'running' || !ajustes.v.volume) return false; const t = ctx.currentTime, R = RECEITAS[nome] || (TOMADAS[nome] ? [{ s: nome }] : null); if (!R || t - (ultimo[nome] ?? -9) < junto) return false;
+  function tocar(nome, { v = 1, vel = 1, p = null, r = 40, livre: solto = false, junto = .06, prio = p ? 1 : 3, foco = false } = {}) {
+    if (!ctx || ctx.state !== 'running' || !ajustes.v.volume) return false; const t = ctx.currentTime, R = RECEITAS[nome] || (TOMADAS[nome] ? [{ s: nome }] : null), u = ultimo[nome], U = ultimo['meu ' + nome], pede = v;
+    if (!R || U && t - U.t < junto && v < U.v * 1.5 || prio < 2 && u && t - u.t < junto && v < u.v * 1.5) return false; // repetido no mesmo instante: só um bem mais forte passa, e o som de outra pessoa não cala o de quem joga
     let lado = 0, longe = 0; if (p) { const x = p.x - ouvido.x, y = p.y - ouvido.y, z = p.z - ouvido.z, d = Math.hypot(x, y, z); longe = d / r; if (longe >= 1) return false; lado = (x * ouvido.dx + z * ouvido.dz) / Math.max(3, d); v *= (1 - longe) ** 1.6; }
     if (!(v >= .012)) return false; const usa = []; for (const c of R) { if (c.perto && longe > c.perto || c.longe && longe < c.longe || c.v * v < .02) continue; const n = escolher(c.s), b = n && (c.rev ? grav.rev(n) : prontos[n]); if (b) usa.push([c, b]); }
-    if (!usa.length || !cabe(usa.length, prio, t)) return false; ultimo[nome] = t;
+    if (!usa.length || !cabe(usa.length, prio, t)) return false; ultimo[(prio < 2 ? '' : 'meu ') + nome] = { t, v: pede };
+    if (foco) { passa.gain.cancelScheduledValues(t); passa.gain.setTargetAtTime(MUNDO * .35, t, .008); passa.gain.setTargetAtTime(MUNDO, t + .2, .15); } // o resto do mundo dá passagem ao meu golpe
     const g = ctx.createGain(); g.gain.value = Math.min(1.3, v) * (.92 + Math.random() * .16); let fim = g; if (longe > .1) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = mistura(15000, 650, Math.sqrt(longe)); g.connect(f); fim = f; }
-    if (p && ctx.createStereoPanner) { const s = ctx.createStereoPanner(); s.pan.value = limitar(lado, -.85, .85); fim.connect(s); fim = s; } fim.connect(solto ? livre : filtro);
-    const k = vel * (.95 + Math.random() * .1), voz = { g, prio, t, n: usa.length, fim: t, fontes: [] };
+    if (p && ctx.createStereoPanner) { const s = ctx.createStereoPanner(); s.pan.value = limitar(lado, -.85, .85); fim.connect(s); fim = s; } fim.connect(solto ? saida : prio < 2 ? mundo : filtro);
+    const k = vel * (.95 + Math.random() * .1), voz = { nome, g, prio, t, n: usa.length, fim: t, fontes: [] };
     for (const [c, b] of usa) {
       const s = ctx.createBufferSource(), h = ctx.createGain(), q = limitar(k * (c.vel || 1), .25, 4), em = t + (c.em || 0), cheio = b.duration / q, de = c.rev && c.dur ? Math.max(0, b.duration - c.dur * q) : c.de || 0, dura = Math.min(c.dur || 99, cheio - de / q), V = c.v ?? 1;
       s.buffer = b; s.playbackRate.value = q; s.connect(h).connect(g); const sobe = c.sobe || (de ? .02 : 0); if (sobe) { h.gain.setValueAtTime(0, em); h.gain.linearRampToValueAtTime(V, em + Math.min(sobe, dura * .5)); } else h.gain.setValueAtTime(V, em);
@@ -83,14 +90,19 @@ export function criarSom({ ajustes }) {
     }
     ativas.push(voz); return true;
   }
+  // Caído e assistindo, ouve-se de onde a câmera está
+  function quemOuve(w, eu) { if (!eu?.morto) return eu; let m = eu, d = 1e9; for (const l of w.lutadores) if (!l.morto) { const q = Math.hypot(l.x - ouvido.x, l.y - ouvido.y, l.z - ouvido.z); if (q < d) { d = q; m = l; } } return m; }
   function fatos(w, eu, lista) {
-    if (!ctx || !lista.length) return; const quebras = {}, id = eu?.id, t = ctx.currentTime;
+    if (!ctx || !lista.length) return; const quebras = {}, id = eu?.id, t = ctx.currentTime, obs = quemOuve(w, eu);
     for (const f of lista) {
-      if (!enxerga(w, eu, f)) continue;
+      if (!ouve(w, obs, f)) continue;
       if (f.t === 'quebrou') { const c = QUEBRA[MAT[(f.mat || 0) & 15]?.nome] || 'pedras', d = Math.hypot(f.x - ouvido.x, f.y - ouvido.y, f.z - ouvido.z), q = quebras[c] ||= { n: 0, d: 1e9 }; q.n += f.n || 1; if (d < q.d) { q.d = d; q.p = f; } continue; }
       const s = somDoFato(f); if (!s) continue; const emMim = id !== undefined && f.alvo === id, meu = id !== undefined && (f.quem === id || f.autor === id || f.dono === id);
+      if (f.t === 'fim' && f.vencedor === id) s.s = 'vitoria', s.v = .9;
+      if (f.t === 'morreu' && !f.copia && id !== undefined) { if (f.alvo === id) tocar('derrota', { v: .9, livre: true, prio: 4 }); else if (f.autor === id) tocar('abate', { v: .75, prio: 3 }); }
+      if (/^(dano|morreu)$/.test(f.t) && f.autor === id && f.alvo !== id) s.r = Math.max(s.r, 170); // acertar de longe também se ouve
       if (f.t === 'soco') { const u = rajada.get(f.quem) ?? -9; rajada.set(f.quem, t); if (rajada.size > 80) rajada.clear(); if (t - u < .2 && s.s === 'murro') s.s = 'murroLeve'; } // em rajada, estalos secos
-      tocar(s.s, { v: s.v * (emMim ? 1.15 : 1), vel: s.vel || 1, p: s.perto || f.x === undefined ? null : f, r: s.r, livre: s.livre, junto: s.junto, prio: s.livre ? 4 : emMim ? 3 : meu ? 2 : 1 });
+      tocar(s.s, { v: s.v * (emMim ? 1.15 : 1), vel: s.vel || 1, p: s.perto || f.x === undefined ? null : f, r: s.r, livre: s.livre, junto: s.junto, prio: s.livre ? 4 : emMim ? 3 : meu ? 2 : 1, foco: (emMim || meu) && /^(dano|soco|morreu|bloqueou|aparou|desviou)$/.test(f.t) });
       if (/explosao|dano/.test(f.t) && f.x !== undefined) { const d = Math.hypot(f.x - ouvido.x, f.z - ouvido.z); tensao = Math.min(1, tensao + (emMim ? .5 : f.autor === id ? .3 : .12) * limitar(1 - d / 60, 0, 1)); }
     }
     for (const c in quebras) { const q = quebras[c]; tocar(c, { v: Math.min(1, .3 + Math.sqrt(q.n) * .12), p: q.p, r: 70, vel: mistura(1.12, .75, Math.min(1, q.n / 60)) }); if (q.n > 90) tocar('desabar', { v: Math.min(1, q.n / 300), p: q.p, r: 150, junto: 1.2 }); }
@@ -99,18 +111,18 @@ export function criarSom({ ajustes }) {
   function atualizar(w, eu, cam, dt, { modo = 'jogo', apagado = !!w?.tempo.apagado?.[eu?.id] } = {}) {
     if (visto < 2 && (visto += dt) >= 2) grav.baixar(); // o menu já está de pé há 2 s: hora de buscar as gravações
     if (!ctx) return; const t = ctx.currentTime;
-    if (!fundo && prontos.cidade) { fundo = ctx.createBufferSource(); fundo.buffer = prontos.cidade; fundo.loop = true; gFundo = ctx.createGain(); gFundo.gain.value = 0; fundo.connect(gFundo).connect(filtro); fundo.start(); }
-    if (modo !== 'jogo' || !w) { musica.atualizar(.2, dt, 1); if (estado !== 'normal') { estado = 'normal'; for (const f of [filtro, fMus]) f.frequency.setTargetAtTime(15500, t, .1); } gFundo?.gain.setTargetAtTime(.1, t, .5); return; }
+    if (!fundo && prontos.cidade) { fundo = ctx.createBufferSource(); fundo.buffer = prontos.cidade; fundo.loop = true; gFundo = ctx.createGain(); gFundo.gain.value = 0; fundo.connect(gFundo).connect(mundo); fundo.start(); }
+    if (modo !== 'jogo' || !w) { musica.atualizar(.2, dt, 1); if (estado !== 'normal') { estado = 'normal'; filtro.frequency.setTargetAtTime(15500, t, .1); fMus.frequency.setTargetAtTime(abafado ? 350 : 15500, t, .1); } gFundo?.gain.setTargetAtTime(.1, t, .5); return; }
     ouvido.x = cam.x; ouvido.y = cam.y; ouvido.z = cam.z; ouvido.dx = cam.dir.x; ouvido.dz = cam.dir.z;
-    sonda.x = cam.x; sonda.y = cam.y; sonda.z = cam.z; const ritmo = ritmoDe(w, sonda), novo = ritmo === 0 ? 'parado' : apagado ? 'apagado' : ritmo > 1.3 ? 'rapido' : ritmo < .7 ? 'lento' : 'normal';
+    const obs = quemOuve(w, eu); sonda.x = cam.x; sonda.y = cam.y; sonda.z = cam.z; const ritmo = ritmoDe(w, sonda), novo = ritmo === 0 ? 'parado' : apagado ? 'apagado' : ritmo > 1.3 ? 'rapido' : ritmo < .7 ? 'lento' : 'normal';
     if (novo !== estado) { filtro.frequency.setTargetAtTime({ parado: 300, apagado: 750, lento: 1500 }[novo] || 15500, t, .1); fMus.frequency.setTargetAtTime({ parado: 160, apagado: 500, lento: 1400 }[novo] || 15500, t, .12); estado = novo; tique = .45; passoTique = .4; }
     // tempo parado: o relógio vai desacelerando até não se ouvir mais nada
     if (estado === 'parado' && passoTique < 2.2 && (tique -= dt) <= 0) { tocar('tique', { v: 1.05 - passoTique * .35, vel: 1.1 - passoTique * .15, livre: true, prio: 4 }); tique = passoTique *= 1.35; }
-    if (gFundo) { gFundo.gain.setTargetAtTime(estado === 'parado' ? 0 : .3, t, .15); fundo.playbackRate.setTargetAtTime(limitar(ritmo ** .3 || .5, .5, 3), t, .2); }
+    if (gFundo) { gFundo.gain.setTargetAtTime(estado === 'parado' || lugarDe(w, obs) ? 0 : .3, t, .15); fundo.playbackRate.setTargetAtTime(limitar(ritmo ** .3 || .5, .5, 3), t, .2); }
     if (eu && !eu.morto && eu.vida < eu.vidaMax * .25 && (bate -= dt) <= 0) { bate = 1.05; tocar('coracao', { v: .5, prio: 2 }); }
     tensao = Math.max(0, tensao - dt * .07); let perto = 0, n = 0; const passos = [];
     for (const l of w.lutadores) {
-      if (l.morto) continue; n++; const d = Math.hypot(l.x - cam.x, l.y - cam.y, l.z - cam.z); if (d > 60 || !enxerga(w, eu, l)) continue; if (l.id !== eu?.id && d < 40) perto = Math.max(perto, 1 - d / 40);
+      if (l.morto) continue; n++; const d = Math.hypot(l.x - cam.x, l.y - cam.y, l.z - cam.z); if (d > 60 || !ouve(w, obs, l)) continue; if (l.id !== eu?.id && d < 40) perto = Math.max(perto, 1 - d / 40);
       if (d < 26) passos.push(l);
     }
     for (const l of passos) {
@@ -122,7 +134,11 @@ export function criarSom({ ajustes }) {
     const z = w.zona, fora = eu && !eu.morto && z?.r && Math.hypot(eu.x - z.x, eu.z - z.z) > z.r ? .25 : 0, ferido = eu && !eu.morto ? (1 - eu.vida / eu.vidaMax) * .15 : 0;
     intens = limitar(.12 + perto * .3 + tensao * .55 + fora + ferido + (n < 6 ? .18 : 0), 0, 1); musica.atualizar(intens, dt, ritmo);
   }
-  function piso(w, l) { if (l.y - l.r > alturaEm(w, l.x, l.z) + .3) { const v = solidoEm(w, l.x, l.y - l.r - .15, l.z), m = MAT[v & 15]?.som; return m === 'madeira' ? 'passoMadeira' : m === 'metal' ? 'passoMetal' : 'passoConcreto'; } return PISO[superficieEm(w, l.x, l.z)] || 'passoConcreto'; }
-  if (globalThis.document) document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
-  return { ligar, tocar, fatos, atualizar, zerar() { pes.clear(); rajada.clear(); tensao = 0; }, pausar(v) { if (ctx) fMus.frequency.setTargetAtTime(v ? 350 : 15500, ctx.currentTime, .1); }, get estado() { return estado; }, get intensidade() { return intens; }, get prontos() { return Object.keys(prontos).length; }, get vozes() { return ativas.length; }, get contexto() { return ctx; }, receitas: Object.keys(RECEITAS) };
+  function piso(w, l) { if (lugarDe(w, l)) return 'passoConcreto'; if (l.y - l.r > alturaEm(w, l.x, l.z) + .3) { const v = solidoEm(w, l.x, l.y - l.r - .15, l.z), m = MAT[v & 15]?.som; return m === 'madeira' ? 'passoMadeira' : m === 'metal' ? 'passoMetal' : 'passoConcreto'; } return PISO[superficieEm(w, l.x, l.z)] || 'passoConcreto'; }
+  if (globalThis.document) {
+    document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : acordar(); });
+    // o celular só solta o áudio depois de um toque, e às vezes o tira de volta (ligação, segundo plano): qualquer toque religa
+    for (const e of ['pointerup', 'touchend', 'keydown']) document.addEventListener(e, () => { if (ctx?.state !== 'running') ligar(); }, { capture: true, passive: true });
+  }
+  return { ligar, tocar, fatos, atualizar, zerar() { pes.clear(); rajada.clear(); tensao = 0; bate = 0; if (ctx) for (const a of ativas) if (a.fim && a.nome !== 'clique') sumir(a, ctx.currentTime, .06); } /* a partida que acabou não soa na próxima */, pausar(v) { abafado = !!v; if (ctx) fMus.frequency.setTargetAtTime(v ? 350 : 15500, ctx.currentTime, .1); }, get estado() { return estado; }, get intensidade() { return intens; }, get prontos() { return Object.keys(prontos).length; }, get vozes() { return ativas.filter(a => a.fim > ctx.currentTime).length; }, get contexto() { return ctx; }, receitas: Object.keys(RECEITAS) };
 }

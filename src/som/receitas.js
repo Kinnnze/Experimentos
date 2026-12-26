@@ -20,6 +20,7 @@ export const RECEITAS = {
   // itens, partida e botões
   clique: [{ s: 'botao' }], pegar: [{ s: 'pano', v: .7 }, { s: 'botao', v: .8, em: .06 }], cura: [{ s: 'sininho', v: .8 }, { s: 'pano', v: .4 }], entrega: [{ s: 'carrilhao', dur: 2.2 }], aviso: [{ s: 'navio', v: .9 }, { s: 'estrondo', v: .4 }], sinoLuta: [{ s: 'sinoLuta' }],
   flecha: [{ s: 'crava', v: .9 }, { s: 'gongo', v: .9, em: .08 }, { s: 'raio', v: .5, em: .08, dur: 1 }, { s: 'gongoCresce', v: .5, vel: 1.4, dur: 1.6 }], melhorou: [{ s: 'crava', v: .8 }, { s: 'gongo', vel: 1.25, em: .08 }, { s: 'trovao', v: .7, em: .1 }, { s: 'carrilhao', v: .4, em: .3, dur: 2 }], vitoria: [{ s: 'gongo' }, { s: 'tarol', v: .6, dur: 1.2 }, { s: 'carrilhao', em: .8, v: .7 }],
+  abate: [{ s: 'tamborGrande', v: .9 }, { s: 'gongo', v: .6, vel: 1.3, em: .05, dur: 1.4 }], derrota: [{ s: 'gongo', v: .9, vel: .6, dur: 3 }, { s: 'piano', v: .7, vel: .5, em: .25 }, { s: 'estrondo', v: .5, vel: .8 }],
   gogo: [{ s: 'tamborGrande', v: 1, vel: .8, dur: .6 }, { s: 'tamborGrande', v: .8, vel: .72, em: .34, dur: .8 }, { s: 'estrondo', v: .4 }],
   // tempo: The World = golpe grave, metal que tranca e o eco sugado; os tiques que desaceleram até o silêncio saem do estado "parado"
   parar: [{ s: 'porta', vel: .55, v: 1 }, { s: 'gongo', vel: .5, v: .9, dur: 2.6 }, { s: 'gongoCresce', rev: true, v: .5, dur: 1.2 }, { s: 'freio', v: .6, em: .1 }], soltar: [{ s: 'gongo', rev: true, vel: 1.8, v: .8, dur: 1 }, { s: 'porta', vel: .9, em: .85 }, { s: 'vento', v: .6, em: .85 }],

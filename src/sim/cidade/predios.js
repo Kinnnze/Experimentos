@@ -39,7 +39,7 @@ export function telhado(o, u0, v0, u1, v1, y, forma, telha, empena, razao = 2) {
 
 // ---------- prédio genérico ----------
 /* q = { L, P, andares, parede, terreo, piso, laje, teto, moldura, janela:{v,larg,esp,y0,y1}, lados:'ftde' (frente, trás, direita, esquerda com janela),
-   chao:'loja'|'porta'|'arcos', salas:[tipos], telha, forma, toldo, sacada, acesso (telhado) } */
+   chao:'loja'|'porta'|'arcos', salas:[tipos], telha, forma, toldo, sacada, fundos (porta de trás), acesso (telhado) } */
 export function predio(w, giro, q) {
   const m = 2, { L, P, andares: N } = q, plano = !q.telha, o = new Obra(w, L + m + 1, P + m + 1, N * PISO + (plano ? 8 : Math.ceil(P / 4) + 3), giro);
   const u0 = 1, v0 = m, u1 = u0 + L, v1 = v0 + P, topo = N * PISO, jan = { v: V.casa, larg: 3, esp: 3, y0: 3, y1: 6, ...q.janela }, lados = q.lados || 'ft', piso = q.piso || D.piso, laje = q.laje || C.claro, sala = q.sala || R.branco;
@@ -77,6 +77,7 @@ export function predio(w, giro, q) {
     if (temEsc && (f < N - 1 || (q.acesso && plano))) { const ch = f === 0 && q.piso ? D.escura : q.degrau || D.escura, [a, b] = o.escada(u0 + 4, vE, y, 'u', 3, ch); const e1 = o.no(u0 + 2.5, y, pro + 2.5); o.liga(a, e1, cor); if (ult >= 0) liga2(o, ult, cor, u0, y, pro); ult = b; } else if (ult >= 0) { liga2(o, ult, cor, u0, y, pro); ult = -1; }
   }
   o.cx(pU, 1, v0 + 1, pU + pL, 6, v0 + 5, 0); if (q.chao === 'arcos') o.cx(pU, 1, v0 + 6, pU + 3, 6, v0 + 10, 0); // entrada sempre livre
+  if (q.fundos) { const u = u1 - 5, a = o.no(u + 1.5, 1, pro + 3), b = o.no(u + 1.5, 1, v1 + 1.4, 3); o.cx(u, 1, v1 - 1, u + 3, 6, v1, 0); o.liga(o.no(u0 + L / 2, 1, pro + (temEsc ? 2.5 : 2)), a, b); } // porta dos fundos: o quintal nunca fica sem saída
   // telhado
   if (plano) {
     const p = q.parapeito || q.moldura || q.parede; o.paredes(u0, topo + 1, v0, u1, topo + 2, v1, p);
@@ -94,7 +95,7 @@ function liga2(o, ult, cor, u0, y, pro) { const c = o.no(u0 + 17.5, y, pro + 2.5
 // ---------- casa japonesa ----------
 export function casa(w, giro, L, P) {
   const o0 = { w }, um = Obra.prototype.um.bind(o0), sim = Obra.prototype.sim.bind(o0), N = L >= 21 && sim(.8) ? 2 : 1, par = um([D.branca, D.creme, D.azul, D.rosa, D.menta, R.branco, R.creme, R.ceu, R.rosa]);
-  return predio(w, giro, { L, P, andares: N, parede: par, terreo: sim(.35) ? um([J.creme, R.branco, J.marrom]) : 0, piso: um([D.piso, D.pisoEscuro, D.tatame]), laje: D.escura, moldura: 0, janela: { v: um([V.casa, V.casa, V.papel]), larg: 4, esp: 3 }, lados: 'ftde', chao: 'porta', telha: um([T.azul, T.cinza, T.vinho, T.verde, T.marrom, T.roxa]), forma: um(['u', 'u', 'v', '4', '4']), toldo: D.escura, salas: ['sala', 'quarto', 'cozinha', 'quarto'], salaTerreo: undefined });
+  return predio(w, giro, { L, P, andares: N, parede: par, terreo: sim(.35) ? um([J.creme, R.branco, J.marrom]) : 0, piso: um([D.piso, D.pisoEscuro, D.tatame]), laje: D.escura, moldura: 0, janela: { v: um([V.casa, V.casa, V.papel]), larg: 4, esp: 3 }, lados: 'ftde', chao: 'porta', fundos: 1, telha: um([T.azul, T.cinza, T.vinho, T.verde, T.marrom, T.roxa]), forma: um(['u', 'u', 'v', '4', '4']), toldo: D.escura, salas: ['sala', 'quarto', 'cozinha', 'quarto'], salaTerreo: undefined });
 }
 
 // ---------- torre ----------

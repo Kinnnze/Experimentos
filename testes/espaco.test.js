@@ -4,7 +4,7 @@ import { criarMundo, criarLutador, passo, imaginar, fotografar, restaurar, porId
 import { criarVila, caixaOca } from '../src/sim/vila.js'; import { criarEstrutura, alturaEm, solidoEm } from '../src/sim/voxel.js'; import { bloco } from '../src/sim/materiais.js';
 import { enxerga, sabe, distReal, lei } from '../src/sim/leis.js'; import * as F from '../src/sim/fisica.js';
 import { darStand, arrancar, podeArrancar, STANDS, botoesDe } from '../src/stands/comum.js';
-import '../src/stands/d4c.js'; import '../src/stands/tusk.js'; import '../src/stands/wonderofu.js'; import '../src/stands/gojo.js'; import { azarDe } from '../src/stands/wonderofu.js';
+import '../src/stands/d4c.js'; import { girarSemFim } from '../src/stands/tusk.js'; import '../src/stands/wonderofu.js'; import '../src/stands/gojo.js'; import { azarDe } from '../src/stands/wonderofu.js';
 // `parou` e `lento` existem só aqui: uma lei de tempo qualquer, para ver o que cada poder faz com ela.
 lei('ritmo', (w, e, r) => w.tempo.teste && e.id !== w.tempo.teste ? 0 : r);
 
@@ -144,4 +144,39 @@ test('Caos: 12 lutadores, os quatro poderes, 60 s', () => {
   let pior = 0; const t0 = performance.now(), n = 3600; const usados = new Set();
   for (let k = 0; k < n; k++) { for (let i = 0; i < 12; i++) { const l = w.lutadores.filter(q => !q.copia)[i]; if (!l) continue; if (l.morto) { l.morto = false; l.vida = 100; l.giroInf = undefined; l.feridas = []; delete l.camada; l.x = 20 + (k * 13 + i * 31) % 90; l.z = 20 + (k * 7 + i * 17) % 90; l.y = 20; l.vx = l.vy = l.vz = 0; darStand(w, l, QUATRO[i % 4], k % 2); } } for (let i = 0; i < w.lutadores.length; i++) bot(w, i); const t = performance.now(); passo(w); pior = Math.max(pior, performance.now() - t); for (const e of w.eventos) if (e.t === 'usou') usados.add(e.stand + ':' + e.botao); if (k % 10 === 0) assert.equal(finito(w), '', 'tick ' + k); }
   const media = (performance.now() - t0) / n; console.log(`caos: ${media.toFixed(2)} ms por passo, pior ${pior.toFixed(1)} ms, ${usados.size} poderes usados, ${vivos(w).length} de pé`); assert.ok(media < 3.5, 'média ' + media); assert.ok(usados.size >= 18, [...usados].join(' '));
+});
+
+// ---------- botão apertado cedo demais ----------
+test('Toque adiantado até 0,2 s vale assim que der, uma vez; mais cedo não vale, e para bot nada muda', () => {
+  const caso = (bot, falta, prepara) => { const w = mundo(1), [l] = w.lutadores; l.bot = bot; darStand(w, l, 'tusk'); andar(w, 0.2); if (prepara) prepara(l, falta); else l.stand.rec.patins = falta; l.cmd.b.patins = true; const ev = andar(w, 0.05); l.cmd.b.patins = false; ev.push(...andar(w, 4)); return ev.filter(e => e.t === 'usou').length; };
+  assert.equal(caso(false, 0.15), 1, 'recarga'); assert.equal(caso(false, 0.15, (l, f) => { l.tonto = f; }), 1, 'atordoado'); assert.equal(caso(false, 0, l => { l.folego = 0.035; }), 1, 'fôlego'); assert.equal(caso(false, 0.4), 0, 'cedo demais'); assert.equal(caso(true, 0.15), 0, 'bot');
+});
+test('Toque adiantado: o último botão ganha, perder o Stand esquece, e o que está proibido não fica na fila', () => {
+  const w = mundo(1), [l] = w.lutadores; l.bot = false; darStand(w, l, 'wonderofu', 1); l.stand.rec.aparar = l.stand.rec.lei = 0.15; const ev = []; l.cmd.b = { aparar: true }; ev.push(...andar(w, 0.034)); l.cmd.b = { lei: true }; ev.push(...andar(w, 0.034)); l.cmd.b = {}; ev.push(...andar(w, 2));
+  assert.deepEqual(ev.filter(e => e.t === 'usou').map(e => e.botao), ['lei']);
+  l.stand.rec.aparar = 0.15; l.cmd.b = { aparar: true }; andar(w, 0.034); l.cmd.b = {}; darStand(w, l, 'tusk'); assert.ok(!andar(w, 1).some(e => e.t === 'usou'));
+  l.y = 6; l.chao = false; andar(w, 0.03); l.cmd.b = { patins: true }; andar(w, 0.034); l.cmd.b = {}; assert.equal(l.antes.espera, undefined, 'no ar, deslizar é proibido');
+});
+
+// ---------- lugares particulares que deixam de existir ----------
+test('Giro sem fim que pega alguém no outro mundo ou no buraco não o prende lá quando ele sai', () => {
+  const giro = { autor: 'l2', sentido: 1, ex: 0, ey: 1, ez: 0 };
+  for (const [stand, botao] of [['d4c', 'bandeira'], ['tusk', 'buraco']]) for (const perde of [false, true]) {
+    const w = mundo(2), [a] = w.lutadores; a.vidaMax = a.vida = 500; darStand(w, a, stand, 1); toque(w, a.id, botao, { x: 48, y: 0, z: 44 }, 0.3); assert.ok(a.camada, stand); girarSemFim(w, a, giro);
+    if (perde) darStand(w, a, 'gojo'); else toque(w, a.id, botao, { x: 48, y: 0, z: 44 }); andar(w, 1); assert.equal(a.camada, undefined, stand + (perde ? ' perdeu o Stand' : ' saiu')); assert.ok(a.giroInf);
+  }
+});
+test('Bandeira e logo depois Outro eu: ele vem do outro mundo junto', () => {
+  const w = mundo(1), [a] = w.lutadores; darStand(w, a, 'd4c'); a.cmd.b.bandeira = true; andar(w, 0.034); a.cmd.b = {}; andar(w, 0.02); toque(w, a.id, 'outroeu', null, 0.2); const c = w.lutadores.find(l => l.copia);
+  assert.ok(a.camada && c?.camada === a.camada, 'nasceu lá'); andar(w, 0.3); toque(w, a.id, 'bandeira'); andar(w, 0.2); assert.equal(a.camada, undefined); assert.equal(c.camada, undefined);
+});
+test('Buraco da broca só persegue quem está no mesmo lugar que ele', () => {
+  const w = mundo(3), [g, t, o] = w.lutadores; darStand(w, g, 'gojo', 1); darStand(w, t, 'tusk'); t.x = g.x + 3; o.x = g.x + 7; o.z = g.z + 9; toque(w, g.id, 'vazio'); const v = w.campos.find(c => c.tipo === 'vazio'); assert.equal(t.camada, v.camada); assert.ok(!o.camada);
+  F.atirar(w, t, { tipo: 'unhaAurea', x: t.x + 1, y: 0.5, z: t.z + 1, vx: 60, vy: -40, vz: 40, r: 0.03, m: 0.004, vida: 1, leve: 0, camada: v.camada, d: { ato: 2, k: 1 } }); andar(w, 0.2); const b = w.campos.find(c => c.tipo === 'buraco'); assert.ok(b, 'abriu'); assert.equal(b.camada, v.camada); b.x = o.x; b.z = o.z; b.vida = 9;
+  andar(w, 1); assert.equal(o.vida, 100);
+});
+test('Vazio desfeito por outro poder: ninguém fica preso num lugar que não existe mais', () => {
+  const w = mundo(3), [g, a, b] = w.lutadores; darStand(w, g, 'gojo', 1); a.x = g.x + 4; toque(w, g.id, 'vazio'); const v = w.campos.find(c => c.tipo === 'vazio'); assert.equal(a.camada, v.camada);
+  w.campos = w.campos.filter(c => c !== v); andar(w, 0.05); for (const l of w.lutadores) assert.equal(l.camada, undefined); assert.equal(Object.keys(w.camadas).length, 0);
+  b.camada = v.camada; andar(w, 0.05); assert.equal(b.camada, undefined); assert.ok(b.y > 0.3);
 });

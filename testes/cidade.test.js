@@ -1,6 +1,7 @@
 import { Saida, malhar, iluminar, abrirLuz } from '../src/cena/cidade/malha.js';
 import test from 'node:test'; import assert from 'node:assert';
 import { criarCidade, rota, noPerto, passarTransito } from '../src/sim/cidade/index.js'; import { alturaEm, solidoEm, superficieEm, SUP } from '../src/sim/voxel.js'; import { criarLutador, passo } from '../src/sim/mundo.js';
+import { cabe } from '../src/ia/caminho.js';
 let ms = performance.now(); const w = criarCidade({ semente: 1 }); ms = performance.now() - ms; const N = w.cidade.nav, C = w.cidade;
 const soma = q => { let h = 7; const f = v => { h = Math.imul(h ^ v, 16777619) >>> 0; }; for (const e of q.est.values()) { f(e.x * 2); f(e.z * 2); for (let i = 0; i < e.mat.length; i += 3) f(e.mat[i]); } for (let i = 0; i < q.terreno.alt.length; i += 5) f(q.terreno.alt[i] * 1000 | 0); for (const p of q.props) f((p.x + p.z * 31) * 100 | 0); return [h, q.rng, q.props.length, q.corpos.length, q.cidade.nav.n].join(); };
 test('mesma semente, mesma cidade; outra semente, outra cidade', () => { const a = soma(w); assert.equal(soma(criarCidade({ semente: 1 })), a); assert.notEqual(soma(criarCidade({ semente: 2 })), a); });
@@ -34,5 +35,24 @@ test('malha: luz refeita aos pedaços é igual à do zero, e nada falta nem sobr
     for (let y = 0; y < e.ny; y++) for (let z = 0; z < e.nz; z++) for (let x = 0; x < e.nx; x++) if (v(x, y, z)) faces += !v(x - 1, y, z) + !v(x + 1, y, z) + (y > 0 && !v(x, y - 1, z)) + !v(x, y + 1, z) + !v(x, y, z - 1) + !v(x, y, z + 1);
     so.zerar(); sv.zerar(); for (let y = 0; y < e.ny; y += 21) for (let z = 0; z < e.nz; z += 24) for (let x = 0; x < e.nx; x += 24) malhar(e, L, [x, y, z, Math.min(e.nx, x + 24), Math.min(e.ny, y + 21), Math.min(e.nz, z + 24)], 0, so, sv);
     let area = 0; for (let k = 0; k < so.n; k++) area += so.a2[k * 16 + 2] * so.a2[k * 16 + 3]; assert.equal(area, faces); assert.equal(sv.n, 0);
+  }
+});
+
+test('nada fica no ar: prédio que cai leva as placas, cratera derruba o poste', () => {
+  const w = criarCidade({ semente: 4 }); for (const p of w.props) if (!['placa', 'relogio'].includes(p.tipo)) assert.ok(!solidoEm(w, p.x, p.y + .5, p.z), p.tipo + ' dentro de parede');
+  const p = w.props.find(p => p.est !== undefined), e = w.est.get(p.est), poste = w.props.find(p => p.tipo === 'poste'), k = Math.round(poste.z) * w.terreno.n + Math.round(poste.x);
+  e.mat[p.bloco] = 0; for (const d of [0, 1, -1, w.terreno.n, -w.terreno.n, w.terreno.n + 1, -w.terreno.n - 1, w.terreno.n - 1, 1 - w.terreno.n]) w.terreno.alt[k + d] -= 1.5; w.abalados = {};
+  for (let i = 0; i < 31; i++) { passo(w); passarTransito(w, 1 / 60); } assert.equal(p.vivo, false); assert.equal(poste.vivo, false); assert.ok(w.corpos.some(c => c.idProp === poste.id));
+});
+
+test('nenhum quintal sem saída: de todo chão a céu aberto se anda ou pula até a rua', () => {
+  for (const semente of [1, 2, 3, 7, 101, 202]) {
+    const w = criarCidade({ semente }), N = w.cidade.nav, n = w.lado * 2, H = new Float32Array(n * n).fill(NaN), v = new Uint8Array(n * n), ruim = []; // H: pés de quem para ali, no chão ou em cima de mureta
+    for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) { const x = i * .5, z = j * .5, h = alturaEm(w, x, z); for (let k = 0; k < 5; k++) if (cabe(w, x, h + (k ? k * .5 + .06 : 0), z)) { H[j * n + i] = h + (k ? k * .5 + .06 : 0); break; } }
+    const espalha = (c, f) => { const o = [c]; v[c] = 1; for (let q = 0; q < o.length; q++) for (const d of [1, -1, n, -n]) { const k = o[q] + d; if (!v[k] && H[k] === H[k] && f(H[k], H[o[q]])) { v[k] = 1; o.push(k); } } return o; };
+    const P = w.cidade.pontosDeNascimento[0]; espalha(Math.round(P.z * 2) * n + Math.round(P.x * 2), (de, para) => para - de <= 1.28); // de trás para a frente: quem consegue chegar à rua
+    for (let c = 0; c < n * n; c++) if (!v[c] && H[c] === H[c]) { const o = espalha(c, (a, b) => Math.abs(a - b) <= 1.28); if (o.length < 24) continue; let ceu = 0; for (const k of o) { let y = 3; for (; y < 30; y += 1.5) if (solidoEm(w, k % n / 2, H[k] + y, (k / n | 0) / 2)) break; if (y >= 30) ceu++; } if (ceu > o.length * .5) ruim.push([semente, c % n / 2, (c / n | 0) / 2, o.length / 4]); }
+    assert.deepEqual(ruim, []);
+    const becos = [...w.est.values()].filter(e => e.info?.beco), ligados = new Set(N.est); assert.ok(becos.length > 9, becos.length); assert.deepEqual(becos.filter(e => !ligados.has(e.id)).map(e => [semente, e.x, e.z]), []);
   }
 });

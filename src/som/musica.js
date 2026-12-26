@@ -3,7 +3,7 @@ export function criarMusica(ctx, saida, buffer) {
   let nivel = 0, tensa = false, rapido = 1; const vias = {};
   function via(n) {
     if (vias[n]) return vias[n]; const b = buffer(n); if (!b) return null;
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(saida); s.start(); return vias[n] = { s, g };
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = rapido; g.gain.value = 0; s.connect(g).connect(saida); s.start(); return vias[n] = { s, g };
   }
   return {
     // `ritmo` do mundo empurra o andamento; em 0 a fita freia e a música some

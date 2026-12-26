@@ -36,7 +36,7 @@ lei('contato', (w, a, b, c) => {
   const v = a?.reflete ? a : b?.reflete ? b : null; if (!v) return true; const o = v === a ? b : a; if (!o || o.tipo === 'explosao') return true; if (v === a && c.tipo === 'picada') return true; const q = o.tipo === 'lutador' ? o.id : o.dono; if (!q || c.tipo === 'choque') return true; if (q === v.dono) return false;
   const l = lutador(w, q); if (l && c.E > 60) { F.ferir(w, l, { E: c.E, autor: v.dono, tipo: 'reflexo', x: l.x, y: l.y, z: l.z }); fato(w, 'reflexo', { x: v.x, y: v.y, z: v.z, alvo: q, autor: v.dono, E: c.E }); } return false;
 }, 20);
-function prender(w, dono, a, s, de) { if (a.id === dono || a.morto || a.foraDoTempo || a.ritmo === 0 || a.raizes?.resta > s) return; if (!a.raizes) fato(w, 'prendeu', { x: a.x, y: a.y - a.r, z: a.z, quem: dono, alvo: a.id, de }); a.raizes = { resta: s, x: a.x, y: a.y, z: a.z, por: dono }; }
+function prender(w, dono, a, s, de) { if (a.id === dono || a.morto || a.foraDoTempo || a.ritmo === 0 || a.raizes || w.t - a.soltou < 1) return; fato(w, 'prendeu', { x: a.x, y: a.y - a.r, z: a.z, quem: dono, alvo: a.id, de }); a.raizes = { resta: s, x: a.x, y: a.y, z: a.z, por: dono }; }
 // Pés presos: a planta puxa de volta com até 2,7 kN. Quem é arremessado a mais de 6,5 m/s arrebenta tudo.
 lei('forca', (w, e, a) => { const q = e.raizes; if (!q) return; const x = (q.x - e.x) * 70 - e.vx * 14, z = (q.z - e.z) * 70 - e.vz * 14, n = Math.hypot(x, z), k = Math.min(1, 45 / (n || 1)); a.x += x * k; a.z += z * k; });
 lei('comando', (w, l, c) => { if (l.raizes) { c.mx *= 0.15; c.mz *= 0.15; c.corre = false; c.pulo = false; } }, 22);
@@ -77,15 +77,16 @@ lei('ritmo', (w, e, r) => e.mente ? r * 0.3 : r, 50);
 // Devolve só o ator ao instante anterior à intenção dele: posição, embalo, fôlego, Stand e tudo que ele tinha posto no mundo.
 const agindo = (f, id) => { const a = f.lutadores.find(o => o.id === id); if (!a || a.morto) return true; for (const k in a.cmd.b) if (a.cmd.b[k]) return true; if (preparando(a)) return true; for (const k in f.tempo) { const v = f.tempo[k]; if (v && typeof v === 'object' && !Array.isArray(v) && v[id]) return true; } return false; };
 function zerar(w, l, a, d) {
-  let i = w.fotos.length - 1; while (i >= 0 && w.fotos[i].tick > w.tick) i--; const fim = Math.max(0, i - 50), topo = i; let f = null; for (; i >= fim; i--) { const q = w.fotos[i]; if (agindo(q, a.id) || d.tiro && q.tiros.some(t => t.id === d.tiro)) continue; f = q; break; } if (!f) f = w.fotos[fim]; const v = f?.lutadores.find(o => o.id === a.id); if (!v || v.morto) return false;
-  const poses = [a.x, a.y, a.z, a.olhar]; for (let k = topo; k >= Math.max(i, fim); k--) { const o = w.fotos[k].lutadores.find(q => q.id === a.id); if (o) poses.push(o.x, o.y, o.z, o.olhar); } const tempo = {}; for (const k in w.tempo) { const T = w.tempo[k]; if (T && typeof T === 'object' && !Array.isArray(T) && T[a.id]) tempo[k] = f.tempo[k]?.[a.id] ? clonar(f.tempo[k][a.id]) : null; }
+  const H = w.fotos.filter((q, k, F) => q.tick <= w.tick && q.tick !== F[k + 1]?.tick); // logo depois de uma volta no tempo há duas fotos do mesmo instante: vale a última
+  let i = H.length - 1; const fim = Math.max(0, i - 50), topo = i; let f = null; for (; i >= fim; i--) { const q = H[i]; if (agindo(q, a.id) || d.tiro && q.tiros.some(t => t.id === d.tiro)) continue; f = q; break; } if (!f) f = H[fim]; const v = f?.lutadores.find(o => o.id === a.id); if (!v || v.morto) return false;
+  const poses = [a.x, a.y, a.z, a.olhar]; for (let k = topo; k >= Math.max(i, fim); k--) { const o = H[k].lutadores.find(q => q.id === a.id); if (o) poses.push(o.x, o.y, o.z, o.olhar); } const tempo = {}; for (const k in w.tempo) { const T = w.tempo[k]; if (T && typeof T === 'object' && !Array.isArray(T) && T[a.id]) tempo[k] = f.tempo[k]?.[a.id] ? clonar(f.tempo[k][a.id]) : null; }
   // o que ele criou desde então nunca existiu
   const eram = new Set(); for (const L of [f.tiros, f.corpos, f.campos]) for (const o of L) eram.add(o.id); w.tiros = w.tiros.filter(t => t.dono !== a.id || eram.has(t.id)); w.campos = w.campos.filter(c => c.dono !== a.id || eram.has(c.id) || c.est); for (const c of w.corpos.slice()) if (c.dono === a.id && !eram.has(c.id)) F.tirarCorpo(w, c);
   for (const k in tempo) if (tempo[k]) w.tempo[k][a.id] = tempo[k]; else delete w.tempo[k][a.id];
   a.zero = { t: 0, dur: limitar(poses.length / 4 * 0.05, 0.35, 0.9), poses, por: l.id, antes: clonar(v) }; a.livreNoTempo = 0; delete a.foraDoTempo; l.stand.rec.zero = 14; fato(w, 'zero', { x: a.x, y: a.y, z: a.z, quem: l.id, alvo: a.id, dur: a.zero.dur }); return true;
 }
 const FICA = new Set(['ia', 'cmd', 'antes', 'vida', 'abates', 'ultimo', 'colocacao', 'arma', 'visual', 'nome', 'mortoEm', 'participa', 'cmdReal']);
-function chegarAoZero(w, a) { const v = a.zero.antes; for (const k in a) if (!FICA.has(k) && !(k in v)) delete a[k]; for (const k in v) if (!FICA.has(k)) a[k] = clonar(v[k]); delete a.zero; delete a.guardado; a.vx = a.vy = a.vz = 0; a.tonto = Math.max(a.tonto || 0, 0.5); a.semVontade = 0.9; a.ritmo = 1; fato(w, 'zerado', { x: a.x, y: a.y, z: a.z, alvo: a.id }); }
+function chegarAoZero(w, a) { const v = a.zero.antes; for (const k in a) if (!FICA.has(k) && !(k in v)) delete a[k]; for (const k in v) if (!FICA.has(k)) a[k] = clonar(v[k]); delete a.zero; delete a.guardado; for (const c of w.corpos) if (c.seguradoPor === a.id && a.stand?.d.carga !== c.id) delete c.seguradoPor; /* largou o que ainda não tinha pegado */ a.vx = a.vy = a.vz = 0; a.tonto = Math.max(a.tonto || 0, 0.5); a.semVontade = 0.9; a.ritmo = 1; fato(w, 'zerado', { x: a.x, y: a.y, z: a.z, alvo: a.id }); }
 lei('ritmo', (w, e, r) => e.zero ? 0 : r, 200);
 lei('dano', (w, l, d) => {
   if (!(d.dano > 0) || !d.autor || d.autor === l.id) return; const a = lutador(w, d.autor); if (a?.zero) { d.dano = 0; return; } // o que ele fez não acontece
@@ -95,7 +96,7 @@ lei('comando', (w, l, c) => { if (l.semVontade > 0) { c.b = {}; c.mx *= 0.3; c.m
 
 lei('passo', (w, dt) => {
   for (const l of w.lutadores) {
-    if (l.morto) continue; if (l.raizes && l.ritmo > 0 && ((l.raizes.resta -= dt * l.ritmo) <= 0 || Math.hypot(l.vx, l.vz) > 6.5 || l.foraDoTempo || l.y > l.raizes.y + 0.6 || Math.hypot(l.x - l.raizes.x, l.z - l.raizes.z) > 2)) delete l.raizes; if (l.semVontade > 0 && (l.semVontade -= dt * l.ritmo) <= 0) delete l.semVontade; if (l.mente && l.ritmo > 0 && (l.mente.resta -= dt) <= 0) delete l.mente;
+    if (l.morto) continue; if (l.raizes && l.ritmo > 0 && ((l.raizes.resta -= dt * l.ritmo) <= 0 || Math.hypot(l.vx, l.vz) > 6.5 || l.foraDoTempo || l.y > l.raizes.y + 0.6 || Math.hypot(l.x - l.raizes.x, l.z - l.raizes.z) > 2)) { delete l.raizes; l.soltou = w.t; } if (l.semVontade > 0 && (l.semVontade -= dt * l.ritmo) <= 0) delete l.semVontade; if (l.mente && l.ritmo > 0 && (l.mente.resta -= dt) <= 0) delete l.mente;
     const z = l.zero; if (z) { z.t += dt; const n = z.poses.length / 4 - 1, q = Math.min(1, z.t / z.dur) * n, i = Math.min(n - 1, Math.floor(q)), k = q - i; if (n > 0) { const P = z.poses, a = i * 4, b = a + 4; l.x = P[a] + (P[b] - P[a]) * k; l.y = P[a + 1] + (P[b + 1] - P[a + 1]) * k; l.z = P[a + 2] + (P[b + 2] - P[a + 2]) * k; l.olhar = P[b + 3]; } l.vx = l.vy = l.vz = 0; if (z.t >= z.dur) chegarAoZero(w, l); }
   }
   for (const c of w.corpos.slice()) if (c.tipo === 'bicho' && c.ritmo > 0) viver(w, c, dt * c.ritmo);

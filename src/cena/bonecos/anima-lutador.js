@@ -10,7 +10,7 @@ export function criarAnimaLutador(rig, semente = Math.random()) {
     face: { expr: 'normal', gx: 0, gy: 0, estado: 0, fala: 0 }, yaw: () => yaw || 0,
     bater(x, y, z, f = 1) { amassa.t = 0; amassa.x = x; amassa.y = y; amassa.z = z; amassa.f = min(1.5, f); est.v[0] -= 3 * f; }, socar() { socoA = 0; socoL ^= 1; }, susto() { sustoT = .8; },
     passo(l, dt, R, { dx = 0, dy = 0, dz = 0, salto = false, agua = 0, venceu = false, foco = null, gritando = false, pend: comPend = true }) {
-      const vx = l.vx || 0, vy = l.vy || 0, vz = l.vz || 0, v = hypot(vx, vz), t = tempo += dt, tonto = l.tonto > 0, morto = !!l.morto, olhar = l.olhar ?? 0; if (novo || salto) { yaw = olhar; for (const m of [...maos, ...pes]) m.novo = true; for (const p of pend) p.novo = true; tomb.por([0, 0]); vA = [vx, vy, vz]; novo = false; } else for (const m of [...maos, ...pes, ...pend.map(p => p.m)]) m.andar(dx, dy, dz);
+      const vx = l.vx || 0, vy = l.vy || 0, vz = l.vz || 0, v = hypot(vx, vz), t = tempo += dt, tonto = l.tonto > 0, morto = !!l.morto, olhar = l.olhar ?? 0; if (novo || salto) { yaw = olhar; for (const m of [...maos, ...pes]) m.novo = true; for (const p of pend) p.novo = true; tomb.por([0, 0]); vA = [vx, vy, vz]; novo = false; } else { for (const p of pend) p.m.andar(dx, dy, dz); for (const m of maos) m.andar(dx * .42, dy * .42, dz * .42); for (const m of pes) m.andar(dx * .3, dy * .3, dz * .3); } // mãos e pés ficam só um pouco para trás: com o atraso inteiro, correndo, eles se soltavam do corpo
       if (dt > 0) yaw += angulo(olhar - yaw) * macio(dt, 16); const fx = sin(yaw), fz = cos(yaw), vf = vx * fx + vz * fz, vs = vx * fz - vz * fx, k = macio(dt, 9), ax = dt ? (vx - vA[0]) / dt : 0, az = dt ? (vz - vA[2]) / dt : 0; vA = [vx, vy, vz]; const af = ax * fx + az * fz, as = ax * fz - az * fx;
       // chão: aterrissar achata, decolar estica
       const pisa = l.chao !== false && !agua; if (pisa && !chao && dt) { est.v[0] -= min(11, abs(vyA) * 1.15); noAr = 0; } if (!pisa && chao && vy > 1 && dt) est.v[0] += min(7, vy * .9); chao = pisa; vyA = vy; if (!pisa) noAr += dt; else noAr = 0;
@@ -30,7 +30,7 @@ export function criarAnimaLutador(rig, semente = Math.random()) {
       socoA += dt; const bate = socoA < .34 ? socoA / .34 : 1;
       L.forEach((s, i) => {
         const pe = rig.i(s > 0 ? 'peE' : 'peD'), mao = rig.i(s > 0 ? 'maoE' : 'maoD'), f = p + (i ? PI : 0), sf = sin(f), cf = cos(f); let P, qp, H, wm = 15, zm = .55, qh = null, livre = 0;
-        const dxl = v > .1 ? vs / v : 0, dzl = v > .1 ? vf / v : 1, lp = larg / R * .42 * anda, sobe = max(0, cf) * mistura(.28, .5, corre) * anda; P = [s * .42 + dxl * -sf * -lp, -.92 + sobe - y0 * .0, .06 + dzl * sf * lp]; qp = -max(0, cf) * .9 * anda + (sf < 0 ? -sf * .5 * anda : 0);
+        const dxl = v > .1 ? vs / v : 0, dzl = v > .1 ? vf / v : 1, lp = larg / R * .32 * anda, sobe = max(0, cf) * mistura(.28, .5, corre) * anda; P = [s * .42 + dxl * -sf * -lp, -.92 + sobe - y0 * .0, .06 + dzl * sf * lp]; qp = -max(0, cf) * .9 * anda + (sf < 0 ? -sf * .5 * anda : 0);
         if (!pisa) { P = [s * (.46 + .06 * sin(t * 9 + i)), -.95 + limitar(-vy * .02, -.12, .3), .05 + (vy > 0 ? -.25 : .18) * (i ? 1 : .4)]; qp = vy > 0 ? .7 : -.2; } if (agua) { P = [s * .4, -.75 + .12 * sin(t * 9 + i * PI), -.45]; qp = 1.2; }
         // mãos
         H = [s * (1.27 + .02 * sin(t * 1.9)), -.22 + .05 * sin(t * 1.9 + i * .7), .28]; if (anda > .05) H = [s * mistura(1.27, 1.2, anda), -.18 + abs(sf) * .16 * anda, .2 + -sf * mistura(.45, .85, corre) * anda * dzl];

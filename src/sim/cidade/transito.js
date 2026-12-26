@@ -1,6 +1,6 @@
 // Carros parados e trânsito simples nas avenidas. Os carros são corpos da Física: aqui só se pisa no acelerador e no freio.
 import { sorteio } from '../base.js';
-import { alturaEm } from '../voxel.js';
+import { alturaEm, solidoEm } from '../voxel.js';
 import { criarCarro as corpoCarro, acordar } from '../fisicaBase.js';
 import { derrubarProp } from '../fisicaQuebra.js';
 // h: meias medidas [lado, alto, comprido] em m
@@ -17,6 +17,8 @@ const livreDeViaduto = (w, x, z) => { const v = w.cidade.viaduto; return !v || M
 let indice = new WeakMap();
 // Placa cujo bloquinho sumiu despenca (o corpo nasce pela Física).
 function soltarPresos(w) {
+  // ronda: um trinta avos por passo. Pega a placa cujo prédio sumiu sem aviso e o poste que ficou com o pé fora da terra.
+  for (let i = w.tick % 30; i < w.props.length; i += 30) { const p = w.props[i]; if (p.vivo === false) continue; const e = p.est !== undefined ? w.est.get(p.est) : null; if (p.est !== undefined ? !e || !e.mat[p.bloco] : p.y - alturaEm(w, p.x, p.z) > .3 && !solidoEm(w, p.x, p.y - .15, p.z)) derrubarProp(w, i); }
   if (!w.abalados) return; let I = indice.get(w.props); if (!I) { I = new Map(); w.props.forEach((p, i) => { if (p.est !== undefined) (I.get(p.est) || I.set(p.est, []).get(p.est)).push(i); }); indice.set(w.props, I); }
   for (const id in w.abalados) { const l = I.get(+id), e = w.est.get(+id); if (l) for (const i of l) { const p = w.props[i]; if (p.vivo !== false && (!e || !e.mat[p.bloco])) derrubarProp(w, i); } }
 }
@@ -40,7 +42,8 @@ export function passarTransito(w, dt) {
     if (virar) { D.ult = w.cidade.cruzes.indexOf(virar); const ops = w.cidade.ruas.map((q, i) => [q, i]).filter(([q]) => q.tipo === 'avenida' && q !== r && q.eixo !== r.eixo && Math.abs((q.eixo === 'x' ? (q.z0 + q.z1) / 2 - virar.z : (q.x0 + q.x1) / 2 - virar.x)) < 2 && !(q.eixo === 'z' && q.i === 4)); if (ops.length && (sorteio(w) < .4 || fimRua < 30)) { const [q, i] = ops[0], ex2 = q.eixo === 'x', meioR = ex2 ? (q.x0 + q.x1) / 2 : (q.z0 + q.z1) / 2, p = ex2 ? c.x : c.z, s = p < 60 || p < q[ex2 ? 'x0' : 'z0'] + 30 ? 1 : p > q[ex2 ? 'x1' : 'z1'] - 30 ? -1 : sorteio(w) < .5 ? 1 : -1; void meioR; D.rua = i; D.s = s; } }
     // volante: aponta para um ponto à frente na faixa
     const ql = Math.atan2(ex ? dx * 7 : falta, ex ? falta : dz * 7), dif = Math.atan2(Math.sin(ql - rumo), Math.cos(ql - rumo)), v = c.vx * fx + c.vz * fz; if (Math.abs(dif) > .5) alvo = Math.min(alvo, 4.5);
-    const a = Math.max(-8, Math.min(3.2, (alvo - v) * 2.5)); if (Math.abs(alvo) > .3 && c.parado) acordar(c); c.freio = alvo < .3; if (c.parado) continue;
+    const a = Math.max(-8, Math.min(3.2, (alvo - v) * 2.5)); if (Math.abs(alvo) > .3 && c.parado) acordar(c); c.freio = alvo < .3; if (c.parado) continue; if (!c.freio) c.sono = 0; // arrancando anda tão pouco que a Física o poria para dormir
+   
     const nv = v + a * h, gx = Math.cos(rumo), gz = -Math.sin(rumo), lat = c.vx * gx + c.vz * gz, k = Math.max(0, 1 - 8 * h); c.vx = fx * nv + gx * lat * k; c.vz = fz * nv + gz * lat * k; c.wy += (Math.max(-1.6, Math.min(1.6, dif * 2.4)) * Math.min(1, Math.abs(nv) / 3) - c.wy) * Math.min(1, 10 * h);
   }
 }

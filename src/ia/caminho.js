@@ -82,14 +82,14 @@ export function noPerto(N, x, y, z, rmax = 3) {
   return m;
 }
 // O nó de partida precisa ser alcançável andando reto: entre os perto, o primeiro que passa no teste.
-function noDaqui(w, N, a) {
+function noDaqui(w, N, a, maus) {
   const C = N.cel, i0 = Math.floor(a.x / C), j0 = Math.floor(a.z / C), l = [];
   for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { if (i < 0 || j < 0 || i >= N.m || j >= N.m) continue; const c = j * N.m + i; for (let k = N.gIni[c]; k < N.gIni[c + 1]; k++) { const q = N.gNos[k], d = Math.hypot(N.x[q] - a.x, (N.y[q] - a.y) * 5, N.z[q] - a.z); if (d < 14) l.push([d, q]); } }
-  l.sort((p, q) => p[0] - q[0]); for (const [, q] of l.slice(0, 5)) if (podeReto(w, a, { x: N.x[q], y: N.y[q], z: N.z[q] })) return q; return l.length ? -2 - l[0][1] : noPerto(N, a.x, a.y, a.z);
+  l.sort((p, q) => p[0] - q[0]); for (const [, q] of l.slice(0, 5)) if (podeReto(w, a, { x: N.x[q], y: N.y[q], z: N.z[q] })) return q; const m = l.find(p => !maus || !maus.includes(p[1])) || l[0]; return m ? -2 - m[1] : noPerto(N, a.x, a.y, a.z);
 }
 // Caminho pelo grafo, lista plana [x,y,z, ...] com `ids`. `ruins`: ligações que este bot viu fechadas. Se não alcança, vai até o ponto mais perto.
-export function pelaCidade(w, a, b, ruins = [], limite = 3000) {
-  const N = grafoDe(w); if (!N) return null; let s = noDaqui(w, N, a), solto = false; if (s < -1) { s = -2 - s; solto = true; } const t = noPerto(N, b.x, b.y, b.z, 5); if (s < 0 || t < 0) return null; let R = RASC.get(N); if (!R) RASC.set(N, R = { g: new Float32Array(N.n), de: new Int32Array(N.n), ver: new Uint32Array(N.n), feito: new Uint32Array(N.n), vez: 0 });
+export function pelaCidade(w, a, b, ruins = [], limite = 3000, maus = null) { // maus: pontos de partida que a busca de perto já viu que não alcança
+  const N = grafoDe(w); if (!N) return null; let s = noDaqui(w, N, a, maus), solto = false; if (s < -1) { s = -2 - s; solto = true; } const t = noPerto(N, b.x, b.y, b.z, 5); if (s < 0 || t < 0) return null; let R = RASC.get(N); if (!R) RASC.set(N, R = { g: new Float32Array(N.n), de: new Int32Array(N.n), ver: new Uint32Array(N.n), feito: new Uint32Array(N.n), vez: 0 });
   const { x, y, z, ini, viz } = N, { g, de, ver, feito } = R, v = ++R.vez, fila = new Fila(), X = x[t], Y = y[t], Zt = z[t], h = i => Math.hypot(x[i] - X, z[i] - Zt) + Math.abs(y[i] - Y) * 1.5; g[s] = 0; de[s] = -1; ver[s] = v; fila.põe(h(s), s); let melhor = s, mh = h(s);
   const Z = w.zona, zr = Z?.dano > 0 ? Z.r * Z.r : 1e9;
   while (fila.n && limite > 0) {

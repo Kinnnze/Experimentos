@@ -8,7 +8,7 @@ import { nivelDe, pesosDe, NIVEIS, PESOS } from './parametros.js';
 import { novaPersona } from './personalidade.js';
 import { olhar, olharItens, entender, ameacas, acompanhar, reacao, angulo } from './percepcao.js';
 import { ver, contexto, decidir, seguirCombo, mexerBotoes, mirar, soltarBotao, distanciaDe } from './habilidade.js';
-import { escolherAlvo, objetivo, planejar, seguirBusca, esquivar, tregua, notaDe } from './tatica.js';
+import { escolherAlvo, objetivo, planejar, seguirBusca, esquivar, tregua, notaDe, rumoDoPasso } from './tatica.js';
 import { desviar, grafoDe, QUEDA } from './caminho.js';
 
 /* l.ia, dado puro: persona, dificuldade, mem {id: última visão}, sei {id: Stand descoberto, usos, dor/fiz por distância}, rancor, amigos, itens, sons, fila (o que ainda não passou do
@@ -35,21 +35,34 @@ function pensarFundo(w, l) {
 // Para onde o corpo vai neste momento, com desvio. ~10 vezes por segundo.
 function andar(w, l) {
   const ia = l.ia; if (ia.esq && w.t < ia.esq.ate) { ia.mv = { x: ia.esq.x, z: ia.esq.z, pulo: ia.esq.pulo }; ia.esq.pulo = false; return; } if (ia.parado || !ia.obj) { ia.mv = null; return; }
-  let r; if (ia.quer) r = desviar(w, l, ia.quer.ang, 2.4, ia.lado || 0, notaDe(w, l, ia.quer.nota));
+  let r; if (ia.bruto && w.t < ia.bruto.ate) r = moduloDe(l)?.forca >= 1500 ? { x: ia.bruto.x, z: ia.bruto.z, pulo: ia.travou > 1 } : desviar(w, l, Math.atan2(ia.bruto.x, ia.bruto.z), 1.6, ia.lado || 0, null, 7); else if (ia.quer) r = desviar(w, l, ia.quer.ang, 2.4, ia.lado || 0, notaDe(w, l, ia.quer.nota));
   else if (ia.passo) {
-    const dx = ia.passo.x - l.x, dz = ia.passo.z - l.z, d = Math.hypot(dx, dz); if (d < 0.35 && Math.abs(ia.passo.y - l.y) < 1.2) { ia.mv = null; if (ia.rota) ia.prox = Math.min(ia.prox, w.t); return; }
+    const q = rumoDoPasso(l, ia.passo), dx = q.x - l.x, dz = q.z - l.z, d = Math.hypot(dx, dz); if (d < 0.35 && Math.abs(ia.passo.y - l.y) < 1.2) { ia.mv = null; if (ia.rota) ia.prox = Math.min(ia.prox, w.t); return; }
     r = desviar(w, l, Math.atan2(dx, dz), Math.min(2.4, Math.max(0.8, d + 0.2)), ia.lado || 0, null, ia.travou > 2 || ia.obj.k === 'zona' ? 7 : QUEDA); if (r.a && Math.abs(r.a) > 0.5) ia.lado = r.lado;
   } else { ia.mv = null; return; }
   ia.mv = r;
 }
+// Bater no que está na frente, ou no piso (dx = dz = 0), para abrir passagem.
+function abrir(w, l, dx, dz) {
+  const S = moduloDe(l), q = Math.hypot(dx, dz); if (!S || S.forca < 1500 || l.folego < 0.3) return; const b = q ? raio(w, l.x, l.y, l.z, dx / q, 0, dz / q, S.alcance + 0.6) || Math.hypot(l.vx, l.vz) < 1.5 && { x: l.x + dx / q * 1.4, z: l.z + dz / q * 1.4 } : { x: l.x, y: l.y - 3, z: l.z }; if (!b || b.chao) return; // sem parede à vista e mesmo assim parado: é entulho
+  l.ia.ap = { b: S.botoes[0].id, modo: 'segurar', t: w.t, ate: 0, segura: 0.8, mira: { x: b.x, y: q ? l.y + 0.1 : b.y, z: b.z }, firme: false, solto: false, on: false, v: 0.9, alvo: null, limite: w.t + 0.4 };
+}
+// Anda, replaneja e continua no mesmo canto (piso desabado, entulho que a rota não conhece): larga o caminho e vai reto, abrindo parede; depois tenta outro lado e por fim o piso.
+function insistir(w, l) {
+  const ia = l.ia, k = ia.obj?.k, p = ia.obj?.p, a = ia.anc; if (w.t < (ia.bruto?.ate || 0)) { if (Math.hypot(l.vx, l.vz) < 1.5) abrir(w, l, ia.bruto.x, ia.bruto.z); return; }
+  if (!a || !p || ia.parado || k === 'luta' || k === 'fugir' || Math.hypot(l.x - a.x, l.y - a.y, l.z - a.z) > 13 || Math.hypot(l.x - p.x, l.z - p.z) < 1.5 && Math.abs(l.y - (p.y ?? l.y)) < 1.5) { ia.anc = { x: l.x, y: l.y, z: l.z, t: w.t, t0: w.t + 11, n: 0, X: l.x, Y: l.y, Z: l.z }; return; }
+  if (Math.hypot(l.x - a.X, l.y - a.Y, l.z - a.Z) > 6) { a.X = l.x; a.Y = l.y; a.Z = l.z; a.t = Math.max(a.t, Math.min(w.t, a.t0)); } // 9 s em 6 m, ou 20 s em 13 m
+  if (w.t - a.t < 9) return; a.t = w.t - 5; a.n++; ia.rota = ia.busca = null; if (k === 'vagar' || k === 'investigar') { ia.obj = null; if (a.n < 3) return; } /* passeio: basta ir a outro lugar */ if (a.n % 4 === 1 || !a.g) a.g = a.n % 4 !== 1 || a.n > 1 ? sorteio(w) * TAU : Math.atan2(p.x - l.x, p.z - l.z); // três investidas para o mesmo lado cavam o mesmo buraco
+  const g = a.g; ia.bruto = { x: Math.sin(g), z: Math.cos(g), ate: w.t + 2.6 };
+  if (a.n % 4 === 0) { ia.bruto = null; abrir(w, l, 0, 0); } if (a.n >= 2 && k === 'item') { (ia.naoDa ||= {})[ia.obj.id] = w.t + 45; ia.obj = null; }
+}
 // Quer andar e não sai do lugar: pula, refaz a rota, evita a ligação, abre a parede e por fim muda de ideia.
 function destravar(w, l) {
-  const ia = l.ia; if (w.t - ia.pT < 0.7) return; const d = Math.hypot(l.x - ia.px, l.z - ia.pz), queria = ia.mv && !ia.parado; ia.px = l.x; ia.pz = l.z; ia.pT = w.t;
+  const ia = l.ia; if (w.t - ia.pT < 0.7) return; const d = Math.hypot(l.x - ia.px, l.z - ia.pz), queria = ia.mv && !ia.parado; ia.px = l.x; ia.pz = l.z; ia.pT = w.t; insistir(w, l);
   if (!queria || d > (ia.quer ? 0.25 : 0.9) || l.tonto > 0) { ia.travou = Math.max(0, ia.travou - 0.5); return; } ia.travou++; const t = Math.floor(ia.travou);
   if (t === 1) { ia.pular = w.t + 0.1; ia.lado = -(ia.lado || 1); } else if (t === 2 || t === 5) { ia.rota = null; ia.lado = -(ia.lado || 1); ia.prox = w.t; } else if (t === 3 || t === 4) {
     const N = grafoDe(w); if (N && ia.rota && ia.passo) { let k = -1, md = 2; const p = ia.passo; for (let i = Math.max(0, ia.rota.i - 1); i <= ia.rota.i; i++) void i; for (let c = 0; c < N.n; c++) if (Math.abs(N.x[c] - p.x) + Math.abs(N.z[c] - p.z) + Math.abs(N.y[c] - p.y) < md) { md = Math.abs(N.x[c] - p.x) + Math.abs(N.z[c] - p.z) + Math.abs(N.y[c] - p.y); k = c; } if (k >= 0) { for (let e = N.ini[k]; e < N.ini[k + 1]; e++) { const j = N.viz[e]; if (Math.hypot(N.x[j] - l.x, N.z[j] - l.z) < 7) ia.ruins.push(Math.min(j, k) * 65536 + Math.max(j, k)); } if (ia.ruins.length > 40) ia.ruins.splice(0, ia.ruins.length - 40); } }
-    ia.rota = null; const S = moduloDe(l), p = ia.passo; // parede no caminho e força para abri-la
-    if (S && S.forca >= 1500 && p && l.folego > 0.3) { const dx = p.x - l.x, dz = p.z - l.z, q = Math.hypot(dx, dz) || 1, b = raio(w, l.x, l.y, l.z, dx / q, 0, dz / q, S.alcance + 0.6); if (b && !b.chao) ia.ap = { b: S.botoes[0].id, modo: 'segurar', t: w.t, ate: 0, segura: 0.8, mira: { x: b.x, y: l.y + 0.1, z: b.z }, firme: false, solto: false, on: false, v: 0.9, alvo: null, limite: w.t + 0.4 }; }
+    ia.rota = null; if (ia.passo) abrir(w, l, ia.passo.x - l.x, ia.passo.z - l.z); // parede no caminho e força para abri-la
   } else if (t >= 6) { ia.travou = 0; ia.rota = null; ia.ruins = []; if (ia.obj?.k === 'item') (ia.naoDa ||= {})[ia.obj.id] = w.t + 40; if (ia.obj?.k === 'luta' || ia.obj?.k === 'cacar') (ia.larga ||= {})[ia.obj.id] = w.t + 6; const g = sorteio(w) * TAU; ia.esq = { x: Math.sin(g), z: Math.cos(g), ate: w.t + 0.8, pulo: true }; ia.obj = null; }
 }
 // Leva o olhar ao ponto desejado com atraso de mão humana. Devolve se já está alinhado.
@@ -66,7 +79,7 @@ function apontar(w, l, dt) {
 // O bot não viveu um trecho. Só tem pistas: onde estava, quanta vida tinha, onde estava o outro.
 function acordar(w, l) {
   const ia = l.ia, f = ia.fora; ia.fora = null; const dt = w.t - f.t, dor = f.vida - l.vida, mexeu = Math.hypot(l.x - f.x, l.z - f.z); ia.fila.length = 0; for (const id in ia.mem) { const m = ia.mem[id]; if (m.visto) { m.visto = false; m.nota = w.t + reacao(w, l); m.foco = 0; } }
-  if (dt < 0.2 || dor < 0.5 && mexeu < 1.2 && !ia.obj) return; ia.salto = w.t; if (sorteio(w) > nivelDe(l).leitura) return; ia.suspeita = (ia.suspeita || 0) + 1; ia.desconfia = { em: w.t + reacao(w, l) + 0.06, dor: dor > 0.5, vista: ia.vista };
+  if (dt < 0.2 || dor < 0.5 && mexeu < 1.2 && !ia.obj) return; ia.salto = w.t; if (dor > 0.5) ia.ferido = w.t; if (sorteio(w) > nivelDe(l).leitura) return; ia.suspeita = (ia.suspeita || 0) + 1; ia.desconfia = { em: w.t + reacao(w, l) + 0.06, dor: dor > 0.5, vista: ia.vista };
 }
 function reagirAoSalto(w, l) { // varrer em volta, começando pelas costas, e sair do lugar
   const ia = l.ia, d = ia.desconfia; if (w.t < d.em) return; ia.desconfia = null; const g = d.vista + Math.PI; ia.virar = { x: l.x + Math.sin(g) * 5, z: l.z + Math.cos(g) * 5, ate: w.t + 0.3 }; const s = sorteio(w) < 0.5 ? 1 : -1, r = desviar(w, l, d.vista + s * 1.2, 1.8); ia.esq = { x: r.x, z: r.z, ate: w.t + 0.35, pulo: sorteio(w) < 0.35 }; ia.combo = null; ia.ap = null; ia.prox = w.t + 0.08;
@@ -74,7 +87,7 @@ function reagirAoSalto(w, l) { // varrer em volta, começando pelas costas, e sa
 // O mundo voltou e a memória ficou: os relógios dela são acertados, e o que se tentou por último perde a graça.
 function rebobinar(w, l) {
   const ia = l.ia, d = ia.ultT - w.t; ia.prox = w.t + sorteio(w) * 0.1; for (const k of ['pT', 'ladoT', 'ferido', 'pegando', 'espreitou', 'salto']) if (ia[k] !== undefined) ia[k] -= d; for (const id in ia.mem) { const m = ia.mem[id]; m.t = Math.min(m.t - d, w.t); m.visto = false; m.nota = w.t + reacao(w, l) * 1.6; m.foco = 0; m.prep = null; m.luta -= d; }
-  for (const id in ia.sei) for (const b in ia.sei[id].usos) if (ia.sei[id].usos[b] > w.t) delete ia.sei[id].usos[b]; for (const id in ia.amigos) ia.amigos[id] -= d; for (const s of ia.sons) s.t -= d; ia.fila = []; ia.vi = {}; ia.esq = ia.virar = ia.combo = ia.ap = ia.rota = ia.busca = ia.andar = ia.abrigo = ia.fora = ia.desconfia = null; ia.pular = 0; ia.pegar = 0; ia.obj = null; ia.usei = {}; ia.comboT = {}; ia.naoDa = {}; ia.larga = {}; ia.jaEsq = {}; ia.tabu = {}; if (ia.ultimoBotao && nivelDe(l).leitura > 0.4) ia.tabu[ia.ultimoBotao] = w.t + 5;
+  for (const id in ia.sei) for (const b in ia.sei[id].usos) if (ia.sei[id].usos[b] > w.t) delete ia.sei[id].usos[b]; for (const id in ia.amigos) ia.amigos[id] -= d; for (const s of ia.sons) s.t -= d; ia.fila = []; ia.vi = {}; ia.esq = ia.virar = ia.combo = ia.ap = ia.rota = ia.busca = ia.andar = ia.bruto = ia.anc = ia.abrigo = ia.fora = ia.desconfia = null; ia.pular = 0; ia.pegar = 0; ia.obj = null; ia.maus = []; ia.semT = 0; ia.usei = {}; ia.comboT = {}; ia.naoDa = {}; ia.larga = {}; ia.jaEsq = {}; ia.tabu = {}; if (ia.ultimoBotao && nivelDe(l).leitura > 0.4) ia.tabu[ia.ultimoBotao] = w.t + 5;
 }
 
 export function pensar(w, dt) {
