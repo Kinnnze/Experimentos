@@ -9,8 +9,8 @@ import { criarCorpo, tirarCorpo, matriz, RA, congelar } from './fisicaBase.js';
 import { quebrarLista, noMundo, derrubarProp, propsPerto, blocosPerto, naGrade, anunciar } from './fisicaQuebra.js';
 import { impactos } from './fisicaCorpos.js';
 
-export const MAX_ATIVOS = 40, MAX_ENTULHO = 170;
-const ESPERA = 4, ORCAMENTO = 260000; // instantes entre o abalo e a conferência; células conferidas por instante
+export const MAX_ATIVOS = 26, MAX_ENTULHO = 110, MAX_PROPS = 40;
+const ESPERA = 4, FATIA = 60000, FOLEGO = 260000; // instantes entre o abalo e a conferência; células pesadas por instante; células de ligação por instante
 // Quantas vezes a carga de projeto cada material suporta, e o vão (em bloquinhos) que ele vence sem apoio.
 const MASSA = Float64Array.from({ length: 16 }, (_, i) => MAT[i]?.massa || 0);
 const FOLGA = [0, .6, 3.2, 2.2, 2.6, 4, 6, 14, 2, .2, 5], VAO = [0, 2, 9, 4, 4, 5, 12, 26, 2, 3, 7];
@@ -31,34 +31,40 @@ function espalhar(e, mat, n, v) {
 }
 // Percorre as camadas de cima para baixo levando o peso até o chão. Quem não tem nada embaixo passa a carga para o apoio mais
 // próximo da mesma camada (parte) e para a laje toda (resto). `ver(y, sup, n, massa, mx, mz)` recebe cada camada pronta.
-// mk: só valem as células marcadas com 1 (null: todas). raso: por coluna, quantas camadas estão ancoradas (null: só a primeira).
-function cargas(e, mat, mk, raso, ver) {
-  const { nx, ny, nz } = e, S = nx * nz; carga.fill(0, 0, S); let massa = 0, mx = 0, mz = 0; const sup = [], solto = [], fila = [];
-  for (let y = ny - 1; y >= 0; y--) {
+// raso: por coluna, quantas camadas estão ancoradas (null: só a primeira). Vai em fatias: `st` é onde parou (null: começo), `celulas` o quanto
+// andar agora. Devolve onde parou, congelado (dado puro, vai nas fotos), ou null se chegou ao chão.
+function cargas(e, mat, raso, ver, st = null, celulas = Infinity) {
+  const { nx, ny, nz } = e, S = nx * nz; if (st) carga.set(st.carga); else carga.fill(0, 0, S); let massa = st ? st.massa : 0, mx = st ? st.mx : 0, mz = st ? st.mz : 0, y = st ? st.y : ny - 1; const sup = [], solto = [], fila = [];
+  for (let feito = 0; y >= 0; y--, feito += S) {
+    if (feito && feito + S > celulas) return Object.freeze({ y, carga: carga.slice(0, S), massa, mx, mz });
     const o = y * S; sup.length = solto.length = fila.length = 0; let cel = 0;
-    for (let k = 0; k < S; k++) { const v = mat[o + k]; if (!v || mk && mk[o + k] !== 1) { carga[k] = 0; continue; } cel++; const m = MASSA[v & 15]; massa += m; mx += m * (k % nx + .5); mz += m * ((k / nx | 0) + .5); carga[k] += m; dist[k] = 0; pai[k] = -1; if (y < (raso ? raso[k] : 1) || y && mat[o - S + k] && (!mk || mk[o - S + k] === 1)) sup.push(k); else { solto.push(k); dist[k] = 65535; } }
+    for (let k = 0; k < S; k++) { const v = mat[o + k]; if (!v) { carga[k] = 0; continue; } cel++; const m = MASSA[v & 15]; massa += m; mx += m * (k % nx + .5); mz += m * ((k / nx | 0) + .5); carga[k] += m; dist[k] = 0; pai[k] = -1; if (y < (raso ? raso[k] : 1) || y && mat[o - S + k]) sup.push(k); else { solto.push(k); dist[k] = 65535; } }
     if (!cel) continue; let vao = 0;
     if (solto.length && sup.length) {
       for (let q = 0; q < sup.length; q++) fila.push(sup[q]); let geral = 0;
-      for (let q = 0; q < fila.length; q++) { const k = fila[q], x = k % nx, d = dist[k] + 1; if (d > vao + 1) vao = d - 1; for (let t = 0; t < 4; t++) { const j = t === 0 ? (x ? k - 1 : -1) : t === 1 ? (x < nx - 1 ? k + 1 : -1) : t === 2 ? k - nx : k + nx; if (j >= 0 && j < S && dist[j] === 65535 && mat[o + j] && (!mk || mk[o + j] === 1)) { dist[j] = d; pai[j] = pai[k] < 0 ? k : pai[k]; fila.push(j); } } }
+      for (let q = 0; q < fila.length; q++) { const k = fila[q], x = k % nx, d = dist[k] + 1; if (d > vao + 1) vao = d - 1; for (let t = 0; t < 4; t++) { const j = t === 0 ? (x ? k - 1 : -1) : t === 1 ? (x < nx - 1 ? k + 1 : -1) : t === 2 ? k - nx : k + nx; if (j >= 0 && j < S && dist[j] === 65535 && mat[o + j]) { dist[j] = d; pai[j] = pai[k] < 0 ? k : pai[k]; fila.push(j); } } }
       for (const k of solto) if (pai[k] >= 0) { carga[pai[k]] += carga[k] * .4; geral += carga[k] * .6; } else geral += carga[k]; const g = geral / sup.length; for (const k of sup) carga[k] += g;
     }
     ver(y, sup, solto, cel, massa, mx / massa, mz / massa, vao); for (const k of solto) carga[k] = 0;
   }
+  return null;
 }
 // Centro de massa dentro do contorno dos apoios? Olha 12 direções. Devolve quanto passa do limite (> 0: tomba).
 const DIR = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]);
 function foraDaBase(todos, nx, cx, cz) {
   const sup = []; let ult = -1, fim = -1; for (const k of todos) { const z = k / nx | 0; if (z !== ult) { if (fim >= 0) sup.push(fim); sup.push(k); ult = z; } fim = k; } sup.push(fim); // só as pontas de cada fila importam
   let pior = -1e9; for (const [a, b] of DIR) { let m = -1e9; for (const k of sup) { const p = (k % nx + .5) * a + ((k / nx | 0) + .5) * b; if (p > m) m = p; } m += .5 * (Math.abs(a) + Math.abs(b)); const f = cx * a + cz * b - m; if (f > pior) pior = f; } return pior; }
-// Como a construção era antes do primeiro dano: carga média por apoio, pico e vão de cada camada.
-function projetar(e) {
-  preparar(1, e.nx * e.nz); const mat = e.orig || e.mat, P = { media: new Float32Array(e.ny), pico: new Float32Array(e.ny), n: new Int32Array(e.ny), torto: new Uint8Array(e.ny), vao: 0 };
-  cargas(e, mat, null, null, (y, sup, solto, cel, massa, cx, cz, vao) => {
+// Como a construção era antes do primeiro dano: carga média por apoio, pico e vão de cada camada. Só depende de `e.orig`, que nunca muda:
+// `e.parcial` pode ficar fora das fotos. Anda até ter visto `ate` células.
+function projetar(e, ate = Infinity) {
+  if (e.projeto) return; const q = e.parcial ||= { feito: 0, st: null, P: { media: new Float32Array(e.ny), pico: new Float32Array(e.ny), n: new Int32Array(e.ny), torto: new Uint8Array(e.ny), vao: 0, noAr: false } }; if (q.feito >= ate) return;
+  preparar(1, e.nx * e.nz); const mat = e.orig || e.mat, P = q.P;
+  q.st = cargas(e, mat, null, (y, sup, solto, cel, massa, cx, cz, vao) => {
     let t = 0; for (const k of sup) t += carga[k]; const m = P.media[y] = t / Math.max(1, sup.length); let p = 1; for (const k of sup) { const r = carga[k] / Math.max(1, Math.max(PISO[mat[y * e.nx * e.nz + k] & 15], m * FOLGA[mat[y * e.nx * e.nz + k] & 15])); if (r > p) p = r; }
-    P.pico[y] = p; P.n[y] = sup.length; if (vao > P.vao) P.vao = vao; if (sup.length && foraDaBase(sup, e.nx, cx, cz) > 0) P.torto[y] = 1;
-  });
-  e.projeto = P; e.orig = null;
+    P.pico[y] = p; P.n[y] = sup.length; if (!sup.length) P.noAr = true; // andar inteiro sem nada embaixo: já nasceu solto
+    if (vao > P.vao) P.vao = vao; if (sup.length && foraDaBase(sup, e.nx, cx, cz) > 0) P.torto[y] = 1;
+  }, q.st, ate - q.feito);
+  if (q.st) q.feito = (e.ny - 1 - q.st.y) * e.nx * e.nz; else { e.projeto = P; e.orig = e.parcial = null; }
 }
 // Junta em listas as células com marca 0 (ou `quais`), ligadas entre si.
 function grupos(e, mat, lado = null) {
@@ -75,31 +81,41 @@ function coletar(e, mat, lado) { // como espalhar, mas devolve a lista e não at
 
 // ---------- construção fixa ----------
 // Por coluna, quantas camadas estão ancoradas: encostadas no chão, enterradas ou em cima de outra construção.
-function ancorar(w, e) {
-  const { nx, nz, ny, mat } = e, raso = new Int16Array(nx * nz);
-  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { const k = z * nx + x, X = e.x + (x + .5) * VOX, Z = e.z + (z + .5) * VOX, g = alturaEm(w, X, Z); let t = Math.min(ny, Math.floor((g + .35 - e.y) / VOX) + 1); if (t < 1 && mat[k] && solidoEm(w, X, e.y - .1, Z)) t = 1; raso[k] = Math.max(0, t); }
-  return raso;
+function rasoEm(w, e, x, z) { const X = e.x + (x + .5) * VOX, Z = e.z + (z + .5) * VOX; let t = Math.min(e.ny, Math.floor((alturaEm(w, X, Z) + .35 - e.y) / VOX) + 1); if (t < 1 && e.mat[z * e.nx + x] && solidoEm(w, X, e.y - .1, Z)) t = 1; return Math.max(0, t); }
+function ancorar(w, e) { const { nx, nz } = e, raso = new Int16Array(nx * nz); for (let z = 0, k = 0; z < nz; z++) for (let x = 0; x < nx; x++) raso[k++] = rasoEm(w, e, x, z); return raso; }
+// Basta olhar em volta do buraco? Se tudo que encostava nele continua ligado entre si ali mesmo, nada se soltou do resto.
+const MARGEM = 5;
+function ligadoPerto(e, c, raso) {
+  const { nx, ny, nz, mat } = e, S = nx * nz; for (let z = c[2]; z <= c[5]; z++) for (let x = c[0]; x <= c[3]; x++) if (raso(x, z) > c[1]) return false; // sumiu apoio de chão
+  const x0 = Math.max(0, c[0] - MARGEM), y0 = Math.max(0, c[1] - MARGEM), z0 = Math.max(0, c[2] - MARGEM), X = Math.min(nx - 1, c[3] + MARGEM) - x0 + 1, Y = Math.min(ny - 1, c[4] + MARGEM) - y0 + 1, Z = Math.min(nz - 1, c[5] + MARGEM) - z0 + 1, L = X * Z, N = L * Y; if (N > 20000) return false;
+  preparar(N, 1); const m = marca, P = pilha; let ini = -1, topo = 0; const em = i => mat[((i / L | 0) + y0) * S + (((i / X | 0) % Z) + z0) * nx + i % X + x0];
+  const cada = f => { for (let y = Math.max(y0, c[1] - 1); y <= Math.min(y0 + Y - 1, c[4] + 1); y++) for (let z = Math.max(z0, c[2] - 1); z <= Math.min(z0 + Z - 1, c[5] + 1); z++) for (let x = Math.max(x0, c[0] - 1); x <= Math.min(x0 + X - 1, c[3] + 1); x++) if (mat[(y * nz + z) * nx + x] && f(((y - y0) * Z + z - z0) * X + x - x0) === false) return false; return true; };
+  cada(i => { ini = i; return false; }); if (ini < 0) return true; m[ini] = 1; P[topo++] = ini;
+  while (topo) { const i = P[--topo], x = i % X, k = i % L; for (let t = 0; t < 6; t++) { const j = t === 0 ? (x ? i - 1 : -1) : t === 1 ? (x < X - 1 ? i + 1 : -1) : t === 2 ? (k >= X ? i - X : -1) : t === 3 ? (k < L - X ? i + X : -1) : t === 4 ? i - L : i + L; if (j >= 0 && j < N && !m[j] && em(j)) { m[j] = 1; P[topo++] = j; } } }
+  return cada(i => m[i] === 1);
 }
 // O que não se liga mais ao chão se solta.
 function conferirLigacao(w, e, autor) {
   const { nx, ny, nz, mat } = e, S = nx * nz, N = S * ny; preparar(N, S); const raso = ancorar(w, e); let n = 0;
   for (let k = 0; k < S; k++) for (let y = 0; y < raso[k]; y++) { const i = y * S + k; if (mat[i] && !marca[i]) { marca[i] = 1; pilha[n++] = i; } }
-  espalhar(e, mat, n, 1); const L = grupos(e, mat); for (const g of L) soltar(w, e, null, g, autor); if (L.length) avisarVizinhos(w, e, autor); soltarProps(w, e, autor);
+  espalhar(e, mat, n, 1); const L = grupos(e, mat); for (const g of L) soltar(w, e, null, g, autor); if (L.length) avisarVizinhos(w, e, autor);
 }
 // O que continua ligado aguenta o próprio peso? Esmaga apoios, corta lajes com vão demais, tomba o que perdeu a base.
-function conferirPeso(w, e, autor) {
-  const { nx, ny, nz, mat } = e, S = nx * nz, N = S * ny; preparar(N, S); const raso = ancorar(w, e), P = e.projeto, moidos = [], lim = Math.max(6, P.vao * 1.25 + 2); let corte = -1, apoio = null;
-  cargas(e, mat, null, raso, (y, sup, solto, cel, massa, cx, cz, vao) => {
+// Em fatias, de cima para baixo: `s` é onde parou. Devolve o novo ponto, ou null se terminou.
+function conferirPeso(w, e, autor, s, celulas) {
+  const { nx, ny, nz, mat } = e, S = nx * nz; preparar(1, S); const raso = s ? s.raso : ancorar(w, e), P = e.projeto, moidos = s ? s.moidos.slice() : [], lim = Math.max(6, P.vao * 1.25 + 2); let corte = s ? s.corte : -1, apoio = s ? s.apoio : null;
+  const st = cargas(e, mat, raso, (y, sup, solto, cel, massa, cx, cz, vao) => {
     const o = y * S; if (!sup.length) return; const m = P.media[y], pico = P.pico[y] > 1 ? P.pico[y] * 1.2 : 1;
     for (const k of sup) { if (y < raso[k] - 1) continue; const i = o + k, v = mat[i] & 15, c = Math.max(PISO[v], m * FOLGA[v]) * pico * (e.dano ? 1 - e.dano[i] / 320 : 1); if (carga[k] > c) moidos.push(i); }
     if (vao > lim) { const ate = Math.floor(lim * .6), longe = new Set(); let algum = false; for (const k of solto) if (dist[k] !== 65535 && dist[k] > Math.max(ate, VAO[mat[o + k] & 15])) { longe.add(k); if (dist[k] > lim) algum = true; } if (algum) for (const k of longe) if (dist[k] === ate + 1 || !longeViz(longe, k, nx, S)) moidos.push(o + k); }
     if (!P.torto[y] && sup.length < P.n[y] * .72 && foraDaBase(sup, nx, cx, cz) > .3) { corte = y; apoio = sup.map(k => o + k); }
-  });
+  }, s, celulas);
+  if (st) return Object.freeze({ ...st, raso, moidos, corte, apoio });
   if (corte >= 0) { // dessa camada para cima se solta inteiro, ainda encostado no que sobrou da base
-    marca.fill(1, 0, corte * S); for (const g of grupos(e, mat)) soltar(w, e, null, g, autor, apoio); avisarVizinhos(w, e, autor); return;
+    preparar(S * ny, S); marca.fill(1, 0, corte * S); for (const g of grupos(e, mat)) soltar(w, e, null, g, autor, apoio); avisarVizinhos(w, e, autor); return null;
   }
-  if (!moidos.length) return; const passo = Math.max(1, Math.ceil(moidos.length / 500)), q = passo > 1 ? moidos.filter((_, i) => i % passo === 0) : moidos;
-  quebrarLista(w, e, q, { autor, vy: -1, fatos: 24, cacos: 6 }, null); fato(w, 'estalo', { x: e.x + nx / 4, y: e.y, z: e.z + nz / 4, est: e.id, n: q.length }); avisarVizinhos(w, e, autor);
+  const vale = moidos.filter(i => mat[i]); if (!vale.length) return null; const passo = Math.max(1, Math.ceil(vale.length / 500)), q = passo > 1 ? vale.filter((_, i) => i % passo === 0) : vale;
+  quebrarLista(w, e, q, { autor, vy: -1, fatos: 24, cacos: 6 }, null); fato(w, 'estalo', { x: e.x + nx / 4, y: e.y, z: e.z + nz / 4, est: e.id, n: q.length }); avisarVizinhos(w, e, autor); return null;
 }
 // Quem se apoiava nesta construção também é conferido.
 function avisarVizinhos(w, e, autor) { perto(w, e.x + e.nx * VOX / 2, e.z + e.nz * VOX / 2, Math.max(e.nx, e.nz) * VOX / 2, o => { if (o !== e && o.y > e.y + .4 && o.y <= e.y + e.ny * VOX + .1) abalar(w, o, autor); }); }
@@ -113,10 +129,10 @@ function soltarProps(w, e, autor) { // props presos numa construção caem quand
 // Massa, centro, inércia e pontos de contato a partir dos bloquinhos. Escreve em c (dado puro). false se não sobrou nada.
 export function medir(e, c) {
   const { nx, ny, nz, mat } = e, S = nx * nz; let m = 0, x = 0, y = 0, z = 0, n = 0, a0 = nx, a1 = 0, b0 = ny, b1 = 0, d0 = nz, d1 = 0;
-  for (let iy = 0, i = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++, i++) { const v = mat[i]; if (!v) continue; const q = MAT[v & 15].massa; n++; m += q; x += q * ix; y += q * iy; z += q * iz; if (ix < a0) a0 = ix; if (ix > a1) a1 = ix; if (iy < b0) b0 = iy; if (iy > b1) b1 = iy; if (iz < d0) d0 = iz; if (iz > d1) d1 = iz; }
+  for (let iy = 0, i = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++, i++) { const v = mat[i]; if (!v) continue; const q = MASSA[v & 15]; n++; m += q; x += q * ix; y += q * iy; z += q * iz; if (ix < a0) a0 = ix; if (ix > a1) a1 = ix; if (iy < b0) b0 = iy; if (iy > b1) b1 = iy; if (iz < d0) d0 = iz; if (iz > d1) d1 = iz; }
   if (!n) return false; x /= m; y /= m; z /= m; const L = [a1 - a0 + 1, b1 - b0 + 1, d1 - d0 + 1], K = L.map(v => v <= 2 ? 1 : v <= 6 ? 2 : v <= 26 ? 3 : 4), melhor = new Float32Array(K[0] * K[1] * K[2]).fill(-1), qual = new Int32Array(melhor.length); let xx = 0, yy = 0, zz = 0, rb = 0;
   for (let iy = b0; iy <= b1; iy++) for (let iz = d0; iz <= d1; iz++) for (let ix = a0, i = (iy * nz + iz) * nx + a0; ix <= a1; ix++, i++) {
-    const v = mat[i]; if (!v) continue; const q = MAT[v & 15].massa, u = ix - x, t = iy - y, s = iz - z; xx += q * u * u; yy += q * t * t; zz += q * s * s; const d = u * u + t * t + s * s; if (d > rb) rb = d;
+    const v = mat[i]; if (!v) continue; const q = MASSA[v & 15], u = ix - x, t = iy - y, s = iz - z; xx += q * u * u; yy += q * t * t; zz += q * s * s; const d = u * u + t * t + s * s; if (d > rb) rb = d;
     const k = ((((iy - b0) * K[1] / L[1]) | 0) * K[2] + (((iz - d0) * K[2] / L[2]) | 0)) * K[0] + (((ix - a0) * K[0] / L[0]) | 0); if (d > melhor[k]) { melhor[k] = d; qual[k] = i; }
   }
   const V2 = VOX * VOX, b = m * V2 / 6, pts = []; c.m = m; c.n = n; c.I = [(yy + zz) * V2 + b, (xx + zz) * V2 + b, (xx + yy) * V2 + b]; c.c = [(x + .5) * VOX, (y + .5) * VOX, (z + .5) * VOX]; c.rb = Math.sqrt(rb) * VOX + .45; c.dim = [a0, b0, d0, a1 + 1, b1 + 1, d1 + 1].map(v => v * VOX); c.r = Math.max(.25, Math.cbrt(n * .125 * .24));
@@ -131,7 +147,7 @@ const ativos = w => { let n = 0; for (const c of w.corpos) if (c.tipo === 'pedac
 // Tira a lista de células de `e` e faz delas um corpo. b: corpo de onde saem, se `e` já era um pedaço.
 function soltar(w, e, b, L, autor, apoio) {
   const { nx, nz } = e, S = nx * nz, n = L.length, cheio = ativos(w), sobra = cheio >= MAX_ATIVOS;
-  if (n < 3 || sobra && n < 80 || cheio >= MAX_ATIVOS + 14) { quebrarLista(w, e, L, { autor, abala: false, vx: b ? b.vx * .7 : 0, vy: b ? b.vy * .4 : -1, vz: b ? b.vz * .7 : 0, fatos: 20, cacos: 4 }, b); return null; }
+  if (n < 3 || sobra && n < 80 || cheio >= MAX_ATIVOS + 10) { quebrarLista(w, e, L, { autor, abala: false, vx: b ? b.vx * .7 : 0, vy: b ? b.vy * .4 : -1, vz: b ? b.vz * .7 : 0, fatos: 20, cacos: 4 }, b); return null; }
   let a0 = nx, a1 = 0, b0 = 1e9, b1 = 0, d0 = nz, d1 = 0; for (const i of L) { const x = i % nx, y = i / S | 0, z = (i / nx | 0) % nz; if (x < a0) a0 = x; if (x > a1) a1 = x; if (y < b0) b0 = y; if (y > b1) b1 = y; if (z < d0) d0 = z; if (z > d1) d1 = z; }
   const X = a1 - a0 + 1, Y = b1 - b0 + 1, Z = d1 - d0 + 1, novo = criarEstrutura(w, { x: 0, y: 0, z: 0, nx: X, ny: Y, nz: Z, tipo: 'pedaco', solta: true, info: { de: e.info?.de ?? e.id } }); if (e.dano) novo.dano = new Uint8Array(X * Y * Z);
   for (const i of L) { const k = (((i / S | 0) - b0) * Z + ((i / nx | 0) % nz - d0)) * X + i % nx - a0; novo.mat[k] = e.mat[i]; if (e.dano) novo.dano[k] = e.dano[i]; }
@@ -167,18 +183,35 @@ function rachar(w, { b, E, x, y, z, autor }) {
   const abre = Math.min(2.5, Math.sqrt(porKg) * .15), cx = b.x, cy = b.y, cz = b.z; let k = 0; for (const g of L.slice(1)) { const c = k++ < 7 ? soltar(w, e, b, g, autor) : (quebrarLista(w, e, g, { autor, abala: false, fatos: 6, cacos: 1 }, b), null); if (c) { const u = c.x - cx, v = c.y - cy, t = c.z - cz, l = Math.hypot(u, v, t) || 1; c.vx += u / l * abre; c.vy += v / l * abre * .4; c.vz += t / l * abre; c.racha = w.t + .1; } }
   ajustar(w, e, b); fato(w, 'rachou', { x, y, z, m: b.m, E, corpo: b.id });
 }
+// Etapas de uma construção abalada: lembrar como ela era, soltar o que se desligou, pesar o que ficou. As grandes levam vários instantes.
+// Quanto cada etapa demora só depende do tamanho dela, nunca do que já estava pronto: assim refazer o tempo dá o mesmo resultado.
+function conferir(w) {
+  const A = w.abalados, fila = []; for (const id in A) { if (!w.est.has(+id)) delete A[id]; else if (w.tick - A[id].t >= ESPERA) fila.push(id); } if (!fila.length) return;
+  if (fila.length > 1) fila.sort((a, b) => A[a].t - A[b].t || a - b); let pesa = FATIA, liga = FOLEGO;
+  for (const id of fila) {
+    const v = A[id], e = w.est.get(+id); if (!v || !e) continue; const N = e.mat.length;
+    if (e.solta) { if (liga < FOLEGO && N > liga) continue; liga -= N + 2000; delete A[id]; conferirSolta(w, e, v.a); continue; }
+    if (v.p === 0) { if (pesa <= 0) continue; const n = Math.max(1, Math.min(pesa, N - v.y)); v.y += n; pesa -= n; projetar(e, v.y >= N ? Infinity : v.y); if (v.y >= N) { v.p = 1; v.y = 0; } continue; }
+    if (v.p === 1) {
+      if (!e.projeto) projetar(e); const perto = v.b && !e.projeto.noAr && ligadoPerto(e, v.b, (x, z) => rasoEm(w, e, x, z)), custo = perto ? 3000 : N; if (liga < FOLEGO && custo > liga) continue; liga -= custo; v.p = 2; v.b = [];
+      if (!perto) conferirLigacao(w, e, v.a); soltarProps(w, e, v.a); continue;
+    }
+    if (pesa <= 0) continue; const s = v.s, n = Math.max(1, Math.min(pesa, N)); pesa -= Math.min(n, s ? (s.y + 1) * e.nx * e.nz : N); if (!e.projeto) projetar(e);
+    if (v.s = conferirPeso(w, e, v.a, s, n)) continue;
+    if (v.n) A[id] = { t: w.tick, a: v.a, b: v.b, p: 1, y: 0, s: null, n: false }; else delete A[id];
+  }
+}
 // Uma vez por instante: racha o que bateu e confere o que foi abalado, até o orçamento.
 export function passoDesabar(w) {
-  if (impactos.length) { const L = impactos.splice(0).filter(i => !i.b.fim); L.sort((a, b) => b.E - a.E || (a.b.id < b.b.id ? -1 : 1)); let custo = 0; for (const i of L) { if (custo > 150000) break; const e = w.est.get(i.b.est); custo += 3000 + (e ? e.mat.length : 0); rachar(w, i); } }
-  const A = w.abalados; if (A) { let custo = 0; for (const id in A) { const v = A[id]; if (w.tick - v.t < ESPERA) continue; const e = w.est.get(+id); if (custo && custo + (e ? e.mat.length : 0) > ORCAMENTO) break; if (!e) { delete A[id]; continue; } custo += e.mat.length + 2000;
-    if (e.solta) { delete A[id]; conferirSolta(w, e, v.a); continue; }
-    // três instantes: lembrar como a construção era, soltar o que se desligou, pesar o que ficou
-    v.p = (v.p || 0) + 1; if (v.p === 1) { if (!e.projeto) projetar(e); } else if (v.p === 2) conferirLigacao(w, e, v.a); else { delete A[id]; if (!e.projeto) projetar(e); conferirPeso(w, e, v.a); } } }
+  if (impactos.length) { const L = impactos.splice(0).filter(i => !i.b.fim); L.sort((a, b) => b.E - a.E || (a.b.id < b.b.id ? -1 : 1)); let custo = 0; for (const i of L) { if (custo > 60000) break; const e = w.est.get(i.b.est); custo += 3000 + (e ? e.mat.length : 0); rachar(w, i); } }
+  conferir(w);
   if (w.tick % 30 === 0) limparEntulho(w);
 }
 // Entulho parado quase não custa, mas tem limite: some primeiro o pequeno, velho e longe de todo mundo.
 function limparEntulho(w) {
-  const L = w.corpos.filter(c => c.tipo === 'pedaco' && c.parado); let extra = L.length - MAX_ENTULHO; if (extra <= 0) return;
-  const nota = c => { let d = 1e9; for (const l of w.lutadores) if (!l.morto) d = Math.min(d, Math.hypot(l.x - c.x, l.z - c.z)); return Math.min(d, 120) + (w.t - c.nasceu) * .5 - Math.min(c.n, 400) * .2; };
-  for (const [, c] of L.map(c => [nota(c), c]).sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1))) { if (extra-- <= 0) break; fato(w, 'sumiu', { x: c.x, y: c.y, z: c.z, corpo: c.id }); tirarCorpo(w, c); }
+  const nota = c => { let d = 1e9; for (const l of w.lutadores) if (!l.morto) d = Math.min(d, Math.hypot(l.x - c.x, l.z - c.z)); return Math.min(d, 120) + (w.t - c.nasceu) * .5 - Math.min(c.n || 0, 400) * .2; };
+  for (const [tipo, max] of [['pedaco', MAX_ENTULHO], ['prop', MAX_PROPS]]) {
+    const T = w.corpos.filter(c => c.tipo === tipo); let extra = T.length - max; if (extra <= 0) continue;
+    for (const [, c] of T.filter(c => c.parado).map(c => [nota(c), c]).sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1))) { if (extra-- <= 0) break; fato(w, 'sumiu', { x: c.x, y: c.y, z: c.z, corpo: c.id }); tirarCorpo(w, c); }
+  }
 }

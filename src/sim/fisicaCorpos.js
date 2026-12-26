@@ -84,11 +84,11 @@ function moverRigido(w, b, h) {
   if (toque || b.toque) { const k = Math.max(0, 1 - 1.2 * h); b.wx *= k; b.wy *= k; b.wz *= k; b.tocou = true; } else b.tocou = false;
   dormir(b, w.t); b.toque = false;
 }
-// Dorme quem está encostado em algo e quase não saiu do lugar em 0,4 s. `anc`: onde estava quando a conta começou.
+// Dorme quem está encostado em algo e quase não saiu do lugar em 0,3 s. `anc`: onde estava quando a conta começou.
 function dormir(b, t) {
   const a = b.anc, tol = .07 + limitar((t - b.nasceu) * .02, 0, .2); if (!b.tocou || b.motor) { b.sono = 0; return; }
   if (!a || b.sono === 0 || Math.abs(b.x - a[0]) + Math.abs(b.y - a[1]) + Math.abs(b.z - a[2]) > tol || Math.abs(b.q[0] * a[3] + b.q[1] * a[4] + b.q[2] * a[5] + b.q[3] * a[6]) < 1 - .5 * tol * tol / (b.rb * b.rb)) { b.anc = [b.x, b.y, b.z, ...b.q]; b.sono = 1; return; }
-  if (++b.sono > 24) { b.parado = true; b.sono = 0; b.anc = null; b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0; }
+  if (++b.sono > 18) { b.parado = true; b.sono = 0; b.anc = null; b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0; }
 }
 // `motor`: { v: velocidade desejada (m/s), dir: rumo (rad) }. Só vale com as rodas no chão.
 function dirigir(b, h, noChao) {
@@ -108,29 +108,35 @@ function moverSolto(w, c, h) { // esfera livre: caco ou o que os poderes criarem
   if (!aqui()) { c.x = limitar(c.x, .2, w.lado - .2); c.z = limitar(c.z, .2, w.lado - .2); } if (c.q && !c.parado) rodar(c.q, c.wx, c.wy, c.wz, h);
   if (toque || c.toque) { const k = Math.max(0, 1 - 5 * h); c.vx *= k; c.vz *= k; c.wx *= k; c.wy *= k; c.wz *= k; if (c.vx * c.vx + c.vy * c.vy + c.vz * c.vz < .06) { if (++c.sono > 10) { c.parado = true; c.vx = c.vy = c.vz = c.wx = c.wy = c.wz = 0; } } else c.sono = 0; } c.toque = false;
 }
-// Um corpo parado ainda tem em que se apoiar?
+// Um corpo parado ainda tem em que se apoiar? Se nem ele nem o cenário em volta mudaram desde a última resposta, a resposta é a mesma.
+const firmes = new WeakMap();
 function apoiado(w, b) {
-  if (b.sobre) { const o = w.corpos.find(c => c.id === b.sobre); if (o && (o.parado || o.sono > 3)) return true; if (!o) b.sobre = null; }
-  juntarEsts(w, b.x, b.y, b.z, (b.rb || b.r) + .3);
-  if (!b.I) return b.y - b.r < alturaEm(w, b.x, b.z) + .12 || ests.some(e => esferaGrade(e, b.x - e.x, b.y - e.y, b.z - e.z, b.r + .1));
+  juntarEsts(w, b.x, b.y, b.z, (b.rb || b.r) + .3); let v = w.terreno.ver; for (const e of ests) v += e.ver; const f = firmes.get(b); if (f && f[0] === v && f[1] === b.x && f[2] === b.y && f[3] === b.z) return true;
+  const r = apoiadoAgora(w, b); if (r === 1) firmes.set(b, [v, b.x, b.y, b.z]); return !!r;
+}
+// 1: no cenário; 2: em outro corpo, que pode sair dali; 0: em nada.
+function apoiadoAgora(w, b) {
+  if (b.sobre) { const o = w.corpos.find(c => c.id === b.sobre); if (o && (o.parado || o.sono > 3)) return 2; b.sobre = null; }
+  if (!b.I) return +(b.y - b.r < alturaEm(w, b.x, b.z) + .12 || ests.some(e => esferaGrade(e, b.x - e.x, b.y - e.y, b.z - e.z, b.r + .1)));
   matriz(b.q, RA); const P = b.pts; let ok = 0, dx = 0, dz = 0;
   for (let k = 0; k < P.length; k += 3) { const rx = RA[0] * P[k] + RA[1] * P[k + 1] + RA[2] * P[k + 2], rz = RA[6] * P[k] + RA[7] * P[k + 1] + RA[8] * P[k + 2], x = b.x + rx, y = b.y + RA[3] * P[k] + RA[4] * P[k + 1] + RA[5] * P[k + 2], z = b.z + rz; if (y < alturaEm(w, x, z) + .12 || ests.some(e => esferaGrade(e, x - e.x, y - e.y, z - e.z, .12))) { ok++; dx |= rx < 0 ? 1 : 2; dz |= rz < 0 ? 1 : 2; } }
-  if (ok >= 2 || ok && dx === 3 && dz === 3) return true; if (b.tipo !== 'pedaco') return false;
+  if (ok >= 2 || ok && dx === 3 && dz === 3) return 1; if (b.tipo !== 'pedaco') return 0;
   const A = caixaDe(b); // no meio de um monte, um segura o outro
-  for (const o of w.corpos) { if (o === b || !o.I || !(o.parado || o.sono > 3) || Math.abs(o.x - b.x) > o.rb + b.rb || Math.abs(o.z - b.z) > o.rb + b.rb) continue; const B = caixaDe(o); if (B[1] < A[1] + .3 && B[4] > A[1] - .1 && B[0] < A[3] && B[3] > A[0] && B[2] < A[5] && B[5] > A[2]) return true; }
-  return false;
+  for (const o of w.corpos) { if (o === b || !o.I || !(o.parado || o.sono > 3) || Math.abs(o.x - b.x) > o.rb + b.rb || Math.abs(o.z - b.z) > o.rb + b.rb) continue; const B = caixaDe(o); if (B[1] < A[1] + .3 && B[4] > A[1] - .1 && B[0] < A[3] && B[3] > A[0] && B[2] < A[5] && B[5] > A[2]) return 2; }
+  return 0;
 }
 export function moverCorpos(w, dt) {
-  const temForca = leis.forca.length > 0; caixas = new Map();
+  const temForca = leis.forca.length > 0; caixas.clear();
   for (const b of w.corpos.slice()) {
     if (b.fim) continue; const h0 = dt * b.ritmo; if (!h0) continue;
     if (b.vida !== undefined && (b.vida -= h0) <= 0) { tirarCorpo(w, b); continue; }
     if (b.parado) {
-      if (temForca) { const a = { x: 0, y: 0, z: 0 }; for (const f of leis.forca) f(w, b, a); if (a.x * a.x + a.y * a.y + a.z * a.z > 9) acordar(b); }
+      const vez = w.tick + (b.fase || 0); if (temForca && vez % 4 === 0) { // dormindo, só confere de vez em quando se algo o puxa
+        const a = { x: 0, y: 0, z: 0 }; for (const f of leis.forca) f(w, b, a); if (a.x * a.x + a.y * a.y + a.z * a.z > 9) acordar(b); }
       if (b.parado && (b.motor || b.vx || b.vy || b.vz || b.wx || b.wy || b.wz)) acordar(b); // alguém mexeu na velocidade direto
-      if (b.parado && (w.tick + (b.fase || 0)) % 16 === 0 && !noLugar(w, b, () => apoiado(w, b))) acordar(b); if (b.parado) continue;
+      if (b.parado && vez % 16 === 0 && !(b.camada ? noLugar(w, b, () => apoiado(w, b)) : apoiado(w, b))) acordar(b); if (b.parado) continue;
     }
-    const n = limitar(Math.ceil(b.ritmo - .01), 1, 10); for (let i = 0; i < n && !b.fim && !b.parado; i++) noLugar(w, b, () => b.I ? moverRigido(w, b, h0 / n) : moverSolto(w, b, h0 / n));
+    const n = limitar(Math.ceil(b.ritmo - .01), 1, 10); const anda = b.I ? moverRigido : moverSolto; for (let i = 0; i < n && !b.fim && !b.parado; i++) if (b.camada) noLugar(w, b, () => anda(w, b, h0 / n)); else anda(w, b, h0 / n);
     if (b.tipo === 'carro' && !b.queimado) { if (b.casco > TANQUE && !(b.pavio > 0)) b.pavio = .05 + b.casco % 7 * .05; if (b.pavio > 0 && (b.pavio -= h0) <= 0) { b.queimado = true; b.casco = 0; b.motor = null; b.freio = true; explodir(w, b.x, b.y, b.z, 6e5, { autor: b.autor, tipo: 'explosao', camada: b.camada || 0 }); b.vy += 4; } }
   }
 }
@@ -168,7 +174,8 @@ export function chocar(w, a, b, nx, ny, nz, pen, x, y, z, Ra, Rb) {
     }
   }
   const fixoA = a.parado || a.ritmo === 0, fixoB = b.parado || b.ritmo === 0, p = Math.max(0, pen - .01) * (a.I && b.I ? .35 : .8); if (p > 0 && !(fixoA && fixoB)) { const k = fixoA ? 0 : fixoB ? 1 : la && !lb && b.m > 200 ? 1 : lb && !la && a.m > 200 ? 0 : b.m / (a.m + b.m); a.x += nx * p * k; a.y += ny * p * k; a.z += nz * p * k; b.x -= nx * p * (1 - k); b.y -= ny * p * (1 - k); b.z -= nz * p * (1 - k); }
-  if (vn > -1 && vn < 1) a.toque = b.toque = true; // encostado, não só esbarrado if (b.I && a.I) { if (ny > .3) a.sobre = b.id; if (ny < -.3) b.sobre = a.id; } else if (!la && !lb) { if (ny > .3) a.sobre = b.id; if (ny < -.3) b.sobre = a.id; }
+  if (vn > -1 && vn < 1) a.toque = b.toque = true; // encostado, não só esbarrado
+  if (b.I && a.I) { if (ny > .3) a.sobre = b.id; if (ny < -.3) b.sobre = a.id; } else if (!la && !lb) { if (ny > .3) a.sobre = b.id; if (ny < -.3) b.sobre = a.id; }
   if (la && ny > .45) pisar(a, b, bx, by, bz, pb); if (lb && ny < -.45) pisar(b, a, ax, ay, az, pa);
   if (la && ny < -.6 && a.chao || lb && ny > .6 && b.chao) { const f = la ? a : b, o = la ? b : a, dx = f.x - o.x, dz = f.z - o.z, d = Math.hypot(dx, dz) || 1; f.x += dx / d * .06; f.z += dz / d * .06; } // preso embaixo: escorrega para fora
   return true;
@@ -206,23 +213,25 @@ function rigidoRigido(w, a, b) {
     }
   }
 }
-const ordens = new WeakMap();
+const ordens = new WeakMap(); let ini = new Float64Array(0), raioDe = ini, mexe = new Uint8Array(0), prox = new Uint16Array(0); // rascunho, refeito a cada instante
 // Cruza todos os pares próximos, em ordem de x para não testar todos com todos.
 export function chocarTodos(w, dt) {
-  caixas = new Map();
-  const par = w.tick & 1, L = []; for (const l of w.lutadores) if (!l.morto) L.push(l); for (const c of w.corpos) L.push(c); const n = L.length, ini = new Float64Array(n), ord = new Uint16Array(n), raioDe = new Float64Array(n), mexe = new Uint8Array(n);
+  caixas.clear();
+  const par = w.tick & 1, L = []; for (const l of w.lutadores) if (!l.morto) L.push(l); for (const c of w.corpos) L.push(c); const n = L.length; if (ini.length < n) { ini = new Float64Array(n * 2); raioDe = new Float64Array(n * 2); mexe = new Uint8Array(n * 2); prox = new Uint16Array(n * 2 + 1); } const ord = new Uint16Array(n);
   for (let i = 0; i < n; i++) { const o = L[i], v = (Math.abs(o.vx) + Math.abs(o.vz)) * dt * (o.ritmo || 0); raioDe[i] = (o.rb || o.r) + Math.min(v, 6); ini[i] = o.x - raioDe[i]; ord[i] = i; mexe[i] = o.parado || o.ritmo === 0 ? 0 : 1; }
   // parte da ordem do instante anterior, que quase não muda; o resultado é sempre a mesma ordem única
   const velha = ordens.get(w); if (velha?.length === n) ord.set(velha); for (let i = 1; i < n; i++) { const p = ord[i], v = ini[p]; let k = i - 1; while (k >= 0 && (ini[ord[k]] > v || ini[ord[k]] === v && ord[k] > p)) { ord[k + 1] = ord[k]; k--; } ord[k + 1] = p; } ordens.set(w, ord);
+  prox[n] = n; for (let i = n - 1; i >= 0; i--) prox[i] = mexe[ord[i]] ? i : prox[i + 1]; // o próximo da fila que não está parado
   for (let i = 0; i < n; i++) {
-    const p = ord[i], a = L[p], fim = a.x + raioDe[p]; if (a.fim) continue;
-    for (let k = i + 1; k < n; k++) {
-      const q = ord[k]; if (ini[q] > fim) break; if (!mexe[p] && !mexe[q]) continue; const b = L[q], R = raioDe[p] + raioDe[q]; if (Math.abs(a.z - b.z) > R || Math.abs(a.y - b.y) > R + 2 || b.fim || a.morto || b.morto) continue;
+    const p = ord[i], a = L[p], fim = a.x + raioDe[p], todos = mexe[p]; if (a.fim) continue;
+    for (let k = todos ? i + 1 : prox[i + 1]; k < n; k = todos ? k + 1 : prox[k + 1]) { // dois parados não se cruzam
+      const q = ord[k]; if (ini[q] > fim) break; const b = L[q], R = raioDe[p] + raioDe[q]; if (Math.abs(a.z - b.z) > R || Math.abs(a.y - b.y) > R + 2 || b.fim || a.morto || b.morto) continue;
       if (a.tipo === 'caco' ? !b.I ? b.tipo === 'caco' : (p & 1) !== par : b.tipo === 'caco' && a.I && (q & 1) !== par) continue; if (!mesmaCamada(a, b) || a.semChoque || b.semChoque) continue; // caco é leve: contra corpo grande, um instante sim, outro não
-      noLugar(w, a, () => { if (a.I && b.I) rigidoRigido(w, a, b); else if (a.I) esferaCorpo(w, b, a, dt); else if (b.I) esferaCorpo(w, a, b, dt); else esferas(w, a, b, dt); });
+      if (a.camada) noLugar(w, a, () => cruzar(w, a, b, dt)); else cruzar(w, a, b, dt);
     }
   }
 }
+function cruzar(w, a, b, dt) { if (a.I && b.I) rigidoRigido(w, a, b); else if (a.I) esferaCorpo(w, b, a, dt); else if (b.I) esferaCorpo(w, a, b, dt); else esferas(w, a, b, dt); }
 function esferas(w, a, b, dt) {
   const R = a.r + b.r, dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z, d = Math.hypot(dx, dy, dz); if (d < R) { if (d < 1e-6) chocar(w, a, b, 1, 0, 0, R, a.x, a.y, a.z); else chocar(w, a, b, dx / d, dy / d, dz / d, R - d, b.x + dx / d * b.r, b.y + dy / d * b.r, b.z + dz / d * b.r); return; }
   // passou por dentro no meio do instante?

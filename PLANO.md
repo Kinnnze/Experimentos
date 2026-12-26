@@ -53,6 +53,7 @@ Ler `src/sim/base.js`, `materiais.js`, `leis.js`, `mundo.js`, `voxel.js` antes d
 - `camada` (dimensão) por entidade, `distReal(w,a,b)` para tudo que se espalha ou atrai (explosão, campo, alcance de golpe), `sabe(w,l,assunto,alvo)` antes de a IA usar uma informação.
 - `l.giro3 = { x,y,z }` (rad/s) é a rotação do corpo, com energia ½·I·ω², I = 0,4·m·r². Tiros e corpos podem trazer `wx,wy,wz`, e o contato transfere giro. `d.origem` em `ferir` diz de onde veio o golpe; `tiro.origem` idem.
 - Histórico: 8 s de fotos (`fotoDe`, `restaurar`) e diário do cenário. `imaginar(w, s, ver)` roda o futuro e desfaz. Depois de `restaurar`, referências antigas a lutadores não valem: buscar por id.
+- Fotos são só de leitura e dividem entre si o que não mudou. As de `w.fotos` são leves: `l.ia` vem null (quem volta por elas guarda a memória de agora); quem precisa da memória antiga guarda a própria com `fotografar(w)`.
 - Eventos em `w.eventos`: `{t, x, y, z, ...}`, a ligação entre simulação, som, efeitos e IA. Já existem: dano, morreu, quebrou, explosao. Quem criar um novo anota na tabela no fim deste arquivo.
 - Corpos (`w.corpos`): `{ id, tipo:'carro'|'pedaco'|'caco'|'prop'|..., x,y,z, vx,vy,vz, r, m, q:[x,y,z,w], wx,wy,wz, quica, parado, est? }`.
 - Tiros (`w.tiros`): `{ id, tipo, dono, x,y,z, vx,vy,vz, r, m, vida, leve, deStand? }`.

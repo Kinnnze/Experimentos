@@ -53,20 +53,25 @@ export function perto(w, x, z, r, f) { // estruturas fixas que podem tocar o cí
     }
   }
 }
-// `w.abalados`: estruturas que perderam bloquinhos e ainda não foram conferidas { id: { t: tick, a: autor } }. Dado puro, vai nas fotos.
-export function abalar(w, e, autor) { const A = w.abalados ||= {}, v = A[e.id]; if (!v) A[e.id] = { t: w.tick, a: autor }; else if (autor !== undefined) v.a = autor; }
+// `w.abalados`: estruturas que perderam bloquinhos e ainda não foram conferidas { id: { t: tick, a: autor, b, p, y, s, n } }. Dado puro, vai nas fotos.
+// `caixa` [x0,y0,z0,x1,y1,z1]: onde sumiram bloquinhos, em células; sem ela a ligação é conferida inteira. p, y, s: até onde a conferência já andou (desabar.js). n: mudou no meio, confere de novo.
+export function abalar(w, e, autor, caixa = null) {
+  const A = w.abalados ||= {}, v = A[e.id]; if (!v) { A[e.id] = { t: w.tick, a: autor, b: caixa, p: 0, y: 0, s: null, n: false }; return; } if (autor !== undefined) v.a = autor; if (v.p > 1) v.n = true;
+  if (!v.b || !caixa) v.b = null; else if (!v.b.length) v.b = caixa; else if (caixa.some((c, k) => k < 3 ? c < v.b[k] : c > v.b[k])) v.b = v.b.map((c, k) => k < 3 ? Math.min(c, caixa[k]) : Math.max(c, caixa[k]));
+}
+const caixaDas = (e, L) => { const { nx, nz } = e, S = nx * nz, c = [nx, e.ny, nz, 0, 0, 0]; for (const i of L) { const x = i % nx, y = i / S | 0, z = (i / nx | 0) % nz; if (x < c[0]) c[0] = x; if (x > c[3]) c[3] = x; if (y < c[1]) c[1] = y; if (y > c[4]) c[4] = y; if (z < c[2]) c[2] = z; if (z > c[5]) c[5] = z; } return c; };
 // Na primeira mudança guarda como a construção era: é dali que sai a carga que ela foi feita para aguentar.
 const primeira = e => { if (!e.solta && !e.orig && !e.projeto) e.orig = e.mat.slice(); };
 export function mexerBloco(w, e, i, mat, dano = 0, autor) {
   primeira(e); w.diario.push([0, e.id, i, e.mat[i], e.dano ? e.dano[i] : 0]);
-  if (dano && !e.dano) e.dano = new Uint8Array(e.mat.length); if (!mat && e.mat[i]) abalar(w, e, autor);
+  if (dano && !e.dano) e.dano = new Uint8Array(e.mat.length); if (!mat && e.mat[i]) abalar(w, e, autor, e.solta ? null : caixaDas(e, [i]));
   e.mat[i] = mat; if (e.dano) e.dano[i] = dano; e.ver++;
 }
 // Tira muitos bloquinhos de uma vez (lista de índices), com um único registro no diário.
 export function tirarBlocos(w, e, lista, autor, abala = true) {
   if (!lista.length) return; primeira(e); const L = Int32Array.from(lista), v = new Uint8Array(L.length), d = e.dano ? new Uint8Array(L.length) : null;
   for (let k = 0; k < L.length; k++) { v[k] = e.mat[L[k]]; e.mat[L[k]] = 0; if (d) { d[k] = e.dano[L[k]]; e.dano[L[k]] = 0; } }
-  w.diario.push([6, e.id, L, v, d]); e.ver++; if (abala) abalar(w, e, autor);
+  w.diario.push([6, e.id, L, v, d]); e.ver++; const v0 = w.abalados?.[e.id]; if (abala || v0 && v0.p < 2) abalar(w, e, autor, e.solta ? null : caixaDas(e, L));
 }
 export function mexerProp(w, i, vivo) { w.diario.push([3, 0, i, w.props[i].vivo, 0]); w.props[i].vivo = vivo; w.propsVer = (w.propsVer || 0) + 1; }
 export function desfazerAte(w, marca) {
@@ -88,9 +93,10 @@ export const marcaAgora = w => (w.diarioBase || 0) + w.diario.length;
 export function esquecerDiario(w, marca) { const n = marca - (w.diarioBase || 0); if (n < 20000) return; w.diario = w.diario.slice(n); w.diarioBase = marca; }
 const blocoEm = (e, x, y, z) => { const i = Math.floor((x - e.x) / VOX), j = Math.floor((y - e.y) / VOX), k = Math.floor((z - e.z) / VOX); return i >= 0 && j >= 0 && k >= 0 && i < e.nx && j < e.ny && k < e.nz ? e.mat[(j * e.nz + k) * e.nx + i] : 0; };
 // Material sólido num ponto (0 = livre). Não considera o chão nem pedaços soltos.
+let ultG = null, ultK = NaN, ultL = null; // a última célula consultada: quem pergunta costuma perguntar de novo ali. As listas nunca são trocadas, só mexidas por dentro
 export function solidoEm(w, x, y, z) {
   if (AQUI) return 0;
-  const l = w.grade.get(Math.floor(z / PEDACO) * 4096 + Math.floor(x / PEDACO)); if (!l) return 0;
+  const c = Math.floor(z / PEDACO) * 4096 + Math.floor(x / PEDACO); if (c !== ultK || w.grade !== ultG) { const a = w.grade.get(c); if (!a) return 0; ultG = w.grade; ultK = c; ultL = a; } const l = ultL;
   for (let k = 0; k < l.length; k++) {
     const e = l[k], u = (x - e.x) / VOX; if (!(u >= 0 && u < e.nx)) continue; const t = (z - e.z) / VOX; if (!(t >= 0 && t < e.nz)) continue; const v = (y - e.y) / VOX; if (!(v >= 0 && v < e.ny)) continue;
     const m = e.mat[((v | 0) * e.nz + (t | 0)) * e.nx + (u | 0)]; if (m) return m;

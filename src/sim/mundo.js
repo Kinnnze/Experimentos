@@ -46,15 +46,21 @@ export const vivos = w => w.lutadores.filter(l => !l.morto);
 export const porId = (w, id) => w.lutadores.find(l => l.id === id) || w.corpos.find(c => c.id === id);
 
 // ---------- histórico ----------
+const REUSA = { corpos: 1, itens: 1, camadas: 1 }; // listas longas em que quase nada muda. O resto muda sempre: comparar custaria mais que copiar
 // Uma foto é só de leitura: o que não mudou desde a anterior é o mesmo objeto nas duas. Para voltar a ela, `restaurar` copia.
-export function fotografar(w) { const f = {}, v = w.fotos[w.fotos.length - 1]; for (const k of PUROS) f[k] = v ? clonarSobre(w[k], v[k]) : clonar(w[k]); f.marca = marcaAgora(w); return f; }
+// `leve`: sem a memória dos bots (l.ia = null), que é o que mais pesa. As do histórico são assim: quem volta por elas guarda a memória de agora.
+export function fotografar(w, leve = false) {
+  const f = {}, v = w.fotos[w.fotos.length - 1], ias = leve ? w.lutadores.map(l => l.ia) : null; if (leve) for (const l of w.lutadores) l.ia = null;
+  for (const k of PUROS) f[k] = v && REUSA[k] ? clonarSobre(w[k], v[k]) : clonar(w[k]); if (leve) w.lutadores.forEach((l, i) => { l.ia = ias[i]; });
+  f.leve = leve; f.marca = marcaAgora(w); return f;
+}
 // Volta o mundo inteiro a uma foto. O que as pessoas lembram e o que está fora do tempo é decisão de quem chama.
-export function restaurar(w, f) { desfazerAte(w, f.marca); for (const k of PUROS) w[k] = clonar(f[k]); w.eventos = []; w.linha++; if (w.fotos.length && w.fotos[w.fotos.length - 1].tick > f.tick) w.fotos = w.fotos.filter(q => q.tick <= f.tick); } // fotos do futuro desfeito não valem mais
+export function restaurar(w, f) { desfazerAte(w, f.marca); for (const k of PUROS) w[k] = clonar(f[k]); for (const l of w.lutadores) l.ia ||= {}; w.eventos = []; w.linha++; if (w.fotos.length && w.fotos[w.fotos.length - 1].tick > f.tick) w.fotos = w.fotos.filter(q => q.tick <= f.tick); } // fotos do futuro desfeito não valem mais
 // Volta de verdade (não é imaginação): também esquece as fotos e âncoras de um futuro que deixou de existir.
 // lembra(l) => true: a pessoa guarda a memória (l.ia) e os comandos de agora; só o corpo dela volta.
 export function voltarPara(w, f, lembra = () => true) {
   const antes = new Map(w.lutadores.map(l => [l.id, l])); restaurar(w, f);
-  for (const l of w.lutadores) { const a = antes.get(l.id); if (!a) continue; l.cmd = a.cmd; l.antes = a.antes; if (lembra(a)) l.ia = a.ia; }
+  for (const l of w.lutadores) { const a = antes.get(l.id); if (!a) continue; l.cmd = a.cmd; l.antes = a.antes; if (f.leve || lembra(a)) l.ia = a.ia; }
   w.fotos = w.fotos.filter(q => q.tick < f.tick); w.fotos.push(f); for (const k in w.ancoras) if (w.ancoras[k].foto.tick > f.tick) delete w.ancoras[k];
 }
 // Um poder pede a volta e ela acontece no fim do instante, quando ninguém mais segura referência a um lutador.
@@ -63,7 +69,7 @@ export function pedirVolta(w, pedido) { if (w.simulando) { w.fimDoSonho = true; 
 const PASSO_FOTO = 6;
 function guardar(w) {
   if (w.simulando || w.tick % PASSO_FOTO) return;
-  w.fotos.push(fotografar(w));
+  w.fotos.push(fotografar(w, true));
   while (w.fotos.length > w.historico * 60 / PASSO_FOTO) w.fotos.shift();
   let m = w.fotos[0].marca; for (const k in w.ancoras) m = Math.min(m, w.ancoras[k].foto.marca); // `w.ancoras`: { id: { foto } }, fotos que um poder guardou por mais tempo
   esquecerDiario(w, m); // uma foto mais velha que `w.historico` não pode mais ser usada

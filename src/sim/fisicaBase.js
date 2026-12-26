@@ -72,7 +72,7 @@ export const TANQUE = 45000; // J que um carro aguenta antes de o tanque explodi
 export function criarCarro(w, { x, z, y, giro = 0, m = 900, h = [0.9, 0.7, 2.1], ...o }) {
   return criarCaixa(w, { tipo: 'carro', x, y: y ?? h[1], z, giro, m, h, quica: 0.2, casco: 0, freio: true, ...o });
 }
-const LIMITE_CACOS = 150;
+const LIMITE_CACOS = 70;
 export function criarCaco(w, x, y, z, mat, vx, vy, vz, autor, massa) {
   let n = 0, velho = null; for (const c of w.corpos) if (c.tipo === 'caco') { n++; if (c.parado && !velho) velho = c; }
   if (n >= LIMITE_CACOS) { if (!velho) return null; tirarCorpo(w, velho); }

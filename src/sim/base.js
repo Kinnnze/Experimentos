@@ -23,24 +23,20 @@ export function clonar(o) {
 }
 // Cópia que reaproveita uma cópia anterior: todo galho que não mudou desde `v` volta sendo o próprio `v`, sem gastar memória.
 // `v` nunca é alterado. Só vale para guardar: quem recebe também não pode mexer no resultado (clone antes de usar).
-const mesmo = (a, b) => a === b && (a !== 0 || 1 / a === 1 / b);
+const mesmo = (a, b) => a === b ? a !== 0 || 1 / a === 1 / b : a !== a && b !== b;
 export function clonarSobre(o, v) {
-  if (o === null || typeof o !== 'object' || Object.isFrozen(o)) return o; if (v === null || typeof v !== 'object') return clonar(o);
+  if (o === null || typeof o !== 'object' || o === v) return o; if (v === null || typeof v !== 'object') return clonar(o);
   if (Array.isArray(o)) {
-    if (!Array.isArray(v)) return clonar(o); const n = o.length, nv = v.length, r = new Array(n); let igual = n === nv, j = 0;
+    if (!Array.isArray(v)) return clonar(o); const n = o.length, nv = v.length; let r = n === nv ? null : new Array(n), j = 0;
     for (let i = 0; i < n; i++) {
-      const a = o[i]; if (a === null || typeof a !== 'object') { r[i] = a; if (igual && !mesmo(a, v[i])) igual = false; continue; }
-      let b = v[i]; // listas de coisas com id: acha a mesma coisa, mesmo que outras tenham saído do meio
-      if (a.id !== undefined) { let k = j; while (k < nv && v[k]?.id !== a.id) k++; if (k < nv) { b = v[k]; j = k + 1; } else b = null; }
-      const c = r[i] = clonarSobre(a, b); if (igual && c !== v[i]) igual = false;
+      const a = o[i]; let c = a;
+      if (a !== null && typeof a === 'object') { let b = i < nv ? v[i] : null; if (a.id !== undefined) { let k = j; while (k < nv && v[k]?.id !== a.id) k++; if (k < nv) { b = v[k]; j = k + 1; } else b = null; if (a.parado === false) b = null; } c = clonarSobre(a, b); } // listas de coisas com id: acha a mesma coisa, mesmo que outras tenham saído do meio. Corpo acordado mudou com certeza
+      if (r === null) { if (mesmo(c, v[i])) continue; r = new Array(n); for (let q = 0; q < i; q++) r[q] = v[q]; } r[i] = c;
     }
-    return igual ? v : r;
+    return r === null ? Object.isFrozen(o) ? o : v : r;
   }
-  if (Array.isArray(v)) return clonar(o); const K = Object.keys(o), V = Object.keys(v), n = K.length; let r = n === V.length ? null : { ...o }; // a ordem das chaves também conta
-  for (let i = 0; i < n; i++) {
-    const k = K[i], a = o[k], b = v[k], c = a !== null && typeof a === 'object' ? clonarSobre(a, b) : a;
-    if (r === null && (k !== V[i] || !mesmo(c, b))) { r = { ...o }; for (let q = 0; q < i; q++) { const x = v[K[q]]; if (x !== null && typeof x === 'object') r[K[q]] = x; } }
-    if (r !== null && c !== a) r[k] = c;
-  }
-  return r === null ? v : r;
+  if (Array.isArray(v)) return clonar(o);
+  let n = 0, r = null; for (const k in o) { const a = o[k]; if (a !== null && typeof a === 'object' ? clonarSobre(a, v[k]) !== v[k] : !mesmo(a, v[k])) { n = -1; break; } n++; }
+  if (n >= 0) { const K = Object.keys(o), V = Object.keys(v); if (n === V.length) { let i = 0; while (i < n && K[i] === V[i]) i++; if (i === n) return v; } } // a ordem das chaves também conta
+  if (Object.isFrozen(o)) return o; r = { ...o }; for (const k in r) { const a = r[k]; if (a !== null && typeof a === 'object') r[k] = clonarSobre(a, v[k]); } return r;
 }
