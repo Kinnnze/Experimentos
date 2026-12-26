@@ -41,7 +41,7 @@ function criarMundo(W, H) {
       id: 'bola' + i, cor: cores[i % 7], r: 13 + (i % 3) * 4, base: v, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
       x: W * (0.18 + 0.107 * (i % 7)), y: H * (i % 2 ? 0.24 : 0.76),
     };
-    if (grande) [b.x, b.y] = lugarLivre(w);
+    if (grande) { [b.x, b.y] = lugarLivre(w); b.z = 60 + i * 20; }
     w.bolas.push(b);
   }
   for (let i = 0; i < (grande ? 14 : 3); i++) {
@@ -64,7 +64,7 @@ const stands = w => [...IDS.map(i => w[i]).filter(s => semEu(s) && !(s.morto > 0
 const gente = w => w.pessoas.filter(p => !(p.morto > 0));
 const veiculos = w => w.carrinho.fora ? w.carros : [w.carrinho, ...w.carros];
 const moveis = w => [...stands(w), w.carrinho, ...w.carros, ...w.bolas, ...gente(w), ...w.tiros];
-const fato = (w, tipo, o, forca = 1, n, quem, por) => { if (w.fatos.length < 40) w.fatos.push({ tipo, x: Math.round(o.x), y: Math.round(o.y), forca, n, quem, por }); };
+const fato = (w, tipo, o, forca = 1, n, quem, por) => { if (w.fatos.length < 40) w.fatos.push({ tipo, x: Math.round(o.x), y: Math.round(o.y), z: Math.round(o.z || 0), forca, n, quem, por }); };
 function lugarLivre(w) {
   let x = w.W / 2, y = w.H / 2 + 200;
   for (let i = 0; i < 8; i++) { x = 100 + sorteio(w) * (w.W - 200); y = 100 + sorteio(w) * (w.H - 200); if (![[-22, -22], [22, -22], [-22, 22], [22, 22]].some(([a, b]) => temPredio(w, x + a, y + b))) break; }
@@ -120,6 +120,7 @@ function dentroDoMapa(w, o, quica) {
 
 // Tira `o` de dentro de `b`; devolve a direção do contato, ou null.
 function separar(o, b) {
+  if (o.z > ALTO[b.tipo]) return null; // passou por cima
   let dx = o.x - b.x, dy = o.y - b.y;
   const soma = o.r + b.r;
   if (dx >= soma || dx <= -soma || dy >= soma || dy <= -soma) return null; // longe: nem calcula a raiz
@@ -141,14 +142,18 @@ function rebater(o, n, bvx = 0, bvy = 0) {
 const METRO = 100;
 // Choque elástico: J = 2·v_rel / (1/m1 + 1/m2). Conserva momento e energia.
 
-function mover(o, dir, dt, W, H) {
+function mover(w, o, dir, dt) {
+  const { W, H } = w, z0 = o.z || 0;
   querer(o, dir, dt);
+  if (dir.pulo && !o.ar) { o.vz = PULO; o.ar = true; }
+  pesar(o, dt); o.z = z0 + o.vz * dt; pousar({ ...w, fatos: [] }, o, z0, dt);
   o.x = limitar(o.x + o.vx * dt, o.r, W - o.r);
   o.y = limitar(o.y + o.vy * dt, o.r, H - o.r);
 }
-// Os pés no chão: a velocidade tende à que se quer. Atordoado, só o atrito age.
+// Os pés no chão: a velocidade tende à que se quer. No ar quase não dá para mudar de rumo.
+// Atordoado, só o atrito age.
 function querer(o, dir, dt) {
-  const k = 1 - Math.exp(-(o.tonto > 0 ? 3 : 12) * dt), v = o.tonto > 0 ? 0 : o.pelo !== undefined ? 200 : 235;
+  const k = 1 - Math.exp(-(o.tonto > 0 ? o.ar ? 0.15 : 3 : o.ar ? 2.5 : 12) * dt), v = o.tonto > 0 ? 0 : o.pelo !== undefined ? 200 : 235;
   o.vx += (dir.x * v - o.vx) * k;
   o.vy += (dir.y * v - o.vy) * k;
 }
@@ -165,15 +170,39 @@ function quebrarCelula(w, i, E, vx = 0, vy = 0, quieto) {
   w.celulas[i] = Math.max(0, Math.round((w.celulas[i] - E) * 10) / 10);
   if (w.celulas[i] > 0) { if (E > 15 && !quieto) fato(w, 'baque', centroDe(w, i), 0.5); return false; }
   const o = centroDe(w, i);
-  soltarCacos(w, o, 5, vx, vy, plantaDe(w.W, w.H).celulas[i].predio);
+  soltarCacos(w, o, 4, vx, vy, plantaDe(w.W, w.H).celulas[i].predio);
   fato(w, 'quebra', o);
+  abalar(w, i);
   return true;
 }
-const centroDe = (w, i) => { const c = plantaDe(w.W, w.H).celulas[i]; return { x: c.x + LOTE / 2, y: c.y + LOTE / 2 }; };
+const abalar = (w, i) => { const p = plantaDe(w.W, w.H).celulas[i].predio; if (!(w.abalo ||= []).includes(p)) w.abalo.push(p); };
+// O bloco se solta inteiro e vira um corpo como outro qualquer.
+function soltarBloco(w, i, vx = 0, vy = 0, vz = 0) {
+  if (!(w.celulas[i] > 0)) return;
+  const o = centroDe(w, i), c = plantaDe(w.W, w.H).celulas[i];
+  w.celulas[i] = 0; abalar(w, i);
+  if (w.cacos.length > 85) return soltarCacos(w, o, 3, vx, vy, c.predio);
+  w.cacos.push({ id: 'bloco' + w.proximoId++, bloco: true, x: o.x, y: o.y, z: c.z + 4, vx, vy, vz, ar: true, r: 34, m: 10, vida: 14, cor: c.predio });
+}
+// Cada bloco precisa de um caminho até o chão. Ele se segura no vizinho, mas só a um passo de
+// uma coluna inteira. O resto desaba.
+function desabar(w) {
+  const P = plantaDe(w.W, w.H);
+  for (const p of w.abalo) {
+    const l = (P.predios[p] || []).filter(i => w.celulas[i] > 0), falta = new Map(l.map(i => [i, P.celulas[i].k ? 9 : 0]));
+    for (let mudou = true; mudou;) {
+      mudou = false;
+      for (const i of l) { const c = P.celulas[i], v = Math.min(falta.get(i), c.k ? falta.get(i - 1) ?? 9 : 0, ...c.lados.map(q => (falta.get(q) ?? 9) + 1)); if (v < falta.get(i)) { falta.set(i, v); mudou = true; } }
+    }
+    for (const i of l) if (falta.get(i) > 1) soltarBloco(w, i, sorteio(w) * 60 - 30, sorteio(w) * 60 - 30);
+  }
+  w.abalo = [];
+}
+const centroDe = (w, i) => { const c = plantaDe(w.W, w.H).celulas[i]; return { x: c.x + LOTE / 2, y: c.y + LOTE / 2, z: c.z + ANDAR / 2 }; };
 function soltarCacos(w, o, n, vx, vy, cor) {
-  for (let i = 0; i < n && w.cacos.length < 60; i++) {
+  for (let i = 0; i < n && w.cacos.length < 90; i++) {
     const a = sorteio(w) * 6.28, v = 80 + sorteio(w) * 190;
-    w.cacos.push({ x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v + limitar(vx * 0.3, -300, 300), vy: Math.sin(a) * v + limitar(vy * 0.3, -300, 300), r: 7 + sorteio(w) * 9, vida: 5 + sorteio(w) * 4, cor });
+    w.cacos.push({ x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, z: (o.z || 0) + sorteio(w) * 30, vz: 120 + sorteio(w) * 220, ar: true, vx: Math.cos(a) * v * 0.7 + limitar(vx * 0.3, -300, 300), vy: Math.sin(a) * v + limitar(vy * 0.3, -300, 300), r: 7 + sorteio(w) * 9, vida: 5 + sorteio(w) * 4, cor });
   }
 }
 function quebrarFixo(w, f, vx = 0, vy = 0) {
@@ -186,23 +215,26 @@ function baterCidade(w, o, volta = 0) {
   if (!w.celulas.length || !(Math.abs(o.x) < 1e6 && Math.abs(o.y) < 1e6)) return;
   const P = plantaDe(w.W, w.H), a = Math.floor((o.x - o.r) / LOTE), b = Math.floor((o.x + o.r) / LOTE), c = Math.floor((o.y - o.r) / LOTE), d = Math.floor((o.y + o.r) / LOTE);
   for (let ty = Math.max(0, c); ty <= Math.min(P.ny - 1, d); ty++) for (let tx = Math.max(0, a); tx <= Math.min(P.nx - 1, b); tx++) {
-    const i = P.grade[ty * P.nx + tx] - 1;
-    if (i < 0 || !(w.celulas[i] > 0)) continue;
+    const q = P.grade[ty * P.nx + tx] - 1, z = o.z || 0;
+    if (q >= 0) for (let k = Math.max(0, Math.floor((z + 10) / ANDAR)), fim = Math.min(P.celulas[q].n - 1, Math.floor((z + 2 * o.r - 4) / ANDAR)); k <= fim; k++) if (w.celulas[q + k] > 0 && baterBloco(w, o, volta, tx, ty, q + k, z + o.r)) break;
+  }
+}
+function baterBloco(w, o, volta, tx, ty, i, alt) {
     const X = tx * LOTE, Y = ty * LOTE, dx = o.x - limitar(o.x, X, X + LOTE), dy = o.y - limitar(o.y, Y, Y + LOTE), l = Math.hypot(dx, dy);
-    if (l >= o.r) continue;
+    if (l >= o.r) return false;
     let n = { x: dx / l, y: dy / l }, fundo = o.r - l;
     if (l < 1e-6) { // centro dentro da parede: sai pelo lado livre mais perto
       const lados = [[-1, 0, o.x - X], [1, 0, X + LOTE - o.x], [0, -1, o.y - Y], [0, 1, Y + LOTE - o.y]];
-      const [nx, ny, f] = lados.sort((p, q) => p[2] + (temPredio(w, X + 40 + p[0] * LOTE, Y + 40 + p[1] * LOTE) ? 900 : 0) - q[2] - (temPredio(w, X + 40 + q[0] * LOTE, Y + 40 + q[1] * LOTE) ? 900 : 0))[0];
+      const [nx, ny, f] = lados.sort((p, q) => p[2] + (temPredio(w, X + 40 + p[0] * LOTE, Y + 40 + p[1] * LOTE, alt) ? 900 : 0) - q[2] - (temPredio(w, X + 40 + q[0] * LOTE, Y + 40 + q[1] * LOTE, alt) ? 900 : 0))[0];
       n = { x: nx, y: ny }; fundo = f + o.r;
     }
     const vn = (o.vx || 0) * n.x + (o.vy || 0) * n.y, E = vn < 0 ? massa(o) * (vn * (volta ? w.visto || 1 : 1) / METRO) ** 2 / 2 : 0;
-    if (E > 12) { ferir(w, o, E / 2, o.agressor); if (quebrarCelula(w, i, E, o.vx, o.vy)) { o.vx *= 0.75; o.vy *= 0.75; continue; } }
+    if (E > 12) { ferir(w, o, E / 2, o.agressor); if (quebrarCelula(w, i, E, o.vx, o.vy)) { o.vx *= 0.75; o.vy *= 0.75; return false; } }
     o.x += n.x * fundo; o.y += n.y * fundo;
     if (vn < 0) { o.vx -= (1 + volta) * vn * n.x; o.vy -= (1 + volta) * vn * n.y; }
-  }
+    return true;
 }
-function desentalar(w, o) { for (let i = 0; i < 8 && temPredio(w, o.x, o.y); i++) baterCidade(w, o); baterCidade(w, o); }
+function desentalar(w, o) { for (let i = 0; i < 8 && temPredio(w, o.x, o.y, (o.z || 0) + 10); i++) baterCidade(w, o); baterCidade(w, o); }
 // Carros e bonde na via: param no sinal vermelho, freiam para gente e para quem está na frente.
 function andarNaVia(w, c, dt, ctx, povo) {
   const V = plantaDe(w.W, w.H).vias[c.via], s = ((c.a % V.L) + V.L) % V.L, falta = ((V.parada - s) % V.L + V.L) % V.L, fx = Math.cos(c.ang), fy = Math.sin(c.ang);
@@ -222,8 +254,10 @@ function andarNaVia(w, c, dt, ctx, povo) {
   if ((p.curva || ds > V.q) && centripeta(w, c) > 40) { soltarDaVia(c); c.giro = 6; fato(w, 'batida', c); }
 }
 function andarSolto(w, c, dt, ctx) {
-  deslocar(w, c, c.vx * dt, c.vy * dt, ctx); c.ang += (c.giro || 0) * limitar(dt, -0.1, 0.1);
-  const k = Math.exp(-0.9 * Math.max(0, dt)); c.vx *= k; c.vy *= k; c.giro = (c.giro || 0) * k;
+  const z0 = c.z || 0; pesar(c, dt);
+  deslocar(w, c, c.vx * dt, c.vy * dt, ctx, c.vz * dt); c.ang += (c.giro || 0) * limitar(dt, -0.1, 0.1);
+  pousar(w, c, z0, dt, 0.3);
+  const k = Math.exp(-(c.ar ? 0.05 : 1.1) * Math.max(0, dt)); c.vx *= k; c.vy *= k; c.giro = (c.giro || 0) * k;
   const m = 300; return !(c.x < -m || c.y < -m || c.x > w.W + m || c.y > w.H + m);
 }
 
@@ -260,7 +294,7 @@ function gastarCopias(w, dt) {
   for (const [o, c] of fim) {
     if (o.golpes !== undefined || o.pelo !== undefined) o.hp = 0;
     else for (const k of ['bolas', 'carros']) w[k] = w[k].filter(x => x !== o);
-    explodirEm(w, (o.x + c.x) / 2, (o.y + c.y) / 2, 260, 700, 170, undefined, o);
+    explodirEm(w, (o.x + c.x) / 2, (o.y + c.y) / 2, 260, 700, 170, undefined, o, o.z);
     w.massaPerdida = (w.massaPerdida || 0) + massa(o) + massa(c);
     fato(w, 'aniquilar', o);
   }
@@ -269,16 +303,16 @@ function gastarCopias(w, dt) {
 
 // Um projétil anda até bater em parede ou acabar. Bater em gente é com `contato`.
 function passoTiro(w, s, dt, ctx) {
-  s.px = s.x; s.py = s.y;
-  if (s.vida !== undefined && (s.vida -= Math.abs(dt)) <= 0) { if (s.tipo === 'bomba') explodirEm(w, s.x, s.y, 150, 520, 70, s.dono); return false; }
+  s.px = s.x; s.py = s.y; s.pz = s.z || 0;
+  if (s.vida !== undefined && (s.vida -= Math.abs(dt)) <= 0) { if (s.tipo === 'bomba') explodirEm(w, s.x, s.y, 150, 520, 70, s.dono, undefined, s.z); return false; }
   const v = Math.hypot(s.vx, s.vy) || 1, E = massa(s) * (v / METRO) ** 2 / 2;
   if (s.tipo === 'unha') {
     // Raio de curvatura = b vezes o caminho que falta. Vai em 8 pedacinhos: perto do centro ela gira rápido demais.
     for (let i = 0; i < 8; i++) {
       const ds = v * Math.abs(dt) / 8, a = s.lado * ds / (B_OURO * Math.max(20, s.resta - ds / 2)) * Math.sign(dt);
       girar(s, a / 2);
-      if (deslocar(w, s, s.vx * dt / 8, s.vy * dt / 8, ctx)) break;
-      if (ctx.G) ctx.antes.set(s, [s.x - ctx.G.x, s.y - ctx.G.y]);
+      if (deslocar(w, s, s.vx * dt / 8, s.vy * dt / 8, ctx, ((s.alvoZ ?? s.z) - s.z) * Math.min(1, ds / Math.max(20, s.resta)))) break;
+      if (ctx.G) ctx.antes.set(s, vetor(s, ctx.G));
       girar(s, a / 2);
       s.resta -= ds;
     }
@@ -287,28 +321,42 @@ function passoTiro(w, s, dt, ctx) {
     if (s.tipo === 'act4') {
       const p = vivos(w).find(j => j.id === s.alvo);
       s.idade = (s.idade || 0) + Math.abs(dt);
-      if (p) { const dx = p.x - s.x, dy = p.y - s.y; girar(s, limitar(Math.atan2(s.vx * dy - s.vy * dx, s.vx * dx + s.vy * dy), -7 * dt, 7 * dt)); }
-    }
-    deslocar(w, s, s.vx * dt, s.vy * dt, ctx);
+      if (p) { const dx = p.x - s.x, dy = p.y - s.y; girar(s, limitar(Math.atan2(s.vx * dy - s.vy * dx, s.vx * dx + s.vy * dy), -7 * dt, 7 * dt)); s.vz = limitar(((p.z || 0) + p.r - s.z - s.r) / Math.max(20, Math.hypot(dx, dy)) * v, -v, v); }
+    } else if (PESADO[s.tipo]) pesar(s, dt);
+    deslocar(w, s, s.vx * dt, s.vy * dt, ctx, (s.vz || 0) * dt);
   }
   if (s.some) return false;
-  if (Math.hypot(s.x - s.px, s.y - s.py) > v * Math.abs(dt) + 5) { s.px = s.x; s.py = s.y; } // atravessou o vão
-  const come = s.tipo === 'roxo' || s.tipo === 'act4';
-  for (const f of w.fixos) if (Math.hypot(f.x - s.x, f.y - s.y) < s.r + f.r * 0.6) {
-    if (come || (f.vida -= E) <= 0) quebrarFixo(w, f, s.vx * 0.3, s.vy * 0.3);
-    if (!come && s.tipo !== 'unha') { if (s.tipo === 'bomba') explodirEm(w, s.x, s.y, 150, 520, 70, s.dono); return false; }
+  if (s.tipo === 'act4' || s.tipo === 'roxo' || s.tipo === 'punho' || s.tipo === 'unha') s.z = Math.max(0, s.z || 0);
+  else if (s.z <= 0) { // no chão: o que é redondo quica, o resto para
+    if (!PESADO[s.tipo] || s.tipo === 'bala' || s.tipo === 'faca') { if (s.vz < -20 || s.z < 0) { fato(w, 'baque', s, 0.12); return false; } }
+    else { s.z = 0; s.vz = -s.vz * 0.45; s.vx *= 0.7; s.vy *= 0.7; if (s.vz < 60) s.vz = 0; }
   }
-  if (s.tipo === 'roxo') w.cacos = w.cacos.filter(o => Math.hypot(o.x - s.x, o.y - s.y) > s.r);
-  if (w.celulas.length) for (let y = s.y - s.r; y <= s.y + s.r + 1; y += Math.min(LOTE / 2, s.r || 1)) for (let x = s.x - s.r; x <= s.x + s.r + 1; x += Math.min(LOTE / 2, s.r || 1)) {
-    const i = celulaEm(plantaDe(w.W, w.H), x, y);
-    if (i < 0 || !(w.celulas[i] > 0)) continue;
+  if (Math.hypot(s.x - s.px, s.y - s.py) > v * Math.abs(dt) + 5) { s.px = s.x; s.py = s.y; s.pz = s.z; } // atravessou o vão
+  const come = s.tipo === 'roxo' || s.tipo === 'act4';
+  for (const f of w.fixos) if ((s.z || 0) < ALTO[f.tipo] && Math.hypot(f.x - s.x, f.y - s.y) < s.r + f.r * 0.6) {
+    if (come || (f.vida -= E) <= 0) quebrarFixo(w, f, s.vx * 0.3, s.vy * 0.3);
+    if (!come && s.tipo !== 'unha') { if (s.tipo === 'bomba') explodirEm(w, s.x, s.y, 150, 520, 70, s.dono, undefined, s.z); return false; }
+  }
+  if (s.tipo === 'roxo') w.cacos = w.cacos.filter(o => Math.hypot(o.x - s.x, o.y - s.y, desnivel(o, s)) > s.r);
+  if (w.celulas.length) for (const i of blocosEm(w, s.x, s.y, (s.z || 0) + s.r, s.r)) {
+    if (!(w.celulas[i] > 0)) continue;
     if (come) { quebrarCelula(w, i, 1e6, s.vx * 0.3, s.vy * 0.3); continue; }
     if (s.tipo === 'unha') { quebrarCelula(w, i, 50, s.vx, s.vy); s.resta -= 60; continue; } // broca: o giro gasta a parede
-    if (s.tipo === 'bomba') explodirEm(w, s.x, s.y, 150, 520, 70, s.dono); else quebrarCelula(w, i, E, s.vx, s.vy);
+    if (s.tipo === 'bomba') explodirEm(w, s.x, s.y, 150, 520, 70, s.dono, undefined, s.z); else quebrarCelula(w, i, E, s.vx, s.vy);
     return false;
   }
   const m = s.r + 20;
   return s.x > -m && s.y > -m && s.x < w.W + m && s.y < w.H + m;
+}
+// Blocos em pé que uma esfera toca.
+function blocosEm(w, x, y, z, r) {
+  const P = plantaDe(w.W, w.H), l = [], fora = (v, a) => Math.max(a - v, 0, v - a - LOTE);
+  if (!(Math.abs(x) < 1e6 && Math.abs(y) < 1e6)) return l;
+  for (let ty = Math.max(0, Math.floor((y - r) / LOTE)); ty <= Math.min(P.ny - 1, Math.floor((y + r) / LOTE)); ty++) for (let tx = Math.max(0, Math.floor((x - r) / LOTE)); tx <= Math.min(P.nx - 1, Math.floor((x + r) / LOTE)); tx++) {
+    const q = P.grade[ty * P.nx + tx] - 1;
+    if (q >= 0) for (let k = Math.max(0, Math.floor((z - r) / ANDAR)); k <= Math.min(P.celulas[q].n - 1, Math.floor((z + r) / ANDAR)); k++) if (w.celulas[q + k] > 0 && Math.hypot(fora(x, tx * LOTE), fora(y, ty * LOTE), fora(z, k * ANDAR)) < r) l.push(q + k);
+  }
+  return l;
 }
 function girar(s, a) { const c = Math.cos(a), n = Math.sin(a), x = s.vx; s.vx = x * c - s.vy * n; s.vy = x * n + s.vy * c; }
 
@@ -323,7 +371,7 @@ function passo(w, dirs) {
   const G = semEu(w.gojo) && w.gojo.infinito && !(w.gojo.morto > 0) ? w.gojo : null, D = protegido(w.d4c) && !(w.d4c.morto > 0) ? w.d4c : null;
   const ctx = { G, D, antes: new Map(), tocados: new Set() };
   const todos = stands(w), povo = gente(w), rodas = veiculos(w);
-  if (G) for (const o of [...todos, ...povo, ...rodas, ...w.bolas, ...w.tiros, ...w.cacos]) ctx.antes.set(o, [o.x - G.x, o.y - G.y]);
+  if (G) for (const o of [...todos, ...povo, ...rodas, ...w.bolas, ...w.tiros, ...w.cacos]) ctx.antes.set(o, vetor(o, G));
 
   // Vontade: quem é vivo escolhe para onde ir e se ataca.
   for (const j of [...todos, ...povo]) {
@@ -337,13 +385,13 @@ function passo(w, dirs) {
     if (j.pelo !== undefined) { if (Math.abs(j.vx) + Math.abs(j.vy) > 20) j.olhar = Math.atan2(j.vy, j.vx); }
   }
   // Forças que valem para tudo que está solto.
-  const cacos = w.cacos.filter(o => o.vx * o.vx + o.vy * o.vy > 16e3), soltas = [...rodas, ...w.bolas, ...w.tiros, ...cacos];
+  const cacos = w.cacos.filter(o => o.bloco || o.vx * o.vx + o.vy * o.vy + (o.vz || 0) ** 2 > 16e3), soltas = [...rodas, ...w.bolas, ...w.tiros, ...cacos];
   dobrarEspaco(w, [...todos, ...povo, ...soltas], ctx);
   calamidade(w, soltas);
 
-  if (G) for (const o of [...w.tiros, ...w.cacos]) if (!ctx.antes.has(o)) ctx.antes.set(o, [o.x - G.x, o.y - G.y]);
+  if (G) for (const o of [...w.tiros, ...w.cacos]) if (!ctx.antes.has(o)) ctx.antes.set(o, vetor(o, G));
   // Movimento. O Gojo vai antes: a distância até ele é medida depois que ele andou.
-  for (const j of [...todos, ...povo].sort((a, b) => (b === G) - (a === G) || (b === D) - (a === D))) { const dt = passoDe(j); if (dt) deslocar(w, j, j.vx * dt, j.vy * dt, ctx); else if (G) zeno(G, j, ctx.antes.get(j)); }
+  for (const j of [...todos, ...povo].sort((a, b) => (b === G) - (a === G) || (b === D) - (a === D))) { const dt = passoDe(j); if (dt) { const z0 = j.z || 0; pesar(j, dt); deslocar(w, j, j.vx * dt, j.vy * dt, ctx, j.vz * dt); pousar(w, j, z0, dt); } else if (G) zeno(G, j, ctx.antes.get(j)); }
   for (const c of rodas) {
     const dt = passoDe(c);
     if (!dt) continue;
@@ -356,16 +404,22 @@ function passo(w, dirs) {
   for (const b of w.bolas) {
     const dt = passoDe(b), v = Math.hypot(b.vx, b.vy) || 1, nv = v + (b.base - v) * Math.min(1, Math.abs(dt) * 0.8);
     b.vx *= nv / v; b.vy *= nv / v;
-    deslocar(w, b, b.vx * dt, b.vy * dt, ctx);
+    const z0 = b.z || 0; pesar(b, dt); deslocar(w, b, b.vx * dt, b.vy * dt, ctx, b.vz * dt); pousar(w, b, z0, dt, 0.8);
     for (const f of w.fixos) { const n = separar(b, f); if (n) { const E = massa(b) * (v * Math.abs(pressa(w, b)) / METRO) ** 2 / 2; if (E > f.vida) quebrarFixo(w, f, b.vx, b.vy); else rebater(b, n); } }
     baterCidade(w, b, 1); dentroDoMapa(w, b, true);
   }
-  for (const o of w.cacos) { const dt = passoDe(o), k = Math.exp(-2.4 * Math.max(0, dt)); deslocar(w, o, o.vx * dt, o.vy * dt, ctx); o.vx *= k; o.vy *= k; o.vida -= Math.max(0, dt); }
+  for (const o of w.cacos) {
+    const dt = passoDe(o), k = Math.exp(-(o.ar ? 0.1 : 5) * Math.max(0, dt)), z0 = o.z || 0;
+    if (!dt) continue;
+    pesar(o, dt); deslocar(w, o, o.vx * dt, o.vy * dt, ctx, o.vz * dt); pousar(w, o, z0, dt, 0.35);
+    if (o.bloco) baterCidade(w, o, 0.2);
+    o.vx *= k; o.vy *= k; o.vida -= Math.max(0, dt);
+  }
   w.tiros = w.tiros.filter(s => !passoDe(s) || passoTiro(w, s, passoDe(s), ctx));
 
   if (G) for (const o of [...w.bolas, ...w.tiros, ...w.cacos, ...rodas]) if (!passoDe(o) && !infinita(o) && o.dono !== 'gojo') zeno(G, o, ctx.antes.get(o)); // parado também é empurrado se ele chega perto
   choques(w, [...todos.filter(j => j.solido), ...povo, ...veiculos(w), ...w.bolas, ...w.tiros, ...cacos], ctx);
-  if (G) for (const o of ctx.tocados) if (o !== G) { const dx = o.x - G.x, dy = o.y - G.y, d = Math.hypot(dx, dy) || 1, m = G.r + o.r; if (d < m) { o.x = G.x + dx / d * (m + 1e-6); o.y = G.y + dy / d * (m + 1e-6); } }
+  if (G) for (const o of ctx.antes.keys()) if (o !== G && !infinita(o) && o.dono !== 'gojo' && o.solido !== false && !o.some) { const [dx, dy, dz] = vetor(o, G), d = Math.hypot(dx, dy) || 1, s = G.r + o.r, m = Math.abs(dz) < s ? Math.sqrt(s * s - dz * dz) : 0; if (d < m) { o.x = G.x + dx / d * (m + 1e-6); o.y = G.y + dy / d * (m + 1e-6); } }
 
   for (const j of [...todos, ...povo]) {
     if (j.solido !== false) { for (const f of w.fixos) separar(j, f); baterCidade(w, j); }
@@ -373,8 +427,8 @@ function passo(w, dirs) {
     if (j.hp <= 0 && passoDe(j) && j.solido !== false && !(j.morto > 0)) { if (j.copia) j.vida = 0; else morrer(w, j); } // parado no tempo, ninguém morre ainda
   }
   // Carro que não aguenta explode e outro aparece depois.
-  for (const c of veiculos(w)) if (c.hp <= 0 && passoDe(c)) { explodirEm(w, c.x, c.y, 210, 620, 90, c.agressor, c); soltarCacos(w, c, 6, c.vx, c.vy, 3); c.fora = true; if (c.id === 'carrinho') { c.solto = true; c.x = c.y = -9999; c.vx = c.vy = 0; } }
-  for (const c of w.carros) if ((c.fora || c.some) && !c.copia) w.fila.push({ t: 10, c: { ...c, hp: VIDA_CARRO, solto: false, fora: false, some: false, v: 0, giro: 0, praga: null } });
+  for (const c of veiculos(w)) if (c.hp <= 0 && passoDe(c)) { explodirEm(w, c.x, c.y, 210, 620, 90, c.agressor, c, c.z); soltarCacos(w, c, 6, c.vx, c.vy, 3); c.fora = true; if (c.id === 'carrinho') { c.solto = true; c.x = c.y = -9999; c.vx = c.vy = 0; } }
+  for (const c of w.carros) if ((c.fora || c.some) && !c.copia) w.fila.push({ t: 10, c: { ...c, hp: VIDA_CARRO, solto: false, fora: false, some: false, v: 0, giro: 0, praga: null, z: 0, vz: 0, ar: false } });
   w.carros = w.carros.filter(c => !c.fora && !c.some);
   if (w.carrinho.some) { Object.assign(w.carrinho, { some: false, solto: true, fora: true, x: -9999, y: -9999, vx: 0, vy: 0 }); }
   for (const f of w.fila) if ((f.t -= Math.max(0, dtW)) <= 0 && w.celulas.length) { delete f.c.sorte; w.carros.push(f.c); posicionar(w, f.c); f.feito = true; }
@@ -382,6 +436,7 @@ function passo(w, dirs) {
   w.bolas = w.bolas.filter(b => !b.some && b.x > -300 && b.y > -300 && b.x < w.W + 300 && b.y < w.H + 300);
   w.tiros = w.tiros.filter(s => !s.some);
   w.cacos = w.cacos.filter(o => o.vida > 0 && !o.some);
+  if (dtW > 0 && w.abalo?.length) desabar(w);
   for (const o of [...IDS.map(i => w[i]), ...w.pessoas]) if (o.morto > 0 && !o.longe && (o.morto -= Math.abs(dtW) / (w.visto || 1)) <= 0) renascer(w, o);
 }
 
@@ -403,8 +458,8 @@ function comecarVisao(w, dirs, segundos) {
   v.avancar = quantos => {
     for (; quantos-- && v.i <= n; v.i++) {
       if (v.i) passo(f, dirs);
-      if (!p.impacto && f.jogador.golpes > golpes) p.impacto = { x: f.jogador.x, y: f.jogador.y, vx: f.jogador.vx, vy: f.jogador.vy, t: p.de + v.i * DT };
-      for (const o of moveis(f)) { const r = rastros[o.id] ||= { r: o.r, i0: v.i, pontos: [] }; if (r.pontos.length === v.i - r.i0) r.pontos.push([o.x, o.y]); } // quem morre na visão para ali
+      if (!p.impacto && f.jogador.golpes > golpes) p.impacto = { x: f.jogador.x, y: f.jogador.y, z: f.jogador.z || 0, vx: f.jogador.vx, vy: f.jogador.vy, t: p.de + v.i * DT };
+      for (const o of moveis(f)) { const r = rastros[o.id] ||= { r: o.r, i0: v.i, pontos: [] }; if (r.pontos.length === v.i - r.i0) r.pontos.push([o.x, o.y, o.z || 0]); } // quem morre na visão para ali
     }
     return v.i > n;
   };
@@ -447,7 +502,7 @@ function cumprirDestino(e) {
       if (!q || o.solto) continue;
       const dx = q[0] - o.x, dy = q[1] - o.y, d = Math.hypot(dx, dy);
       if (d < 0.01) continue;
-      if (!p.refeita) { const k = fim ? 1 : u ** 6 * 0.3; o.x += dx * k; o.y += dy * k; }
+      if (!p.refeita) { const k = fim ? 1 : u ** 6 * 0.3; o.x += dx * k; o.y += dy * k; if (q[2] || o.z) o.z = (o.z || 0) + (q[2] - (o.z || 0)) * k; }
       else if (d > 60 && o.solido !== false && copiar(w, o, q[0], q[1])) {
         e.fratura = Math.min(0.95, e.fratura + 0.08);
         e.eventos.push({ tipo: 'copia' });
@@ -545,8 +600,8 @@ function apagarTempo(e, dir, segundos) {
 
 function devolverTempo(e) {
   if (!e.real) return;
-  const { x, y, vx, vy } = e.real;
-  Object.assign(e.mundo.jogador, { x, y, vx, vy, tonto: 0, solido: true });
+  const { x, y, z, vx, vy, vz, ar } = e.real;
+  Object.assign(e.mundo.jogador, { x, y, z, vx, vy, vz, ar, tonto: 0, solido: true });
   desentalar(e.mundo, e.mundo.jogador);
   e.real = e.destino = null;
   e.resta = 0;
@@ -620,7 +675,7 @@ function voltarNoTempo(e) {
   if (w.t - VOLTA === w.t) { e.eventos.push({ tipo: 'inutil' }); e.recargaVoltar = VOLTA; return false; } // número grande demais para sentir 6 s
   if (i < 0) { e.eventos.push({ tipo: 'cedo' }); return false; }
   const trilha = {};
-  for (let k = h.length - 1; k >= i; k -= 8) for (const o of moveis(JSON.parse(h[k].s))) (trilha[o.id] ||= { r: o.r, pontos: [] }).pontos.push({ x: o.x, y: o.y });
+  for (let k = h.length - 1; k >= i; k -= 8) for (const o of moveis(JSON.parse(h[k].s))) (trilha[o.id] ||= { r: o.r, pontos: [] }).pontos.push({ x: o.x, y: o.y, z: o.z || 0 });
 
   const m = JSON.parse(h[i].s);
   if (h[i].t < alvo - 0.5) m.t = w.t - VOLTA; // acelerado demais: não há registro no meio
@@ -730,8 +785,9 @@ function atravessar(e) {
   for (const o of [m, ...moveis(m)]) { delete o.ritmo; delete o.mult; delete o.praga; }
   delete m.visto; delete m.n;
   m.gojo.infinito = m.wou.ativo = m.ger.zero = false; m.jogador.solido = true;
-  m.celulas = m.celulas.map(c => { const q = sorteio(m); return q < 0.16 ? 0 : q < 0.5 ? RESISTE : c; });
-  for (const o of [...m.pessoas, ...m.bolas, ...stands(m)]) if (o.id !== 'd4c') { if (sorteio(m) < 0.7) [o.x, o.y] = lugarLivre(m); novoDestino(m, o); }
+  m.abalo = plantaDe(m.W, m.H).predios.map((_, i) => i);
+  m.celulas = m.celulas.map(c => { const q = sorteio(m); return q < 0.1 ? 0 : q < 0.5 ? RESISTE : c; });
+  for (const o of [...m.pessoas, ...m.bolas, ...stands(m)]) if (o.id !== 'd4c') { if (sorteio(m) < 0.7) { [o.x, o.y] = lugarLivre(m); o.z = 0; } novoDestino(m, o); }
   e.paralelo = { mundo: m, ox: w.d4c.x, oy: w.d4c.y };
   w.d4c.longe = true; w.d4c.solido = false;
   desentalar(m, m.d4c);
@@ -739,8 +795,8 @@ function atravessar(e) {
   return true;
 }
 function voltarDaDimensao(e) {
-  const { x, y, vx, vy, hp } = e.paralelo.mundo.d4c, d = e.mundo.d4c;
-  Object.assign(d, { x, y, vx, vy, hp: hp || VIDA, longe: false, solido: true, morto: 0 });
+  const { x, y, z, vx, vy, vz, hp } = e.paralelo.mundo.d4c, d = e.mundo.d4c;
+  Object.assign(d, { x, y, z, vx, vy, vz, hp: hp || VIDA, longe: false, solido: true, morto: 0 });
   e.paralelo = null;
   desentalar(e.mundo, d);
   e.mundo.brilhos.push({ x: d.x, y: d.y, t: e.mundo.t });
@@ -780,7 +836,7 @@ function atirarAct4(e) {
   const w = e.mundo, s = w.tusk;
   if (!podeUsar(e, 'tusk', 'act4', 6)) return false;
   const m = mirar(w, s, 1e9);
-  w.tiros.push({ id: 'tiro' + w.proximoId++, tipo: 'act4', dono: 'tusk', alvo: m.alvo?.id, x: s.x + m.x * 34, y: s.y + m.y * 34, vx: m.x * 560, vy: m.y * 560, r: 16, vida: 7 });
+  w.tiros.push({ id: 'tiro' + w.proximoId++, tipo: 'act4', dono: 'tusk', alvo: m.alvo?.id, x: s.x + m.x * 34, y: s.y + m.y * 34, z: (s.z || 0) + s.r - 16, vz: 0, vx: m.x * 560, vy: m.y * 560, r: 16, vida: 7 });
   fato(w, 'act4', s);
   return true;
 }
@@ -796,7 +852,7 @@ function lancarAzul(e) {
   const w = e.mundo, G = w.gojo;
   if (!podeUsar(e, 'gojo', 'azul', 5)) return false;
   const m = mirar(w, G);
-  w.campos.push({ tipo: 'azul', dono: 'gojo', x: limitar(G.x + m.x * 300, 40, w.W - 40), y: limitar(G.y + m.y * 300, 40, w.H - 40), r: 10, vida: 3 });
+  w.campos.push({ tipo: 'azul', dono: 'gojo', x: limitar(G.x + m.x * 300, 40, w.W - 40), y: limitar(G.y + m.y * 300, 40, w.H - 40), z: Math.max(90, m.alvo ? (m.alvo.z || 0) + 70 : (G.z || 0) + 90), r: 10, vida: 3 });
   fato(w, 'azul', G);
   return true;
 }
@@ -804,8 +860,8 @@ function lancarVermelho(e) {
   const w = e.mundo, G = w.gojo;
   if (!podeUsar(e, 'gojo', 'vermelho', 3)) return false;
   // Se há um Azul aberto, o Vermelho vai nele, e os dois viram Roxo.
-  const azul = w.campos.find(f => f.tipo === 'azul'), m = mirar(w, G), a = azul ? Math.atan2(azul.y - G.y, azul.x - G.x) : m.a, x = Math.cos(a), y = Math.sin(a);
-  w.campos.push({ tipo: 'vermelho', dono: 'gojo', x: G.x + x * 40, y: G.y + y * 40, r: 10, ax: x * 900, ay: y * 900, voa: 0.7, vida: 0.32 });
+  const azul = w.campos.find(f => f.tipo === 'azul'), m = mirar(w, G), p = azul || m.alvo, a = azul ? Math.atan2(azul.y - G.y, azul.x - G.x) : m.a, x = Math.cos(a), y = Math.sin(a), z = (G.z || 0) + G.r, az = p ? limitar((azul ? azul.z : (p.z || 0) + p.r) - z, -400, 400) / Math.max(40, Math.hypot(p.x - G.x, p.y - G.y) - 40) * 900 : 0;
+  w.campos.push({ tipo: 'vermelho', dono: 'gojo', x: G.x + x * 40, y: G.y + y * 40, z, r: 10, ax: x * 900, ay: y * 900, az: limitar(az, -900, 900), voa: 0.7, vida: 0.32 });
   fato(w, 'unha', G);
   return true;
 }
@@ -813,7 +869,7 @@ function lancarVermelho(e) {
 function abrirVazio(e) {
   const w = e.mundo, G = w.gojo;
   if (!podeUsar(e, 'gojo', 'vazio', 14)) return false;
-  w.campos.push({ tipo: 'vazio', dono: 'gojo', x: G.x, y: G.y, r: 10, vida: 4 });
+  w.campos.push({ tipo: 'vazio', dono: 'gojo', x: G.x, y: G.y, z: G.z || 0, r: 10, vida: 4 });
   fato(w, 'vazio', G);
   return true;
 }
@@ -821,8 +877,8 @@ function abrirVazio(e) {
 function lancarRoxo(e) {
   const w = e.mundo, G = w.gojo;
   if (!podeUsar(e, 'gojo', 'roxo', 8)) return false;
-  const m = mirar(w, G), x = G.x + m.x * 95, y = G.y + m.y * 95;
-  w.campos.push({ tipo: 'azul', dono: 'gojo', x, y, r: 10, vida: 0.8 }, { tipo: 'vermelho', dono: 'gojo', x: x - m.x * 40, y: y - m.y * 40, r: 10, ax: m.x * 300, ay: m.y * 300, atraso: 0.45, voa: 0.5, vida: 0.3 });
+  const m = mirar(w, G), x = G.x + m.x * 95, y = G.y + m.y * 95, z = (G.z || 0) + 70, az = m.alvo ? limitar((m.alvo.z || 0) - (G.z || 0), -300, 300) / Math.max(95, Math.hypot(m.alvo.x - G.x, m.alvo.y - G.y)) * 300 : 0;
+  w.campos.push({ tipo: 'azul', dono: 'gojo', x, y, z, r: 10, vida: 0.8 }, { tipo: 'vermelho', dono: 'gojo', x: x - m.x * 40, y: y - m.y * 40, z, r: 10, ax: m.x * 300, ay: m.y * 300, az, atraso: 0.45, voa: 0.5, vida: 0.3 });
   fato(w, 'azul', G);
   return true;
 }
@@ -875,7 +931,7 @@ function ligarTodos(e, dir, apagado, parado) {
 // ---------- medidas ----------
 // A velocidade que se vê é v·ritmo: por isso a energia deixa de se conservar num paradoxo.
 const corpos = w => [...w.bolas, ...w.tiros, ...stands(w), ...veiculos(w).filter(c => c.solto), ...gente(w)];
-const energia = w => corpos(w).reduce((s, o) => s + massa(o) * ((o.vx * (o.ritmo ?? 1)) ** 2 + (o.vy * (o.ritmo ?? 1)) ** 2) / 2 / METRO ** 2, 0);
+const energia = w => corpos(w).reduce((s, o) => s + massa(o) * ((o.vx * (o.ritmo ?? 1)) ** 2 + (o.vy * (o.ritmo ?? 1)) ** 2 + ((o.vz || 0) * (o.ritmo ?? 1)) ** 2) / 2 / METRO ** 2, 0);
 const passosPor = e => e.parado > 0 ? 1 : e.salto ? Math.min(6, e.ceu.ritmo / 3) : Math.min(SUBPASSOS, e.ceu.ritmo); // passos por quadro
 const taxaFratura = e => Math.min(0.3, e.conflitos.length * 0.21);
 
@@ -884,7 +940,7 @@ function medir(e) {
   const soma = k => cs.reduce((s, o) => s + massa(o) * o[k] * (o.ritmo ?? 1), 0) / METRO;
   const tau = moveis(w).filter(o => !o.id.startsWith('tiro') && !o.copia).map(o => o.tau || 0), med = tau.reduce((a, b) => a + b, 0) / tau.length;
   const p = visaoAtiva(e), q = p?.rastros.jogador, i = p ? Math.min(p.n, Math.round((w.t - p.de) / DT)) : 0, r = q?.pontos[i];
-  const G = w.gojo, perto = G.infinito && semEu(G) ? [...moveis(w), ...w.cacos].filter(o => o !== G && o.solido !== false && !o.fora).map(o => Math.hypot(o.x - G.x, o.y - G.y) - o.r - G.r).filter(g => g > 0 && g < CAMPO).sort((a, b) => a - b) : [];
+  const G = w.gojo, perto = G.infinito && semEu(G) ? [...moveis(w), ...w.cacos].filter(o => o !== G && o.solido !== false && !o.fora).map(o => Math.hypot(...vetor(o, G)) - o.r - G.r).filter(g => g > 0 && g < CAMPO).sort((a, b) => a - b) : [];
   const unha = w.tiros.find(s => s.tipo === 'unha');
   return {
     zeno: perto.length ? { n: perto.length, g: perto[0] / METRO, fator: perto[0] / CAMPO, metades: Math.log2(CAMPO / perto[0]) } : null,
@@ -894,6 +950,7 @@ function medir(e) {
     calor: 293 + Math.max(0, ...w.bolas.map(b => Math.hypot(b.vx, b.vy) * (b.ritmo ?? 1) * passosPor(e) / METRO)) ** 2 / 2000,
     veloz: Math.max(0, ...w.bolas.map(b => Math.hypot(b.vx, b.vy))) * e.ceu.ritmo / METRO,
     g: centripeta(w), paredes: Math.max(...w.paredes),
+    U: [...cs, ...w.cacos].reduce((s, o) => s + massa(o) * 9.8 * (o.z || 0) / METRO, 0), alto: Math.max(0, ...cs.map(o => o.z || 0)) / METRO,
     K: parouTudo ? 0 : energia(w), p: parouTudo ? 0 : Math.hypot(soma('vx'), soma('vy')),
     sigma: Math.sqrt(tau.reduce((s, x) => s + (x - med) ** 2, 0) / tau.length),
     gama: e.ceu.ritmo, beta: Math.sqrt(1 - 1 / e.ceu.ritmo ** 2),
@@ -967,7 +1024,7 @@ function colapsar(e) {
     const antigo = JSON.parse(h[Math.floor(sorteio(e) * h.length)].s), a = moveis(antigo).find(m => m.id === o.id), q = sorteio(e);
     if (!a) continue;
     if (q < 0.4) copiar(w, o, a.x, a.y);
-    else if (q < 0.75) { o.x = a.x; o.y = a.y; }
+    else if (q < 0.75) { o.x = a.x; o.y = a.y; o.z = a.z || 0; }
   }
   for (const s of w.tiros) if (sorteio(e) < 0.5) { s.vx *= -1; s.vy *= -1; }
   e.fratura = 0.6;
@@ -1063,7 +1120,7 @@ function avancar(e, dir) {
   }
 
   if (e.real && solto.includes('jogador')) {
-    mover(e.real, !e.npc && controlado(e) === 'jogador' && !(e.salto && !dir.x && !dir.y) ? dir : passearLivre(e), DT, w.W, w.H);
+    mover(w, e.real, !e.npc && controlado(e) === 'jogador' && !(e.salto && !dir.x && !dir.y) ? dir : passearLivre(e), DT);
     const k = e.cortes[e.cortes.length - 1];
     k.ate = w.t; k.dur += DT;
   }
@@ -1075,5 +1132,5 @@ function avancar(e, dir) {
   if (apagando && (e.resta -= DT) <= 1e-6) devolverTempo(e);
 }
 
-if (typeof module !== 'undefined') Object.assign(globalThis, { limitar, sorteio, stands, gente, vivos, veiculos, semEu, fato, lugarLivre, novoDestino, passear, quebrarCelula, quebrarFixo, controlado });
-if (typeof module !== 'undefined') module.exports = { DT, IDS, criarExperimento, avancar, apagarTempo, devolverTempo, prepararParar, pararTempo, soltarTempo, prepararVoltar, voltarNoTempo, alternarCeu, alternarZero, alternarBomba, explodir, atravessar, trazerVizinho, atirarUnha, atirarAct4, alternarCalamidade, alternarInfinito, lancarAzul, lancarVermelho, lancarRoxo, alternarTrem, abrirVazio, provocar, usarSozinhos, saltar, vivos, ligarTodos, stands, controlado, trocar, livres, prever, medir, massa, contato, ferir, explodirEm, clonar, moveis, visaoAtiva };
+if (typeof module !== 'undefined') Object.assign(globalThis, { limitar, sorteio, stands, gente, vivos, veiculos, semEu, fato, lugarLivre, novoDestino, passear, quebrarCelula, quebrarFixo, soltarCacos, soltarBloco, controlado });
+if (typeof module !== 'undefined') module.exports = { DT, IDS, criarExperimento, avancar, apagarTempo, devolverTempo, prepararParar, pararTempo, soltarTempo, prepararVoltar, voltarNoTempo, alternarCeu, alternarZero, alternarBomba, explodir, atravessar, trazerVizinho, atirarUnha, atirarAct4, alternarCalamidade, alternarInfinito, lancarAzul, lancarVermelho, lancarRoxo, alternarTrem, abrirVazio, provocar, usarSozinhos, saltar, vivos, ligarTodos, stands, controlado, trocar, livres, prever, medir, massa, contato, ferir, explodirEm, quebrarCelula, clonar, moveis, visaoAtiva };
