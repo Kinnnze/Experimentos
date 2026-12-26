@@ -46,3 +46,7 @@ test('peças arrumadas: só entra o que é válido, e a medida antiga é esqueci
   const G = o => criarAjustes({ getItem: () => JSON.stringify(o), setItem() {} }).v; assert.deepEqual(G({ versao: 2, pos: { deitado: { mapa: { x: 3, y: 4, ax: 'd', ay: 'z', k: 9, off: true }, vida: { o: 50 }, b1: { x: 5 } } } }).pos.deitado, { mapa: { x: 3, y: 4, k: 2, ax: 'd', off: true }, vida: { o: 50 } });
   const v = G({ tamanho: 75, sens: 140, pos: { deitado: { b0: { x: 66, y: 68 } } } }); assert.equal(v.tamanho, 100); assert.equal(v.sens, 140); assert.deepEqual(v.pos.deitado, {});
 });
+test('a bolinha salva volta igual, e valor desconhecido vira o padrão', async () => {
+  const { arrumarVisual } = await import('../src/tela/menus.js'), a = arrumarVisual(null);
+  assert.deepEqual(arrumarVisual(a), a); const r = arrumarVisual({ ...a, chapeu: 'inexistente' }); assert.notEqual(r.chapeu, 'inexistente'); assert.equal(r.pele, a.pele);
+});

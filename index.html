@@ -16,13 +16,13 @@ html{background:#6a2bd9}#abre{position:fixed;inset:0;z-index:9;display:grid;plac
 #abre i{display:block;width:min(260px,64vw);height:12px;border:3px solid #1b0f33;border-radius:9px;background:#fff;overflow:hidden}#abre b{display:block;height:100%;width:100%;background:#ff2e7e;transform:scaleX(.03);transform-origin:0 50%;transition:transform .25s}
 #abre small{font:700 14px/1.3 system-ui,sans-serif;min-height:18px;max-width:min(560px,84vw);white-space:pre-line}#abre button{font:700 16px system-ui,sans-serif;padding:12px 20px;border:3px solid #1b0f33;border-radius:12px;background:#fff;color:#1b0f33}#abre [hidden]{display:none}
 </style>
-<link rel="stylesheet" href="style.css?v=f83422e46a">
+<link rel="stylesheet" href="style.css?v=a17271b95a">
 </head>
 <body>
 <canvas id="palco" aria-hidden="true"></canvas>
 <div id="tela"></div>
 <div id="abre" role="status"><p>Bolinhas Bizarras</p><i><b></b></i><small>Baixando 0%</small><button type="button" hidden>Tentar de novo</button></div>
-<script id="carregador" data-versao="f83422e46a" data-peso="1567454">
+<script id="carregador" data-versao="a17271b95a" data-peso="1567439">
 (function () {
   var eu = document.currentScript, v = eu.dataset.versao, peso = +eu.dataset.peso || 2e6, caixa = document.getElementById('abre'), barra = caixa.querySelector('b'), texto = caixa.querySelector('small'), botao = caixa.querySelector('button'), url = 'jogo.js?v=' + v;
   var aberto = false, ligou = false, erro = '', codigo = '', relogio = 0;
