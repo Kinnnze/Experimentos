@@ -7,13 +7,14 @@ import { Lote } from './lote.js';
 import { criarTexturas } from './texturas.js';
 import { criarMateriais } from './materiais.js';
 import { criarChao, criarCapim, criarTexturasChao } from './chao.js';
+import { criarLonge } from './longe.js';
 import { criarProps, materiaisProps } from './props.js';
 const CX = 24, CY = 21, K = 1 / 32, M = new T.Matrix4(), A = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), um = new T.Vector3(1, 1, 1);
 export function criarCenaCidade(THREE, cena, w0) {
-  let w = w0, pronto = false, tx, mats, mp, lote, lv, chao, capim, props, tc; const S = new Map(), so = new Saida(16384), sv = new Saida(1024), un = { cNoite: { value: 0 }, cTempo: { value: 0 }, cHora: { value: .4 }, cBrilho: { value: 1 }, cLado: { value: w.lado }, cSup: { value: null }, cAlt: { value: null } }, dados = { fila: 0, tMalha: 0, refeitos: 0, tRefazer: 0 }, contato = new Map();
+  let w = w0, pronto = false, tx, mats, mp, lote, lv, chao, capim, props, tc, longe; const S = new Map(), so = new Saida(16384), sv = new Saida(1024), un = { cNoite: { value: 0 }, cTempo: { value: 0 }, cHora: { value: .4 }, cBrilho: { value: 1 }, cLado: { value: w.lado }, cSup: { value: null }, cAlt: { value: null } }, dados = { fila: 0, tMalha: 0, refeitos: 0, tRefazer: 0 }, contato = new Map();
   function montar(tratar) {
     pronto = true; tx = criarTexturas(); mats = criarMateriais(tx, un, tratar); tc = criarTexturasChao(w); un.cSup.value = tc.sup; un.cAlt.value = tc.alt; lote = new Lote(mats.predio, 3000, 150000); lv = new Lote(mats.vidro, 1500, 6000); lote.castShadow = lote.receiveShadow = true; lv.renderOrder = 2; lv.receiveShadow = true; cena.add(lote, lv);
-    chao = criarChao(cena, w, mats.chao, mats.agua); mp = materiaisProps(tx, un, mats, tratar); const mc = new T.MeshToonMaterial({ gradientMap: tx.tons, vertexColors: true, side: T.DoubleSide }); mats.capim = mats.vestir(mc, un, 'capim', { pre: 'uniform float cTempo;', pos: 'vec3 transformed = position; transformed.xz += vec2(sin(cTempo * 2.1 + instanceMatrix[3].x), cos(cTempo * 1.7 + instanceMatrix[3].z)) * .06 * step(.1, position.y);' }, { pre: '', cor: '' }, null, tratar, {}); capim = criarCapim(cena, w, mats.capim, tc.cob); props = criarProps(cena, w, mp, un, tratar);
+    chao = criarChao(cena, w, mats.chao, mats.agua); mp = materiaisProps(tx, un, mats, tratar); const mc = new T.MeshToonMaterial({ gradientMap: tx.tons, vertexColors: true, side: T.DoubleSide }); mats.capim = mats.vestir(mc, un, 'capim', { pre: 'uniform float cTempo;', pos: 'vec3 transformed = position; transformed.xz += vec2(sin(cTempo * 2.1 + instanceMatrix[3].x), cos(cTempo * 1.7 + instanceMatrix[3].z)) * .06 * step(.1, position.y);' }, { pre: '', cor: '' }, null, tratar, {}); capim = criarCapim(cena, w, mats.capim, tc.cob); props = criarProps(cena, w, mp, un, tratar); longe = criarLonge(cena, un, tratar);
   }
   // ---------- uma estrutura ----------
   const caixas = e => { const r = []; for (let y = 0; y < e.ny; y += CY) for (let z = 0; z < e.nz; z += CX) for (let x = 0; x < e.nx; x += CX) r.push([x, y, z, Math.min(e.nx, x + CX), Math.min(e.ny, y + CY), Math.min(e.nz, z + CX)]); return r; };
@@ -35,7 +36,7 @@ export function criarCenaCidade(THREE, cena, w0) {
   }
   const distAte = (e, c) => { const dx = Math.max(e.x - c.x, 0, c.x - e.x - e.nx * VOX), dy = Math.max(e.y - c.y, 0, c.y - e.y - e.ny * VOX), dz = Math.max(e.z - c.z, 0, c.z - e.z - e.nz * VOX); return Math.hypot(dx, dy * .6, dz); };
   function atualizar(w2, camera, dt = 1 / 60, op = {}) {
-    if (!pronto) montar(op.tratar); w = w2; camera.updateMatrixWorld(); const t0 = performance.now(), qual = op.qualidade ?? 1, alc = op.alcance ?? [170, 260, 300][qual], perto = [22, 32, 52][qual], orc = op.orcamento ?? 5; un.cNoite.value = op.noite ?? 0; un.cTempo.value = (op.tempo ?? w.t) % 7200; un.cBrilho.value = op.brilho ?? 1; un.cHora.value = op.hora ?? .43; lote.sombraAte = qual ? 32 : 22;
+    if (!pronto) montar(op.tratar); w = w2; camera.updateMatrixWorld(); const t0 = performance.now(), qual = op.qualidade ?? 1, alc = op.alcance ?? [130, 200, 300][qual], perto = [22, 32, 52][qual], orc = op.orcamento ?? 5; un.cNoite.value = op.noite ?? 0; un.cTempo.value = (op.tempo ?? w.t) % 7200; un.cBrilho.value = op.brilho ?? 1; un.cHora.value = op.hora ?? .43; lote.sombraAte = qual ? 32 : 22;
     if (w.terreno.sujo.size) { let a = 1e9, b = 1e9, c = -1, d = -1; for (const s of w.terreno.sujo) { a = Math.min(a, s % 4096); c = Math.max(c, s % 4096); b = Math.min(b, s / 4096 | 0); d = Math.max(d, s / 4096 | 0); } tc.refazer(a * 32 - 1, b * 32 - 1, c * 32 + 33, d * 32 + 33); }
     chao.atualizar(camera, orc * .4, alc, qual); w.terreno.sujo.clear(); capim.atualizar(camera, qual);
     const corpos = new Map(); for (const c of w.corpos) if (c.est) corpos.set(c.est, c); const F = []; const cam = camera.position;
@@ -49,11 +50,11 @@ export function criarCenaCidade(THREE, cena, w0) {
     dados.quadro = (dados.quadro || 0) + 1; for (const [id, s] of S) if (!w.est.has(id)) { soltar(s.itens); soltar(s.job); S.delete(id); }
     F.sort((a, b) => a[0] - b[0]); let feitos = 0; for (const [, s] of F) { const resta = () => performance.now() - t0 < orc || !feitos; if (!resta()) break;
       if (s.suja?.size && s.nivel === 0 && !s.job && s.quer === 0) { const a = performance.now(); s.nivelJ = 0; for (const k of [...s.suja]) { if (!resta()) break; s.suja.delete(k); malhaDe(s, s.itens[k], s.corpo); feitos++; dados.refeitos++; } dados.tRefazer = performance.now() - a; } else { s.suja?.clear(); while (resta()) { feitos++; if (passoDe(s, s.corpo)) break; } } }
-    dados.fila = F.length - (feitos ? 1 : 0); for (const [id, t] of contato) { if (t - dt > 0) contato.set(id, t - dt); else { contato.delete(id); const e = w.est.get(id); if (e) tc.contato(e.x, e.z, e.x + e.nx * VOX, e.z + e.nz * VOX); break; } }
+    const inteira = longe.atualizar(w, e => S.get(e.id)?.itens, op.orcamento > 20 ? 60 : 1); dados.fila = (inteira ? 0 : 1) + F.length - (feitos ? 1 : 0); for (const [id, t] of contato) { if (t - dt > 0) contato.set(id, t - dt); else { contato.delete(id); const e = w.est.get(id); if (e) tc.contato(e.x, e.z, e.x + e.nx * VOX, e.z + e.nz * VOX); break; } }
     props.atualizar(camera, dt, un.cNoite.value, alc, qual); dados.tMalha = performance.now() - t0;
   }
   return { atualizar, dados, get lotes() { return { lote, lv, chao }; }, get props() { return props; },
     // Tela de carga: monta tudo em volta da câmera de uma vez, em fatias de `ms`. Devolve quanto ainda falta.
     preparar(w2, camera, op = {}, ms = 40) { atualizar(w2, camera, 1 / 60, { ...op, orcamento: ms }); return dados.fila; },
-    descartar() { if (!pronto) return; cena.remove(lote, lv); lote.dispose(); lv.dispose(); chao.descartar(); capim.descartar(); props.descartar(); tc.descartar(); tx.descartar(); for (const k of ['predio', 'vidro', 'chao', 'agua', 'capim']) mats[k].dispose(); for (const k in mp) mp[k].dispose(); S.clear(); } };
+    descartar() { if (!pronto) return; cena.remove(lote, lv); lote.dispose(); lv.dispose(); chao.descartar(); capim.descartar(); longe.descartar(); props.descartar(); tc.descartar(); tx.descartar(); for (const k of ['predio', 'vidro', 'chao', 'agua', 'capim']) mats[k].dispose(); for (const k in mp) mp[k].dispose(); S.clear(); } };
 }

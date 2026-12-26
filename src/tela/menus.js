@@ -100,9 +100,9 @@ export function criarMenus(raiz, { ajustes, hud, som, retrato, stands = () => []
     chance(s) { const p = m.querySelector('.chance'); if (!p) return; const t = s > 0 ? `Um Mandom ainda pode voltar o tempo: ${Math.ceil(s)} s` : ''; if (p.textContent !== t) p.textContent = t; p.hidden = !t; },
     voltar() { if (tela === 'pausa') mostrar(null); else if (tela && tela !== 'inicio' && tela !== 'fim') voltar(); },
     quadro(dt) { tempo += dt; if (!cv) return; const q = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), W = Math.round(q.width * d), H = Math.round(q.height * d); if (W && (cv.width !== W || cv.height !== H)) { cv.width = W; cv.height = H; } if (!W) return; giroA += (giro - giroA) * Math.min(1, dt * 7); const c = cv.getContext('2d');
-      if (tela === 'criar') { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); if (!retrato?.(cv, visual, tempo, dt, { giro: giroA, lado: 1.25, y: .52 })) desenharRetrato(cv, visual, tempo); return; }
+      if (tela === 'criar') { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); if (!retrato?.(cv, visual, tempo, dt, { giro: giroA, lado: 1.06, y: .5 })) desenharRetrato(cv, visual, tempo); return; }
       if (tempo < .5 || !retrato) return desenharRetrato(cv, visual, tempo); // a capa aparece primeiro, o boneco 3D chega logo depois
-      desenharRetrato(cv, visual, tempo, true); c.setTransform(1, 0, 0, 1, 0, 0); if (!retrato(cv, visual, tempo, dt, { giro: .3 + Math.sin(tempo * .8) * .16, lado: .92, x: .4, y: .68 })) desenharRetrato(cv, visual, tempo); },
+      desenharRetrato(cv, visual, tempo, true); c.setTransform(1, 0, 0, 1, 0, 0); if (!retrato(cv, visual, tempo, dt, { giro: .3 + Math.sin(tempo * .8) * .16, lado: .88, x: .42, y: .6 })) desenharRetrato(cv, visual, tempo); },
     virou(lado) { if (tela === 'editar') { fundo(true, true); if (lado) editor.abrir(); else editor.por(); } else if (lado && (tela === 'inicio' || tela === 'pausa')) refazer(); }, // com a tela virada, o último quadro da partida se perde
   };
 }
