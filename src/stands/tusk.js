@@ -18,7 +18,7 @@ import { raio, solidoEm, alturaEm, superficieEm, SUP } from '../sim/voxel.js';
 import * as F from '../sim/fisica.js';
 import { registrar, rumo, miraDe, chamar, socoDoStand, ferirAndando } from './comum.js';
 
-const PHI = (1 + Math.sqrt(5)) / 2, E0 = 580, M_UNHA = 0.004, R_UNHA = 0.03, I_UNHA = 0.4 * M_UNHA * R_UNHA * R_UNHA;
+const PHI = (1 + Math.sqrt(5)) / 2, E0 = 700, M_UNHA = 0.004, R_UNHA = 0.03, I_UNHA = 0.4 * M_UNHA * R_UNHA * R_UNHA;
 const CHEIA = 0.95, CUSTO4 = 3200, GIRO4 = 4000, ESPIRAL = 0.45; // J tirados do movimento, J no giro, s para fechar a espiral
 const achar = (w, id) => w.lutadores.find(l => l.id === id);
 const prontas = d => d.unhas.reduce((n, t) => n + (t <= 0), 0);
@@ -129,7 +129,7 @@ registrar({
   id: 'tusk', nome: 'Tusk', grito: 'チュミミ〜ン', cor: '#ff95c4', alcance: 2.5, forca: 1300, nivelMax: 1,
   botoes: [
     { id: 'rajada', nome: 'Unhas', icone: 'unha', modo: 'segurar' },
-    { id: 'leque', nome: 'Cinco unhas', icone: 'leque', modo: 'mira', recarga: 0.9, folego: 0.05 },
+    { id: 'leque', nome: 'Cinco unhas', icone: 'leque', modo: 'mira', recarga: 0.75, folego: 0.05 },
     { id: 'dourada', nome: 'Rotação dourada', icone: 'espiral', modo: 'segurar', recarga: 0.5, folego: 0.08 },
     { id: 'patins', nome: 'Deslizar', icone: 'passo', modo: 'toque', recarga: 2.2, folego: 0.06 },
     { id: 'buraco', nome: 'ACT 3', icone: 'buraco', modo: 'mira', recarga: 12, folego: 0.2, nivel: 1 },

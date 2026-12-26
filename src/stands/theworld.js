@@ -59,7 +59,7 @@ registrar({
   id: ID, nome: 'The World', grito: '無駄', cor: '#D2D64D', alcance: 10, forca: 5200,
   botoes: [
     { id: 'rajada', nome: 'Muda', icone: 'soco', modo: 'segurar' },
-    { id: 'parar', nome: 'Parar', icone: 'pausa', modo: 'toque', recarga: 28, preparo: 0.8, folego: 0.1 },
+    { id: 'parar', nome: 'Parar', icone: 'pausa', modo: 'toque', recarga: 32, preparo: 0.8, folego: 0.1 },
     { id: 'facas', nome: 'Facas', icone: 'faca', modo: 'mira', recarga: 0.7 },
     { id: 'golpe', nome: 'Soco', icone: 'golpe', modo: 'toque', recarga: 2.6, preparo: 0.25 },
     { id: 'carregar', nome: 'Carregar', icone: 'erguer', modo: 'mira', recarga: 0.6 },
@@ -69,7 +69,7 @@ registrar({
   impedido(w, l, b) { return b === 'parar' && l.livreNoTempo > 0 || b === 'facas' && l.stand.d.facas < 1; },
   usar(w, l, b, mira) {
     if (b === 'parar') parar(w, l); else if (b === 'facas') return facas(w, l, mira); else if (b === 'rolo') return rolo(w, l, mira);
-    else if (b === 'golpe') { podeSangue(w, l, estocada(w, l, l.stand.nivel ? 7000 : 4600, { alcance: 5 })); }
+    else if (b === 'golpe') { podeSangue(w, l, estocada(w, l, l.stand.nivel ? 7000 : 4000, { alcance: 5 })); }
     else if (b === 'carregar') { if (cargaDe(w, l)) lancar(w, l, mira); else return erguer(w, l); }
   },
   passo(w, l, h) {
@@ -77,7 +77,7 @@ registrar({
     if (d.facas < 12 && !(l.livreNoTempo > 0)) { d.volta = (d.volta || 0) + h; if (d.volta > 1.6) { d.volta = 0; d.facas++; } }
     const c = cargaDe(w, l); if (d.carga && (!c || l.tonto > 0.5 || c.camada !== l.camada)) { if (c) delete c.seguradoPor; d.carga = null; }
     else if (c) { const y = l.y + 1.3 + (c.h ? c.h[1] : c.rb || c.r), q = Math.min(14, 14 * Math.cbrt(600 / Math.max(600, c.m))); c.parado = false; c.sono = 0; c.vx = limitar((l.x + l.vx * 0.05 - c.x) * q, -18, 18); c.vy = limitar((y - c.y) * q, -14, 14) + 0.16; c.vz = limitar((l.z + l.vz * 0.05 - c.z) * q, -18, 18); if (c.wx !== undefined) { c.wx *= 0.8; c.wy *= 0.8; c.wz *= 0.8; } chamar(l, 'erguer', c, 0.4); }
-    if (!c) { const antes = d.rajA || 0; if (rajada(w, l, h, { E: 1050, cadencia: 11 }) && l.stand.nivel && (d.rajA || 0) < antes && mirado(w, l, 3)) l.vida = Math.min(l.vidaMax, l.vida + 0.12); }
+    if (!c) { const antes = d.rajA || 0; if (rajada(w, l, h, { E: l.stand.nivel ? 1050 : 950, cadencia: 11 }) && l.stand.nivel && (d.rajA || 0) < antes && mirado(w, l, 3)) l.vida = Math.min(l.vidaMax, l.vida + 0.12); }
   },
   acabar(w, l) { soltarTempo(w, l.id); const c = cargaDe(w, l); if (c) delete c.seguradoPor; delete l.percebeParado; },
   situacao(w, l) { const d = l.stand.d, p = w.tempo.parado?.[l.id]; return [{ botao: 'parar', ligado: !!p, progresso: p ? p.resta / p.total : undefined, texto: p ? p.resta.toFixed(1) : '' }, { botao: 'facas', texto: String(d.facas), bloqueado: d.facas < 1 }, { botao: 'carregar', ligado: !!d.carga }]; },

@@ -8,7 +8,7 @@ import { limitar, dist, sorteio } from '../sim/base.js';
 import { fato, fotoDe, pedirVolta, novoId } from '../sim/mundo.js';
 import { raio } from '../sim/voxel.js';
 import * as F from '../sim/fisica.js';
-import { registrar, lei, chamar, rumo, miraDe, lutador, ameaca, pronto, antecipar } from './comum.js';
+import { registrar, lei, chamar, rumo, miraDe, lutador, mirado, ameaca, pronto, antecipar } from './comum.js';
 
 const ID = 'mandom', S = 6;
 function voltar(w, l) {
@@ -37,7 +37,7 @@ function atirar(w, l, mira) {
   const d = l.stand.d; if (d.balas < 1) { fato(w, 'vazio', { x: l.x, y: l.y, z: l.z, quem: l.id }); d.carrega = Math.max(d.carrega || 0, 0.01); return false; }
   d.balas--; d.carrega = 0; const s = desvio(l), o = { x: l.x, y: l.y + 0.08, z: l.z }, m = rumo(l, o, mira), a = (sorteio(w) + sorteio(w) - 1) * s, b = (sorteio(w) + sorteio(w) - 1) * s, v = 280; // Colt Single Action: 16,5 g a 280 m/s
   const x = m.x + m.z * a, y = m.y + b + 4.9 * m.d / v / v, z = m.z - m.x * a, q = Math.hypot(x, y, z);
-  F.atirar(w, l, { tipo: 'bala', x: o.x + m.x * 0.62, y: o.y + m.y * 0.62, z: o.z + m.z * 0.62, vx: x / q * v, vy: y / q * v, vz: z / q * v, r: 0.03, m: 0.0165, vida: 1.5, fura: 420, dano: 30, corta: true }); F.empurrar(w, l, -m.x * 14, 0, -m.z * 14); d.mirou = 0; return true;
+  F.atirar(w, l, { tipo: 'bala', x: o.x + m.x * 0.62, y: o.y + m.y * 0.62, z: o.z + m.z * 0.62, vx: x / q * v, vy: y / q * v, vz: z / q * v, r: 0.03, m: 0.0165, vida: 1.5, fura: 420, dano: l.stand.nivel ? 38 : 30, corta: true }); F.empurrar(w, l, -m.x * 14, 0, -m.z * 14); d.mirou = 0; return true;
 }
 function rolar(w, l, mira) {
   const c = l.cmd, n = Math.hypot(c.mx, c.mz); let x = c.mx / n, z = c.mz / n; if (n < 0.2) { const m = rumo(l, l, mira), s = sorteio(w) < 0.5 ? -1 : 1; x = m.z * s; z = -m.x * s; }
@@ -68,7 +68,7 @@ registrar({
     if (l.stand.preparo?.botao === 'voltar') chamar(l, 'relogio', null, 0.4);
     // recarrega bala por bala quando a mão está livre
     if (d.balas < 6 && !mira && !l.cmd.b.rajada && !l.stand.preparo && !(l.tonto > 0)) { d.carrega = (d.carrega || 0) + h; if (d.carrega > 0.5) { d.carrega = 0; d.balas++; fato(w, 'bala', { x: l.x, y: l.y, z: l.z, quem: l.id, n: d.balas }); } }
-    if (l.cmd.b.rajada && !(d.coronha > 0) && !(l.tonto > 0) && !l.stand.preparo) { d.coronha = 0.36; const m = rumo(l); F.socar(w, l, { x: l.x, y: l.y, z: l.z }, m, 1, 0.38, 620, { tipo: 'coronha', impulso: 1.5 }); fato(w, 'soco', { x: l.x + m.x, y: l.y + m.y, z: l.z + m.z, quem: l.id, E: 620, dx: m.x, dy: m.y, dz: m.z, arma: 'revolver' }); }
+    if (l.cmd.b.rajada && !(d.coronha > 0) && !(l.tonto > 0) && !l.stand.preparo) { d.coronha = 0.36; const m = rumo(l), a = mirado(w, l, 2.8, 0.9); if (a && l.chao && dist(a, l) > 1.1) F.empurrar(w, l, m.x * l.m * 4.5, 0, m.z * l.m * 4.5); /* entra com o corpo */ F.socar(w, l, { x: l.x, y: l.y, z: l.z }, m, 1.7, 0.55, 1900, { tipo: 'coronha', impulso: 0.4 }); fato(w, 'soco', { x: l.x + m.x, y: l.y + m.y, z: l.z + m.z, quem: l.id, E: 1500, dx: m.x, dy: m.y, dz: m.z, arma: 'revolver' }); }
   },
   situacao(w, l) { const d = l.stand.d, q = d.relogio > 0; return [{ botao: 'atirar', texto: String(d.balas), bloqueado: d.balas < 1, progresso: d.balas < 6 && d.carrega ? d.carrega / 0.5 : undefined }, { botao: 'voltar', bloqueado: q, texto: q ? Math.ceil(d.relogio) + '' : '' }]; },
   ia: {

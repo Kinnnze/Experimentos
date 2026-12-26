@@ -55,8 +55,9 @@ function assentar(b, voltas) {
 function moverRigido(w, b, h) {
   const a = { x: 0, y: -G * (b.leve ?? 1), z: 0 }; for (const f of leis.forca) f(w, b, a); b.vx += a.x * h; b.vy += a.y * h; b.vz += a.z * h; const agua = naAgua(w, b);
   if (agua) { const k = Math.max(0, 1 - 2.5 * h), leve = b.tipo === 'prop' ? 1.1 : .55; b.vx *= k; b.vy *= k; b.vz *= k; b.wx *= k; b.wy *= k; b.wz *= k; b.vy += G * leve * h; }
-  const v = Math.hypot(b.vx, b.vy, b.vz), giro = Math.hypot(b.wx, b.wy, b.wz), gm = 30 / Math.max(1, b.rb); if (giro > gm) { b.wx *= gm / giro; b.wy *= gm / giro; b.wz *= gm / giro; }
-  const n = limitar(Math.ceil((v + Math.min(giro, gm) * b.rb * .7) * h / .35), 1, 10), q = h / n; juntarEsts(w, b.x, b.y, b.z, b.rb + v * h + .2); let toque = false, Etot = 0, Epico = 0, hx = 0, hy = 0, hz = 0, noChao = 0, Echao = 0;
+  let v = Math.hypot(b.vx, b.vy, b.vz); if (v > 340) { const k = 340 / v; b.vx *= k; b.vy *= k; b.vz *= k; v = 340; } // nada pesado passa do som: sem isto, pedaços se empurrando podiam somar velocidade até congelar
+  const giro = Math.hypot(b.wx, b.wy, b.wz), gm = 30 / Math.max(1, b.rb); if (giro > gm) { b.wx *= gm / giro; b.wy *= gm / giro; b.wz *= gm / giro; }
+  const n = limitar(Math.ceil((v + Math.min(giro, gm) * b.rb * .7) * h / .35), 1, 10), q = h / n; juntarEsts(w, b.x, b.y, b.z, b.rb + Math.min(v * h, 24) + .2); let toque = false, Etot = 0, Epico = 0, hx = 0, hy = 0, hz = 0, noChao = 0, Echao = 0;
   for (let s = 0; s < n; s++) {
     const d = { x: b.vx * q, y: b.vy * q, z: b.vz * q }; for (const f of leis.espaco) f(w, b, d); b.x += d.x; b.y += d.y; b.z += d.z; rodar(b.q, b.wx, b.wy, b.wz, q); matriz(b.q, RA);
     nK = 0; let xp = 0, xn = 0, yp = 0, yn = 0, zp = 0, zn = 0; const P = b.pts, sup = superficieEm(w, b.x, b.z), mu = aderencia[sup] ?? .7, c0 = b.y - b.rb < alturaEm(w, b.x, b.z) + 4;
@@ -100,7 +101,7 @@ function dirigir(b, h, noChao) {
 }
 function moverSolto(w, c, h) { // esfera livre: caco ou o que os poderes criarem
   const a = { x: 0, y: -G * (c.leve ?? 1), z: 0 }; for (const f of leis.forca) f(w, c, a); c.vx += a.x * h; c.vy += a.y * h; c.vz += a.z * h; if (naAgua(w, c)) { const k = Math.max(0, 1 - 3 * h); c.vx *= k; c.vy *= k; c.vz *= k; }
-  const v = Math.hypot(c.vx, c.vy, c.vz), n = limitar(Math.ceil(v * h / .3), 1, 16), q = h / n; let toque = false; juntarEsts(w, c.x, c.y, c.z, c.r + v * h + .1);
+  const v = Math.hypot(c.vx, c.vy, c.vz), n = limitar(Math.ceil(v * h / .3), 1, 16), q = h / n; let toque = false; juntarEsts(w, c.x, c.y, c.z, c.r + Math.min(v * h, 60) + .1);
   for (let s = 0; s < n; s++) {
     const d = { x: c.vx * q, y: c.vy * q, z: c.vz * q }; for (const f of leis.espaco) f(w, c, d); c.x += d.x; c.y += d.y; c.z += d.z;
     const g = alturaEm(w, c.x, c.z) + c.r; if (c.y < g) { c.y = g; toque = true; if (c.vy < 0) c.vy = c.vy < -1.2 ? -c.vy * c.quica : 0; }
