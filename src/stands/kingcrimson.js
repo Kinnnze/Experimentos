@@ -4,7 +4,7 @@
    w.tempo.destino = [{ id, quem, por, t, x, y, z, px, py, pz, tipo, visto }]: fatos que o mundo vai cumprir.
    campo { tipo: 'epitaph', soDe, imagens: [{ t, tipo, quem, por, n, x, y, z, cenas: [{ id, x, y, z, olhar, soco }] }], trilhas: { id: [x,y,z, ...] }, horizonte }
    l.cego (s): sangue nos olhos. l.stand.d: { apagando, armado, epitaph, perigo }
-   Eventos: tempoApagado {quem, fase:'inicio'|'fim', dur}, visao {quem, soDe}, cegou {alvo, autor}, aparou {quem} */
+   Eventos: tempoApagado {quem, fase:'inicio'|'fim', dur}, visao {quem, soDe}, cegou {alvo, autor}, aparou {quem}, cumpriu {alvo} (um tiro 'estilhaco' com `busca` leva o que restou de uma previsão) */
 import { limitar, dist, clonar } from '../sim/base.js';
 import { fato, passo, sistemas, PUROS, novoId } from '../sim/mundo.js';
 import { marcaAgora, desfazerAte } from '../sim/voxel.js';
@@ -46,17 +46,30 @@ function terminar(w, l) {
 function cortar(w, l) { estocada(w, l, l.stand.nivel ? 11000 : 8200, { alcance: 3, tipo: 'corte' }); }
 
 // ---------- destino ----------
-// Um fato visto puxa quem está nele até o ponto visto. Fora do tempo, ele não alcança a pessoa.
+// Um fato visto acontece, mas nunca mexe na vontade nem no corpo de quem foi visto: é a ameaça que acaba achando a pessoa.
+// 1) O bot que ia bater corrige o rumo de leve. 2) Se mesmo assim o golpe não chegou na hora, um estilhaço de verdade sai do lugar
+// de onde ele viria e procura a pessoa: a previsão se cumpre mais fraca. Parede, aparo e guarda seguram; só apagar aquele instante a desfaz.
 export function destinar(w, f) { const D = w.tempo.destino ||= []; if (D.some(q => q.quem === f.quem && q.visto === f.visto && Math.abs(q.t - f.t) < 0.7)) return; D.push({ id: novoId(w, 'f'), ...f }); if (D.length > 24) D.shift(); }
 lei('forca', (w, e, a) => {
-  const D = w.tempo.destino; if (!D || !D.length || e.tipo !== 'lutador' || e.foraDoTempo) return;
+  const D = w.tempo.destino; if (!D || !D.length || e.tipo !== 'lutador' || !e.bot || e.foraDoTempo) return;
   for (const f of D) {
-    const T = f.t - w.t; if (T <= 0.03 || T > 1.1) continue; const eu = f.quem === e.id; if (!eu && f.por !== e.id || !eu && f.px === undefined) continue;
-    const dx = (eu ? f.x : f.px) - e.x, dz = (eu ? f.z : f.pz) - e.z, ax = 2 * (dx - e.vx * T) / (T * T), az = 2 * (dz - e.vz * T) / (T * T), n = Math.hypot(ax, az), k = Math.min(1, 15 / (n || 1)); a.x += ax * k; a.z += az * k;
+    const T = f.t - w.t; if (f.por !== e.id || f.px === undefined || T <= 0.05 || T > 0.9) continue; const v = lutador(w, f.quem); if (!v || v.morto || v.foraDoTempo) continue;
+    const dx = v.x + f.px - f.x - e.x, dz = v.z + f.pz - f.z - e.z, ax = 2 * (dx - e.vx * T) / (T * T), az = 2 * (dz - e.vz * T) / (T * T), n = Math.hypot(ax, az), k = Math.min(1, 6 / (n || 1)); a.x += ax * k; a.z += az * k;
   }
 });
+function cumprir(w, f) { // o que sobrou da previsão, com energia de verdade
+  const v = lutador(w, f.quem); if (!v || v.morto) return; const de = lutador(w, f.por), X = de && !de.morto ? de.x : f.px ?? f.x, Y = de && !de.morto ? de.y + .2 : f.y + 1.2, Z = de && !de.morto ? de.z : f.pz ?? f.z;
+  let dx = X - v.x, dy = Y - v.y, dz = Z - v.z, D = Math.hypot(dx, dy, dz); if (D < 1) { dx = Math.sin(v.olhar) * 2; dy = 1.5; dz = Math.cos(v.olhar) * 2; D = Math.hypot(dx, dy, dz); } const k = limitar(D, 1.6, 7) / D, x = v.x + dx * k, y = v.y + Math.max(.3, dy * k), z = v.z + dz * k;
+  const E = 200 + 100 * (f.tipo === 'morreu' ? 18 : limitar(f.n * .3, 4, 18)), V = 42, d = Math.hypot(v.x - x, v.y - y, v.z - z) || 1;
+  F.atirar(w, f.por && lutador(w, f.por) || null, { tipo: 'estilhaco', x, y, z, vx: (v.x - x) / d * V, vy: (v.y - y) / d * V, vz: (v.z - z) / d * V, r: .06, m: 2 * E / (V * V), vida: 1, busca: v.id }); fato(w, 'cumpriu', { x, y, z, alvo: v.id, soDe: f.visto });
+}
 lei('passo', (w, dt) => {
-  const D = w.tempo.destino; if (D?.length) w.tempo.destino = D.filter(f => f.t > w.t - 0.05 && !(Math.abs(f.t - w.t) < 0.3 && lutador(w, f.quem)?.foraDoTempo));
+  const D = w.tempo.destino; if (D?.length) {
+    for (const e of w.eventos) if (e.t === 'dano' && e.n > 3) for (const f of D) if (f.quem === e.alvo && f.t - w.t < 0.6) f.feito = true;
+    if (!w.simulando) for (const f of D) if (f.tipo !== 'explode' && !f.feito && w.t > f.t + 0.1) { f.feito = true; if (!lutador(w, f.quem)?.foraDoTempo) cumprir(w, f); }
+    w.tempo.destino = D.filter(f => f.t > w.t - (f.tipo === 'explode' ? 0.05 : 0.2) && !(Math.abs(f.t - w.t) < 0.3 && lutador(w, f.quem)?.foraDoTempo));
+  }
+  for (const t of w.tiros) if (t.busca && t.ritmo) { const v = lutador(w, t.busca); if (!v || v.morto || v.foraDoTempo) { delete t.busca; continue; } const x = v.x - t.x, y = v.y - t.y, z = v.z - t.z, d = Math.hypot(x, y, z) || 1, V = Math.hypot(t.vx, t.vy, t.vz), k = Math.min(1, dt * t.ritmo * 9); const nx = t.vx + (x / d * V - t.vx) * k, ny = t.vy + (y / d * V - t.vy) * k, nz = t.vz + (z / d * V - t.vz) * k, n = Math.hypot(nx, ny, nz) || 1; t.vx = nx / n * V; t.vy = ny / n * V; t.vz = nz / n * V; }
   const A = apagado(w); if (A) for (const k in A) { const a = A[k], f = a.fantasma, l = lutador(w, a.dono); if (!l || l.morto || l.stand?.id !== ID) { if (l) terminar(w, l); else delete A[k]; continue; } if (a.dur < 1.5) { f.x += f.vx * dt; f.z += f.vz * dt; } }
   for (const l of w.lutadores) { if (l.cmdReal) { Object.assign(l.cmd, l.cmdReal); delete l.cmdReal; } if (l.cego > 0 && vive(w, l)) { l.cego -= dt * l.ritmo; if (l.cego <= 0) delete l.cego; } }
 }, 40);

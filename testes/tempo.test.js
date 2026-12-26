@@ -46,7 +46,7 @@ test('King Crimson: a bala que passa por ele acerta quem está atrás; o sangue 
 test('Epitaph: só a dona vê, a imagem se cumpre, e apagar aquele instante escapa', () => {
   const cena = () => { const { w, L: [k, a] } = arena(['kingcrimson', null], 14); L(w, k).bot = false; F.criarCaixa(w, { tipo: 'prop', x: 20, y: 18, z: 20, m: 400, h: [0.6, 0.6, 0.6], quica: 0 }); tocar(w, k, 'epitaph'); return { w, k, a }; };
   let { w, k, a } = cena(); andar(w, 0.7); const c = w.campos.find(q => q.tipo === 'epitaph'); assert.ok(c.imagens.length, 'viu algo'); assert.ok(c.imagens[0].t > w.t); assert.equal(enxerga(w, L(w, a), c), false); assert.equal(enxerga(w, L(w, k), c), true); assert.ok(w.tempo.destino.some(f => f.quem === k)); const f = c.imagens[0];
-  andar(w, f.t - w.t - 0.5); L(w, k).x += 0.9; andar(w, 0.9); assert.ok(L(w, k).vida < 100, 'desviou pouco: o destino puxa de volta');
+  andar(w, f.t - w.t - 0.5); L(w, k).x += 3; const x0 = L(w, k).x; andar(w, 0.45); assert.ok(Math.abs(L(w, k).x - x0) < 0.02, 'nada puxa quem previu'); andar(w, 1); assert.ok(L(w, k).vida < 100 && L(w, k).vida > 75, 'saiu do lugar: a previsão se cumpre mais fraca, vida ' + L(w, k).vida);
   ({ w, k, a } = cena()); andar(w, 0.7); const g = w.campos.find(q => q.tipo === 'epitaph').imagens[0]; andar(w, g.t - w.t - 0.35); tocar(w, k, 'apagar'); andar(w, 1.1); assert.equal(L(w, k).vida, 100);
 });
 test('Mandom: seis segundos exatos, todos lembram, os mortos voltam', () => {
