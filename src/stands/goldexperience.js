@@ -3,7 +3,7 @@
    corpo { tipo: 'bicho', especie: 'mosca'|'cobra'|'sapo'|'escorpiao', dono, alvo, reflete }: golpe nele volta para quem bateu
    campo { tipo: 'broto', dono, est, x, y, z, etapa, alto }: árvore nascendo (a construção `est`, tipo 'arvore', ganha bloquinhos de baixo para cima)
    l.mente = { resta, total }: soco de vida; a mente corre, o corpo não acompanha (só a vítima vê em câmera lenta)
-   l.raizes = { resta, x, z, por }: raízes ou uma cobra seguram os pés ali; os braços seguem livres e uma pancada forte arrebenta
+   l.raizes = { resta, x, y, z, por }: raízes ou uma cobra seguram os pés ali; os braços seguem livres e uma pancada forte arrebenta
    l.zero = { t, dur, poses: [x,y,z,olhar, ...], por }: a pessoa refaz o próprio caminho de trás para a frente
    l.percebeApagado: vive o tempo apagado. l.stand.rec.zero: segundos até o retorno a zero voltar a valer
    Eventos: vida {quem, especie|'arvore', de}, reflexo {alvo, autor, E}, consciencia {quem, alvo}, curou {alvo, n}, zero {quem, alvo, dur}, zerado {alvo}, prendeu {quem, alvo, de: 'arvore'|'cobra'} */
@@ -36,7 +36,7 @@ lei('contato', (w, a, b, c) => {
   const v = a?.reflete ? a : b?.reflete ? b : null; if (!v) return true; const o = v === a ? b : a; if (!o || o.tipo === 'explosao') return true; if (v === a && c.tipo === 'picada') return true; const q = o.tipo === 'lutador' ? o.id : o.dono; if (!q || c.tipo === 'choque') return true; if (q === v.dono) return false;
   const l = lutador(w, q); if (l && c.E > 60) { F.ferir(w, l, { E: c.E, autor: v.dono, tipo: 'reflexo', x: l.x, y: l.y, z: l.z }); fato(w, 'reflexo', { x: v.x, y: v.y, z: v.z, alvo: q, autor: v.dono, E: c.E }); } return false;
 }, 20);
-function prender(w, dono, a, s, de) { if (a.id === dono || a.morto || a.foraDoTempo || a.ritmo === 0 || a.raizes?.resta > s) return; if (!a.raizes) fato(w, 'prendeu', { x: a.x, y: a.y - a.r, z: a.z, quem: dono, alvo: a.id, de }); a.raizes = { resta: s, x: a.x, z: a.z, por: dono }; }
+function prender(w, dono, a, s, de) { if (a.id === dono || a.morto || a.foraDoTempo || a.ritmo === 0 || a.raizes?.resta > s) return; if (!a.raizes) fato(w, 'prendeu', { x: a.x, y: a.y - a.r, z: a.z, quem: dono, alvo: a.id, de }); a.raizes = { resta: s, x: a.x, y: a.y, z: a.z, por: dono }; }
 // Pés presos: a planta puxa de volta com até 2,7 kN. Quem é arremessado a mais de 6,5 m/s arrebenta tudo.
 lei('forca', (w, e, a) => { const q = e.raizes; if (!q) return; const x = (q.x - e.x) * 70 - e.vx * 14, z = (q.z - e.z) * 70 - e.vz * 14, n = Math.hypot(x, z), k = Math.min(1, 45 / (n || 1)); a.x += x * k; a.z += z * k; });
 lei('comando', (w, l, c) => { if (l.raizes) { c.mx *= 0.15; c.mz *= 0.15; c.corre = false; c.pulo = false; } }, 22);
@@ -46,7 +46,7 @@ function viver(w, c, h) { // vontade própria: caça quem o originou, ou ronda q
   if (B.leve === 0) { const q = Math.min(1, 6 * h), s = Math.sin(w.t * 9 + c.nasceu) * 2; c.vx += (x * B.v + z * s - c.vx) * q; c.vz += (z * B.v - x * s - c.vz) * q; c.vy += (limitar(g.y + 0.3 - c.y, -1, 1) * 6 - c.vy) * q; }
   else if (c.especie === 'sapo') { c.pulo -= h; if (chao && c.pulo <= 0) { c.pulo = 0.45 + sorteio(w) * 0.5; const r = (sorteio(w) - 0.5) * 0.7, k = Math.min(1, D / 4 + 0.25); c.vx = (x * Math.cos(r) - z * Math.sin(r)) * B.v * k; c.vz = (z * Math.cos(r) + x * Math.sin(r)) * B.v * k; c.vy = 4.6; } }
   else if (chao) { const s = Math.sin(w.t * 7) * 0.35, q = Math.min(1, 9 * h); c.vx += ((x + z * s) * B.v - c.vx) * q; c.vz += ((z - x * s) * B.v - c.vz) * q; if (Math.hypot(c.vx, c.vz) < 1.2 && D > 1.5) { c.preso = (c.preso || 0) + h; if (c.preso > 0.5) { c.vy = 5.5; c.preso = 0; } } }
-  if (a && c.pica <= 0 && dist(a, c) < a.r + c.r + 0.35) { const n = dist(a, c) || 1; c.pica = 1.1; F.socar(w, c.dono, { x: c.x, y: c.y, z: c.z }, { x: (a.x - c.x) / n, y: (a.y - c.y) / n, z: (a.z - c.z) / n }, 0.5, 0.2, B.E, { tipo: 'picada', fonte: c, ignora: [c.id, c.dono], blocos: false, impulso: 0.5 }); if (c.especie === 'cobra' && w.eventos.some(e => e.t === 'dano' && e.alvo === a.id && e.tipo === 'picada')) prender(w, c.dono, a, 0.8, 'cobra'); }
+  if (a && c.pica <= 0 && dist(a, c) < a.r + c.r + 0.35) { const n = dist(a, c) || 1; c.pica = 1.1; F.socar(w, c.dono, { x: c.x, y: c.y, z: c.z }, { x: (a.x - c.x) / n, y: (a.y - c.y) / n, z: (a.z - c.z) / n }, 0.5, 0.2, B.E, { tipo: 'picada', fonte: c, ignora: [c.id, c.dono], blocos: false, impulso: 0.5 }); if (c.especie === 'cobra' && w.eventos.some(e => e.t === 'dano' && e.alvo === a.id && e.tipo === 'picada')) prender(w, c.dono, a, 1.1, 'cobra'); }
 }
 
 // ---------- árvore ----------
@@ -67,7 +67,7 @@ function brotar(w, c, h) { // 15 kN para cima em 0,45 s: abre caminho no tijolo 
     }
   }
   c.alto = e.y + c.etapa / 2; for (const o of [...vivos(w), ...w.corpos]) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d > 0.9 + o.r || o.y > c.alto + 1.2 || o.y < c.y - 1 || o.m > 6000) continue; const f = 15000 * h; F.empurrar(w, o, d > 0.05 ? dx / d * f * 0.25 : 0, Math.min(f, o.m * Math.max(0, 11 - o.vy)), d > 0.05 ? dz / d * f * 0.25 : 0); if (o.tipo === 'lutador' && o.id !== c.dono) { o.tonto = Math.max(o.tonto, 0.35); o.y = Math.max(o.y, Math.min(c.alto + o.r, o.y + 0.25)); } }
-  if (c.etapa >= 3) for (const o of vivos(w)) if (!o.raizes && !c.pegou?.[o.id] && Math.hypot(o.x - c.x, o.z - c.z) < 2.6 && Math.abs(o.y - c.y) < 1.4 && F.podeTocar(w, c, o, { E: 300 })) { (c.pegou ||= {})[o.id] = true; prender(w, c.dono, o, 1.5, 'arvore'); } // as raízes saem em volta
+  if (c.etapa >= 3) for (const o of vivos(w)) if (!o.raizes && !c.pegou?.[o.id] && Math.hypot(o.x - c.x, o.z - c.z) < 3.1 && Math.hypot(o.x - c.x, o.z - c.z) > 0.9 + o.r && (o.chao || o.y - c.y < 0.6) && Math.abs(o.y - c.y) < 1.4 && F.podeTocar(w, c, o, { E: 300 })) { (c.pegou ||= {})[o.id] = true; prender(w, c.dono, o, 1.9, 'arvore'); } // as raízes saem em volta
   if (c.etapa >= NY) { e.orig = null; c.vida = 0; } // a carga de projeto é a da árvore adulta
 }
 
@@ -95,7 +95,7 @@ lei('comando', (w, l, c) => { if (l.semVontade > 0) { c.b = {}; c.mx *= 0.3; c.m
 
 lei('passo', (w, dt) => {
   for (const l of w.lutadores) {
-    if (l.morto) continue; if (l.raizes && l.ritmo > 0 && ((l.raizes.resta -= dt * l.ritmo) <= 0 || Math.hypot(l.vx, l.vz) > 6.5 || l.foraDoTempo || Math.hypot(l.x - l.raizes.x, l.z - l.raizes.z) > 2)) delete l.raizes; if (l.semVontade > 0 && (l.semVontade -= dt * l.ritmo) <= 0) delete l.semVontade; if (l.mente && l.ritmo > 0 && (l.mente.resta -= dt) <= 0) delete l.mente;
+    if (l.morto) continue; if (l.raizes && l.ritmo > 0 && ((l.raizes.resta -= dt * l.ritmo) <= 0 || Math.hypot(l.vx, l.vz) > 6.5 || l.foraDoTempo || l.y > l.raizes.y + 0.6 || Math.hypot(l.x - l.raizes.x, l.z - l.raizes.z) > 2)) delete l.raizes; if (l.semVontade > 0 && (l.semVontade -= dt * l.ritmo) <= 0) delete l.semVontade; if (l.mente && l.ritmo > 0 && (l.mente.resta -= dt) <= 0) delete l.mente;
     const z = l.zero; if (z) { z.t += dt; const n = z.poses.length / 4 - 1, q = Math.min(1, z.t / z.dur) * n, i = Math.min(n - 1, Math.floor(q)), k = q - i; if (n > 0) { const P = z.poses, a = i * 4, b = a + 4; l.x = P[a] + (P[b] - P[a]) * k; l.y = P[a + 1] + (P[b + 1] - P[a + 1]) * k; l.z = P[a + 2] + (P[b + 2] - P[a + 2]) * k; l.olhar = P[b + 3]; } l.vx = l.vy = l.vz = 0; if (z.t >= z.dur) chegarAoZero(w, l); }
   }
   for (const c of w.corpos.slice()) if (c.tipo === 'bicho' && c.ritmo > 0) viver(w, c, dt * c.ritmo);
@@ -109,7 +109,7 @@ registrar({
   botoes: [
     { id: 'rajada', nome: 'Muda', icone: 'soco', modo: 'segurar' },
     { id: 'soco', nome: 'Soco de vida', icone: 'golpe', modo: 'toque', recarga: 6, preparo: 0.25 },
-    { id: 'arvore', nome: 'Árvore', icone: 'folha', modo: 'mira', recarga: 7, folego: 0.08 },
+    { id: 'arvore', nome: 'Árvore', icone: 'folha', modo: 'mira', recarga: 6, folego: 0.08 },
     { id: 'bicho', nome: 'Bicho', icone: 'cobra', modo: 'toque', recarga: 3.5 },
     { id: 'curar', nome: 'Curar', icone: 'coracao', modo: 'toque', recarga: 11, preparo: 1.2 },
     { id: 'pedra', nome: 'Pedra', icone: 'escorpiao', modo: 'mira', recarga: 2.5, nivel: 1 },
@@ -118,7 +118,7 @@ registrar({
   impedido(w, l, b) { return b === 'curar' && l.vida >= l.vidaMax - 1; },
   usar(w, l, b, mira) {
     if (b === 'arvore') return plantar(w, l, mira); if (b === 'bicho') return darVida(w, l, mira);
-    if (b === 'soco') { const r = estocada(w, l, 1100, { alcance: 2.4, tipo: 'vida', impulso: 0.5 }); for (const q of r?.alvos || []) { const a = lutador(w, q.id); if (a && !a.morto && q.E > 200) { a.mente = { resta: 1.6, total: 1.6 }; l.stand.d.lento = { id: a.id, ate: w.t + 1.5 }; fato(w, 'consciencia', { x: a.x, y: a.y, z: a.z, quem: l.id, alvo: a.id }); } } }
+    if (b === 'soco') { const r = estocada(w, l, 1100, { alcance: 2.8, tipo: 'vida', impulso: 0.5 }); for (const q of r?.alvos || []) { const a = lutador(w, q.id); if (a && !a.morto && q.E > 200) { a.mente = { resta: 1.6, total: 1.6 }; l.stand.d.lento = { id: a.id, ate: w.t + 1.5 }; fato(w, 'consciencia', { x: a.x, y: a.y, z: a.z, quem: l.id, alvo: a.id }); } } }
     else if (b === 'curar') { const c = w.corpos.find(q => !q.dono && q.m >= 1 && q.m < 60 && dist(q, l) < 2.5); if (c) F.tirarCorpo(w, c); const n = Math.min(30, l.vidaMax - l.vida); l.vida += n; fato(w, 'curou', { x: l.x, y: l.y, z: l.z, alvo: l.id, n }); }
     else if (b === 'pedra') { const o = l.s && l.s.fora > 0.4 ? l.s : l, m = rumo(l, o, mira), v = 280; F.atirar(w, l, { tipo: 'pedra', x: o.x + m.x * 0.7, y: o.y + m.y * 0.7, z: o.z + m.z * 0.7, vx: m.x * v, vy: m.y * v, vz: m.z * v, r: 0.05, m: 0.055, vida: 2, fura: 2200 }); chamar(l, 'apontar', mira, 0.6); }
   },
@@ -133,15 +133,16 @@ registrar({
       if (l.vida < 72 && (!a || !ctx.vis || D > 14) && !p) r.push({ botao: 'curar', valor: 0.4 + (100 - l.vida) / 130, motivo: 'recompor' }); else if (l.vida < 40 && zero && D > 5) r.push({ botao: 'curar', valor: 0.7 });
       // tiro chegando: vira mosca e volta para quem atirou; golpe forte de longe: árvore no meio do caminho
       if (p && w.tiros.some(t => t.dono !== l.id && !t.deStand && dist(t, l) < 3.4)) r.push({ botao: 'bicho', valor: 0.93, motivo: 'devolver o tiro' });
+      if (n < 4 && w.corpos.some(c => c.tipo === 'sheer' && c.dono !== l.id && dist(c, l) < 14)) r.push({ botao: 'bicho', valor: 0.9, motivo: 'isca viva' });
       if (a && pronto(l, 'arvore') && l.vida < 45 && D < 9 && D > 2 && !zero) r.push({ botao: 'arvore', valor: 0.8, mira: { x: (a.x + l.x) / 2, y: l.y - 0.4, z: (a.z + l.z) / 2 }, motivo: 'fechar o caminho', mover: 'longe' });
       if (!a) return r; if (n < 3 && D < 22) r.push({ botao: 'bicho', valor: 0.62 - n * 0.1, mira: a, motivo: 'escudo de reflexo' }); if (!ctx.vis) return r;
-      if (D < 2.9) { r.push({ botao: 'soco', valor: mente ? 0.3 : 0.88, mira: a }); r.push({ botao: 'rajada', valor: mente ? 0.93 : 0.68, mira: a, segura: mente ? 1.4 : 0.7 }); } if (D > 2.5 && D < 13 && pronto(l, 'arvore')) r.push({ botao: 'arvore', valor: mente || preparando(a) ? 0.85 : 0.74, mira: atrasDele(a, 1.6), motivo: 'prender os pés', mover: 'perto' });
+      if (D < 2.9) { r.push({ botao: 'soco', valor: mente ? 0.3 : 0.88, mira: a }); r.push({ botao: 'rajada', valor: mente ? 0.93 : 0.68, mira: a, segura: mente ? 1.4 : 0.7 }); } if (D > 2.5 && D < 13 && pronto(l, 'arvore')) r.push({ botao: 'arvore', valor: mente || preparando(a) ? 0.85 : 0.74, mira: atrasDele(a, 2), motivo: 'prender os pés', mover: 'perto' });
       if (a.raizes && D < 6) r.push({ botao: D < 2.9 ? 'soco' : 'rajada', valor: 0.9, mira: a, mover: 'perto', segura: 0.8 });
       if (R && D > 2.5 && D < 50) r.push({ botao: 'pedra', valor: 0.7, mira: antecipar(l, a, 280), segura: 0.1 }); return r;
     },
     combos: [
       { nome: 'mente sem corpo', quando: (w, l, c) => c.vis && c.dist < 3 && pronto(l, 'soco') ? 0.85 : 0, passos: [{ botao: 'soco', mira: (w, l, c) => c.alvo, mover: 'perto' }, { botao: 'rajada', espera: 0.45, segura: 1.1, mira: (w, l, c) => c.alvo, mover: 'perto', se: (w, l, c) => lento(w, l, c.alvo) }, { botao: 'arvore', espera: 0.05, mira: (w, l, c) => ({ x: c.alvo.x, y: c.alvo.y - 0.5, z: c.alvo.z }) }, { botao: 'rajada', espera: 0.5, segura: 0.6, mira: (w, l, c) => c.alvo, se: (w, l, c) => c.dist < 4 }] },
-      { nome: 'arrancar da toca', quando: (w, l, c) => c.vis && c.dist > 4 && c.dist < 12 && pronto(l, 'arvore') && pronto(l, 'bicho') ? 0.78 : 0, passos: [{ botao: 'bicho', mira: (w, l, c) => c.alvo }, { botao: 'arvore', espera: 0.4, mira: (w, l, c) => { const x = c.alvo.x - l.x, z = c.alvo.z - l.z, n = Math.hypot(x, z) || 1; return { x: c.alvo.x + c.alvo.vx * 0.3 + x / n * 1.6, y: c.alvo.y - 0.5, z: c.alvo.z + c.alvo.vz * 0.3 + z / n * 1.6 }; }, mover: 'perto' }, { botao: 'soco', espera: 0.5, mover: 'perto', mira: (w, l, c) => c.alvo, se: (w, l, c) => c.dist < 3 }] },
+      { nome: 'arrancar da toca', quando: (w, l, c) => c.vis && c.dist > 4 && c.dist < 12 && pronto(l, 'arvore') && pronto(l, 'bicho') ? 0.78 : 0, passos: [{ botao: 'bicho', mira: (w, l, c) => c.alvo }, { botao: 'arvore', espera: 0.4, mira: (w, l, c) => { const x = c.alvo.x - l.x, z = c.alvo.z - l.z, n = Math.hypot(x, z) || 1; return { x: c.alvo.x + c.alvo.vx * 0.3 + x / n * 2, y: c.alvo.y - 0.5, z: c.alvo.z + c.alvo.vz * 0.3 + z / n * 2 }; }, mover: 'perto' }, { botao: 'soco', espera: 0.5, mover: 'perto', mira: (w, l, c) => c.alvo, se: (w, l, c) => c.dist < 3 }] },
     ],
   },
 });

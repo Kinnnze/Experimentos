@@ -45,7 +45,7 @@ function agir(w, l, dt) {
         else if (x && !a && b.modo === 'segurar') S.soltar?.(w, l, b.id, miraDe(l));
       }
       S.passo?.(w, l, h); if (l.s) levarStand(w, l, h);
-    } else if (ap.rajada && !(l.socoT > 0)) { l.socoT = 0.42; const m = rumo(l); F.socar?.(w, l, { x: l.x, y: l.y, z: l.z }, m, 0.9, 0.35, 420, { tipo: 'soco' }); fato(w, 'soco', { x: l.x + m.x * 0.8, y: l.y, z: l.z + m.z * 0.8, quem: l.id }); }
+    } else if (ap.rajada && !(l.socoT > 0)) { l.socoT = 0.42; const m = rumo(l), a = mirado(w, l, 2.6, 0.9); if (a && l.chao && Math.hypot(a.x - l.x, a.z - l.z) > 1.1) F.empurrar?.(w, l, m.x * l.m * 4, 0, m.z * l.m * 4); /* dá um passo junto */ F.socar?.(w, l, { x: l.x, y: l.y, z: l.z }, m, 1.4, 0.5, 1200, { tipo: 'soco', impulso: 0.5 }); fato(w, 'soco', { x: l.x + m.x * 0.8, y: l.y, z: l.z + m.z * 0.8, quem: l.id }); }
     if (l.socoT > 0) l.socoT -= h;
     l.antes = {}; for (const k in ap) if (ap[k]) l.antes[k] = true;
   }
@@ -104,7 +104,7 @@ lei('comando', (w, l, cmd) => { if (cmd.b.arrancar && !l.antes.arrancar && l.rit
 lei('passo', (w, dt) => {
   for (const l of w.lutadores) {
     if (!l.feridas?.length || l.morto || !l.ritmo) continue; const h = dt * l.ritmo;
-    for (const f of l.feridas.slice()) if ((f.s -= f.v * h) <= 0) { l.feridas = l.feridas.filter(q => q !== f); F.ferir(w, l, { E: f.E, autor: f.autor, tipo: f.tipo, proprio: true }); if (l.morto) break; }
+    for (const f of l.feridas.slice()) if ((f.s -= f.v * h) <= 0) { l.feridas = l.feridas.filter(q => q !== f); F.ferir(w, l, { E: f.E, autor: f.autor, tipo: f.tipo, proprio: true }); if (l.morto || !l.feridas) break; }
   }
 });
 // Quando um Stand é atingido, o dano vai para o dono: `alvo.dono` resolve isso no lado da física.

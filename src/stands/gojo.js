@@ -70,7 +70,7 @@ lei('contato', (w, a, b) => {
 function cuidarInfinito(w, l, h) {
   const d = l.stand.d, c = campoDe(w, l, 'infinito'); if (desperto(l) && !c && !(d.queimado > 0) && l.folego > 0.05) return ligar(w, l); if (!c) return;
   if (l.folego <= 0.005 || d.queimado > 0 || l.tonto > 0.6 && !desperto(l)) return desligar(w, l);
-  c.x = l.x; c.y = l.y; c.z = l.z; c.camada = l.camada || 0; l.folego = Math.max(0, l.folego - h * (desperto(l) ? 0.03 : 0.3)); // o corpo repõe 0,22/s
+  c.x = l.x; c.y = l.y; c.z = l.z; c.camada = l.camada || 0; l.folego = Math.max(0, l.folego - h * (desperto(l) ? 0.03 : 0.285)); // o corpo repõe 0,22/s
   for (const k in c.presos) if (w.t - c.presos[k].t > 0.1) delete c.presos[k]; if (c.aberto && w.t > c.aberto.ate) c.aberto = null;
   const antes = c.D; if (l.cmd.b.infinito && d.tecla !== undefined) { d.tecla += h; if (d.tecla > 0.3) { c.D = Math.min(D_MAX, c.D + 3.2 * h); l.folego = Math.max(0, l.folego - 0.15 * h); } } else c.D = Math.max(D0, c.D - 6 * h);
   const cresce = c.D - antes; if (c.D <= D0 + 0.05) return; // o campo cresce: a distância até ele é a mesma, então tudo é levado para fora
@@ -223,7 +223,7 @@ lei('passo', (w, dt) => {
     else if (c.tipo === 'vermelho') {
       const t = w.tiros.find(q => q.id === c.tiro), e = t ? null : w.eventos.find(q => q.t === 'cravou' && q.tiro === c.tiro), a = { x: c.x, y: c.y, z: c.z }, p = t || e || c, ux = p.x - a.x, uy = p.y - a.y, uz = p.z - a.z, u2 = ux * ux + uy * uy + uz * uz; let nasceu = false;
       // Convergência e divergência no mesmo ponto: o espaço ali deixa de ter medida.
-      for (const z of w.campos) if (z.tipo === 'azul' && z.trab > z.total * 0.4) { const k = u2 ? limitar(((z.x - a.x) * ux + (z.y - a.y) * uy + (z.z - a.z) * uz) / u2, 0, 1) : 0; if (Math.hypot(a.x + ux * k - z.x, a.y + uy * k - z.y, a.z + uz * k - z.z) < 0.8 + (z.r - 0.35)) { nascerRoxo(w, z.x, z.y, z.z, c.dx * 90, c.dy * 90, c.dz * 90, 1, c.dono); tirar(w, z); nasceu = true; break; } }
+      for (const z of w.campos) if (z.tipo === 'azul' && z.trab > z.total * 0.4) { const k = u2 ? limitar(((z.x - a.x) * ux + (z.y - a.y) * uy + (z.z - a.z) * uz) / u2, 0, 1) : 0; if (Math.hypot(a.x + ux * k - z.x, a.y + uy * k - z.y, a.z + uz * k - z.z) < 0.8 + (z.r - 0.35)) { nascerRoxo(w, z.x, z.y, z.z, c.dx * 90, c.dy * 90, c.dz * 90, 1, c.dono); tirar(w, z); nasceu = true; const g = achar(w, c.dono), R = g?.stand?.id === 'gojo' && desperto(g) && g.stand.rec; if (R) { R.azul = Math.max(R.azul || 0, 14); R.vermelho = Math.max(R.vermelho || 0, 14); } break; } /* somar os dois cansa a técnica inteira */ }
       if (nasceu) { tirar(w, c); w.tiros = w.tiros.filter(q => q.id !== c.tiro); continue; }
       c.x = p.x; c.y = p.y; c.z = p.z; if (t) { const v = Math.hypot(t.vx, t.vy, t.vz); if (v > 5) { c.dx = t.vx / v; c.dy = t.vy / v; c.dz = t.vz / v; } } else { tirar(w, c); noLugar(w, c, () => repelir(w, c.x - c.dx * 0.15, c.y - c.dy * 0.15, c.z - c.dz * 0.15, { x: c.dx, y: c.dy, z: c.dz }, c.E, c.dono)); }
     }
@@ -241,7 +241,7 @@ lei('sabe', (w, l, assunto, alvo) => {
 function bater(w, l, h) {
   const d = l.stand.d; if (!l.cmd.b.rajada || l.tonto > 0 || l.folego < 0.02 || d.carga > 0 || l.stand.preparo || d.passo) { d.soco = 0; d.seq = 0; return; }
   d.soco = (d.soco || 0) + h * 6.2; l.folego = Math.max(0, l.folego - 0.2 * h); if (d.soco < 1) return; d.soco -= 1; d.seq = (d.seq || 0) + 1; d.mao = -(d.mao || 1);
-  const q = rumo(l), forte = d.seq % 6 === 0; let E = (forte ? 2300 : 850) * (d.zona > 0 ? 1.2 : 1);
+  const q = rumo(l), forte = d.seq % 6 === 0; let E = (forte ? 2000 : 700) * (d.zona > 0 ? 1.2 : 1);
   if (!(d.queimado > 0)) for (const o of [...vivos(w), ...w.corpos]) { // Azul no punho: o espaço entre os dois some
     if (o.id === l.id || o.parado || !mesmaCamada(o, l) || o.m > 400) continue; const x = o.x - l.x, y = o.y - l.y, z = o.z - l.z, n = Math.hypot(x, y, z) || 1e-6; if (n > 4.5 || n < 1 || (x * q.x + y * q.y + z * q.z) / n < 0.88 || distReal(w, l, o) > 5) continue;
     const v = (o.vx * x + o.vy * y + o.vz * z) / n, k = Math.min(9, 3 + n * 1.6) + v; if (k > 0) F.empurrar(w, o, -x / n * k * o.m, -y / n * k * o.m * 0.6, -z / n * k * o.m);
@@ -270,7 +270,7 @@ registrar({
     { id: 'azul', nome: 'Azul', icone: 'azul', modo: 'segurar', recarga: 7, folego: 0.15 },
     { id: 'passo', nome: 'Passo', icone: 'passo', modo: 'toque', recarga: 2.5, folego: 0.15 },
     { id: 'vermelho', nome: 'Vermelho', icone: 'vermelho', modo: 'mira', recarga: 8, folego: 0.25, preparo: 0.35 },
-    { id: 'roxo', nome: 'Roxo', icone: 'roxo', modo: 'segurar', recarga: 28, folego: 0.4, nivel: 1 },
+    { id: 'roxo', nome: 'Roxo', icone: 'roxo', modo: 'segurar', recarga: 34, folego: 0.4, nivel: 1 },
     { id: 'vazio', nome: 'Vazio Ilimitado', icone: 'dominio', modo: 'toque', recarga: 120, folego: 0.5, nivel: 1, preparo: 1.1 },
   ],
   iniciar(w, l) { l.stand.d = { soco: 0, seq: 0, mao: 1, passo: null, carga: 0, queimado: 0, zona: 0, olhos: [] }; },
@@ -297,7 +297,7 @@ registrar({
     const d = l.stand.d; if (d.queimado > 0) d.queimado = Math.max(0, d.queimado - h); if (d.zona > 0) d.zona = Math.max(0, d.zona - h);
     if (d.carga > 0) { d.carga += h; if (l.tonto > 0) { d.carga = 0; fato(w, 'interrompido', { x: l.x, y: l.y, z: l.z, quem: l.id }); } else if (d.carga > 3) this.lancarRoxo(w, l, miraDe(l)); }
     andarPasso(w, l, h); bater(w, l, h); cuidarInfinito(w, l, h);
-    if (desperto(l) && l.vida < l.vidaMax && l.folego > 0.2 && !(l.tonto > 0) && !(d.queimado > 0)) { l.vida = Math.min(l.vidaMax, l.vida + 1.5 * h); l.folego -= 0.05 * h; }
+    if (desperto(l) && l.vida < l.vidaMax && l.folego > 0.2 && !(l.tonto > 0) && !(d.queimado > 0)) { l.vida = Math.min(l.vidaMax, l.vida + 1 * h); l.folego -= 0.05 * h; }
     if (w.tick % 10 === 0) d.olhos = vivos(w).filter(o => o !== l && mesmaCamada(o, l) && Math.hypot(o.x - l.x, o.y - l.y, o.z - l.z) < 40).map(o => ({ id: o.id, x: o.x, y: o.y, z: o.z, folego: o.folego, stand: o.stand?.id || null, nivel: o.stand?.nivel || 0, preparo: o.stand?.preparo?.botao || null }));
   },
   acabar(w, l) { const v = campoDe(w, l, 'vazio'); if (v) fecharVazio(w, v, true); w.campos = w.campos.filter(c => c.dono !== l.id || !['infinito', 'azul', 'vazio'].includes(c.tipo)); },
@@ -314,7 +314,9 @@ registrar({
       if (d.queimado > 0) { if (a && a.dist < 2) r.push({ botao: 'rajada', valor: 0.45, segura: 0.4, motivo: 'só os punhos' }); return r; }
       if (!desperto(l)) {
         if (!c && l.folego > 0.12 && (logo.length || perto.some(i => i.dist < 2.4 && i.visto && !(i.tonto > 0)))) r.push({ botao: 'infinito', valor: logo.length ? 0.95 : 0.6, segura: 0.05, motivo: 'segurar o golpe' });
-        if (c && !Object.keys(c.presos).length && !logo.length && !perto.length) r.push({ botao: 'infinito', valor: 0.7, segura: 0.05, motivo: 'poupar fôlego' });
+        const mira = a && a.visto && a.dist < 26 && (a.stand || a.arma) && !(a.tonto > 0); // à vista de quem atira, o campo fica ligado enquanto o fôlego deixa
+        if (!c && mira && l.folego > 0.6) r.push({ botao: 'infinito', valor: 0.68, segura: 0.05, motivo: 'andar protegido' });
+        if (c && !Object.keys(c.presos).length && !logo.length && !perto.length && !(mira && l.folego > 0.35)) r.push({ botao: 'infinito', valor: 0.7, segura: 0.05, motivo: 'poupar fôlego' });
         if (c && l.folego > 0.45 && perto.some(i => i.parede < 2.5 && i.dist < 3.5)) r.push({ botao: 'infinito', valor: 0.72, segura: 1.1, motivo: 'esmagar contra a parede' });
       }
       const fuga = ctx.fuga || Emax > 6000 && !(c && l.folego > 0.4); // golpe maior que o fôlego aguenta: sair

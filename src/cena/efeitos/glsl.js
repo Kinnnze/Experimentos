@@ -2,6 +2,9 @@
 // quem escreve nestes uniformes é `poderes.js`, lendo o estado; quem lê é qualquer superfície, partícula ou o céu.
 import * as T from 'three';
 export const NLUZ = 4;
+// Saída de cor já multiplicada pela opacidade `a`. Direto na tela (qualidade baixa) converter o produto clareava tudo que é fraco:
+// converte a cor inteira e só depois multiplica. No alvo do pós-efeito dá na mesma.
+export const SAIDA = '{ float A_ = clamp(a, 1e-4, 1.); gl_FragColor.rgb = linearToOutputTexel(vec4(max(gl_FragColor.rgb, 0.) / A_, 1.)).rgb * A_; }';
 const v3 = () => new T.Vector3(), v4 = () => new T.Vector4(), cor = c => new T.Color(c);
 export const U = {
   uCalmo: { value: 0 },          // menos movimento, sem clarões

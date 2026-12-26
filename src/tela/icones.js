@@ -52,6 +52,7 @@ const I = {
   mais: `<path d="M16 5V27M5 16H27" ${T}/>`, x: `<path d="M7 7L25 25M25 7L7 25" ${T}/>`,
   estrela: `<path d="M16 3L19.500 12L29 12.500L21.500 18.500L24 28L16 22.500L8 28L10.500 18.500L3 12.500L12.500 12Z" ${C}/>`,
   menu: `<path d="M12 7V25M20 7V25" ${T} style="stroke-width:5"/>`, tela: `<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20" ${T}/>`,
+  mover: `<path d="M16 3V29M3 16H29M12 7L16 3L20 7M12 25L16 29L20 25M7 12L3 16L7 20M25 12L29 16L25 20" ${T}/>`,
   ajustes: `<path d="M4 9H14M22 9H28M4 23H9M17 23H28" ${T}/><circle cx="18" cy="9" r="4" ${T}/><circle cx="13" cy="23" r="4" ${T}/>`,
   cadeado: `<path d="M8 14H24V27H8ZM11 14V10Q11 5 16 5Q21 5 21 10V14" ${T}/>`, girar: `<rect x="11" y="4" width="11" height="19" rx="2.500" ${T}/><path d="M5 17Q4 27 15 28M12 25L15 28L12 31" ${T}/>`,
 };

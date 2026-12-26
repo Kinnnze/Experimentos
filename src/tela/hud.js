@@ -21,27 +21,46 @@ export const escuro = cor => { const m = /^#?(..)(..)(..)/.exec(cor || '') || [0
 
 // Lugar de cada botão a partir do canto do polegar (para dentro, para cima), em px na escala 1.
 export const SLOTS = {
-  b0: { x: 66, y: 68, r: 42 }, pular: { x: 150, y: 41, r: 31 }, b1: { x: 139, y: 117, r: 31 }, b2: { x: 75, y: 155, r: 31 },
-  b3: { x: 222, y: 101, r: 28 }, b4: { x: 190, y: 169, r: 28 }, b5: { x: 131, y: 214, r: 28 }, pegar: { x: 222, y: 33, r: 25 }, b6: { x: 58, y: 232, r: 28 }, cancelar: { x: 58, y: 232, r: 29 },
+  b0: { x: 48, y: 50, r: 34 }, pular: { x: 123, y: 35, r: 26 }, b1: { x: 109, y: 96, r: 26 }, b2: { x: 53, y: 127, r: 26 },
+  b3: { x: 183, y: 86, r: 24 }, b4: { x: 158, y: 138, r: 24 }, b5: { x: 114, y: 172, r: 24 }, pegar: { x: 187, y: 30, r: 23 }, b6: { x: 60, y: 189, r: 24 }, cancelar: { x: 116, y: 230, r: 24 },
 };
-const MAX_Y = 232 + 29;
+const TOPO = 58, ALTO = 230 + 24, LARGO = 187 + 23, R_MIN = 22; // R_MIN: nenhum alvo de toque fica menor que 44 px
+// Peças que podem ser arrumadas. Lugar: [ax, ay, x, y], a partir da borda ax (e, m, d) e ay (t, m, b), para dentro, na escala 1.
+// some: pode ser escondida. troca: muda de lado no modo canhoto. Nos botões e no analógico o lugar é o do centro.
+export const PECAS = {
+  mapa: { nome: 'Mini-mapa', some: 1, d: ['e', 't', 0, 0], e: ['e', 't', 0, 0] },
+  bussola: { nome: 'Bússola', some: 1, d: ['m', 't', 0, 0], e: ['m', 't', 26, 44] },
+  relogio: { nome: 'Relógio', some: 1, d: ['m', 't', 0, 22], e: ['m', 't', 26, 66] },
+  zona: { nome: 'Aviso da área', d: ['m', 't', 0, 49], e: ['m', 't', 26, 93] },
+  contas: { nome: 'De pé e abates', some: 1, d: ['d', 't', 46, 4], e: ['d', 't', 46, 4] },
+  pausa: { nome: 'Pausa', d: ['d', 't', 0, 0], e: ['d', 't', 0, 0] },
+  feed: { nome: 'Lista de quedas', some: 1, d: ['d', 't', 0, 45], e: ['d', 't', 0, 128] },
+  cartao: { nome: 'Cartão do Stand', some: 1, troca: 1, d: ['e', 't', 0, 112], e: ['e', 't', 0, 154] },
+  aviso: { nome: 'Avisos', some: 1, d: ['m', 't', 0, 96], e: ['m', 't', 0, 208] },
+  vida: { nome: 'Vida e fôlego', d: ['m', 'b', 0, 4], e: ['e', 't', 4, 114] },
+  oferta: { nome: 'Item ao alcance', troca: 1, d: ['m', 'b', -20, 50], e: ['m', 'm', 0, 86] },
+  direcional: { nome: 'Analógico', troca: 1, r: 44, d: ['e', 'b', 100, 92], e: ['e', 'b', 84, 96] },
+  pular: { nome: 'Pular' }, b0: { nome: 'Ataque' }, b1: { nome: 'Poder 2' }, b2: { nome: 'Poder 3' }, b3: { nome: 'Poder 4' }, b4: { nome: 'Poder 5' }, b5: { nome: 'Poder 6' }, b6: { nome: 'Arma na mão' }, pegar: { nome: 'Pegar' }, cancelar: { nome: 'Cancelar mira' },
+};
 
 const CURTO = { 'Vazio Ilimitado': 'Vazio', 'Soco com Azul': 'Soco azul', 'Rotação dourada': 'Dourada', 'Bites the Dust': 'Bites Dust', 'Soco de vida': 'Vida' }; // o nome inteiro aparece no cartão
 export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situacaoDe, podeArrancar, nomeDe, corDe, aoPausar, aoTrocar }) {
-  const h = el('div', 'hud'); h.innerHTML = `
+  const peca = (id, x) => `<div class="peca" data-p="${id}">${x}</div>`, h = el('div', 'hud'); h.innerHTML = `
   <div class="vinheta"></div>
-  <div class="topo">
-    <div class="esq"><div class="mapa" data-ui role="button" aria-label="Abrir mapa"><canvas></canvas></div><span class="bairro"></span></div>
-    <div class="centro"><canvas class="bussola"></canvas><div class="relogio" role="timer" aria-label="Relógio do universo"><b></b><i>:</i><b></b><i>,</i><b></b></div><div class="zona" hidden></div><div class="zona fora destino" role="alert" hidden></div></div>
-    <div class="dir"><div class="linha"><div class="conta vivos"><b></b><span>de pé</span></div><div class="conta abates"><b></b><span>abates</span></div><button class="pausa" data-ui aria-label="Pausar">${icone('menu')}</button></div><ul class="feed"></ul></div>
-  </div>
-  <div class="vida"><div class="nome"><span class="stand"></span><b class="num"></b></div><div class="barra"><i class="atras"></i><i class="cheia"></i></div><div class="folego"><i></i></div></div>
+  ${peca('mapa', '<div class="mapa" data-ui role="button" aria-label="Abrir mapa"><canvas></canvas></div><span class="bairro"></span>')}
+  ${peca('bussola', '<canvas class="bussola"></canvas>')}
+  ${peca('relogio', '<div class="relogio" role="timer" aria-label="Relógio do universo"><b></b><i>:</i><b></b><i>,</i><b></b></div>')}
+  ${peca('contas', '<div class="linha"><div class="conta vivos"><b></b><span>de pé</span></div><div class="conta abates"><b></b><span>abates</span></div></div>')}
+  ${peca('pausa', `<button class="pausa" data-ui aria-label="Pausar">${icone('menu')}</button>`)}
+  ${peca('feed', '<ul class="feed"></ul>')}
+  ${peca('vida', '<div class="vida"><div class="nome"><span class="stand"></span><b class="num"></b></div><div class="barra"><i class="atras"></i><i class="cheia"></i></div><div class="folego"><i></i></div></div>')}
   <div class="cruz"><i></i><i></i><i></i><i></i><u></u></div><div class="alvo" hidden><span></span><div><i></i></div></div>
   <div class="numeros"></div><div class="rumos"></div>
   <div class="direcional" hidden><i></i></div><div class="trava" hidden>${icone('cadeado')}</div>
   <div class="botoes"></div>
-  <div class="oferta" hidden><div class="txt"></div><button data-ui class="manter">Manter</button></div>
-  <div class="cartao" hidden></div><div class="aviso" role="status" hidden></div>
+  ${peca('oferta', '<div class="oferta" hidden><div class="txt"></div><button data-ui class="manter">Manter</button></div>')}
+  ${peca('zona', '<div class="zona" hidden></div><div class="zona fora destino" role="alert" hidden></div>')}
+  ${peca('cartao', '<div class="cartao" hidden></div>')}${peca('aviso', '<div class="aviso" role="status" hidden></div>')}
   <div class="espectador" hidden><button data-ui class="ant" aria-label="Anterior">‹</button><div><small>Assistindo</small><b></b></div><button data-ui class="prox" aria-label="Próximo">›</button><button data-ui class="sair">Resultado</button></div>
   <div class="mapao" data-ui hidden><canvas width="720" height="720"></canvas></div>`;
   raiz.append(h); const $ = s => h.querySelector(s), mapa = criarMapa(), cMini = $('.mapa canvas'), cBus = $('.bussola'), cMao = $('.mapao canvas');
@@ -56,14 +75,47 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
 
   // ---- botões
   const empe = () => A > L;
-  const lugar = slot => { const p = ajustes.v.pos[empe() ? 'empe' : 'deitado'][slot], b = SLOTS[slot]; return { x: p?.x ?? b.x, y: p?.y ?? b.y, r: b.r * (p?.k ?? 1) }; };
-  const canto = () => { const s = getComputedStyle(h), q = n => parseFloat(s.getPropertyValue(n)) || 0; return { lado: q(ajustes.v.canhoto ? 'padding-left' : 'padding-right'), baixo: q('padding-bottom') }; };
+  const lado = () => empe() ? 'empe' : 'deitado', PE = {}; for (const e of h.querySelectorAll('.peca')) PE[e.dataset.p] = e;
+  const medidas = {}, caixas = {}; let rascunho = null, borda = { t: 8, d: 10, b: 8, e: 10 }, escalaH = 1; // rascunho: { id, rec } enquanto a peça é arrastada
+  const mexida = id => rascunho?.id === id ? rascunho.rec : ajustes.v.pos[lado()][id] || {};
+  const lerBorda = () => { const s = getComputedStyle(h), q = n => parseFloat(s.getPropertyValue(n)) || 0; borda = { t: q('padding-top'), d: q('padding-right'), b: q('padding-bottom'), e: q('padding-left') }; };
+  const VIRA = { e: 'd', d: 'e', m: 'm' }, virada = id => ajustes.v.canhoto && (PECAS[id].troca || SLOTS[id]); // o que muda de lado no canhoto é guardado como se fosse destro
+  function lugarDe(id) { // [ax, ay, x, y] já do lado certo
+    const p = mexida(id), b = SLOTS[id] ? ['d', 'b', SLOTS[id].x, SLOTS[id].y] : PECAS[id][empe() ? 'e' : 'd'], q = p.x === undefined ? [...b] : [p.ax || b[0], p.ay || b[1], p.x, p.y];
+    if (virada(id)) { if (q[0] === 'm') q[2] = -q[2]; q[0] = VIRA[q[0]]; } return q;
+  }
+  const px = (a, v, i, f, T, k) => a === 'm' ? T / 2 + v * k : a === 'e' || a === 't' ? i + v * k : T - f - v * k, naTela = (v, m, i, f, T) => Math.max(i + m, Math.min(T - f - m, v));
+  // Peça comum: presa pela borda mais perto, para crescer para dentro. O lugar é o dessa borda (ou o do meio).
+  function porPeca(id) {
+    const e = PE[id], p = mexida(id), k = escalaH * (p.k ?? 1), [ax, ay, x, y] = lugarDe(id); classe(e, 'fora', p.off); varr(e, 'opacity', (p.o ?? 100) / 100);
+    const w0 = e.offsetWidth, h0 = e.offsetHeight; if (w0 && h0) medidas[id] = [w0, h0]; const [w, a] = (medidas[id] || [0, 0]).map(v => v * k), fx = ax === 'm' ? 0 : ax === 'e' ? w / 2 : -w / 2, fy = ay === 'm' ? 0 : ay === 't' ? a / 2 : -a / 2;
+    const cx = naTela(px(ax, x, borda.e, borda.d, L, escalaH) + fx, Math.min(w, L - borda.e - borda.d) / 2, borda.e, borda.d, L), cy = naTela(px(ay, y, borda.t, borda.b, A, escalaH) + fy, Math.min(a, A - borda.t - borda.b) / 2, borda.t, borda.b, A); caixas[id] = { x: cx, y: cy, w, h: a, k };
+    varr(e, 'transform-origin', (ax === 'e' ? '0' : ax === 'd' ? '100%' : '50%') + ' ' + (ay === 't' ? '0' : ay === 'b' ? '100%' : '50%')); varr(e, 'transform', `translate(${Math.round((cx - fx) * 10) / 10}px,${Math.round((cy - fy) * 10) / 10}px) translate(${ax === 'e' ? 0 : ax === 'd' ? -100 : -50}%,${ay === 't' ? 0 : ay === 'b' ? -100 : -50}%) scale(${Math.round(k * 1000) / 1000})`);
+  }
+  const lugarBt = id => { const [ax, ay, x, y] = lugarDe(id), p = mexida(id), r = Math.max(R_MIN, (SLOTS[id]?.r ?? PECAS[id].r) * escala * (p.k ?? 1)), s = SLOTS[id] ? Math.min(escala, cabe) : escala; return { r, x: px(ax, x, borda.e, borda.d, L, s), y: px(ay, y, borda.t, borda.b, A, s), solto: p.x === undefined }; };
+  let cabe = 9;
   function zonasAgora() { const z = []; for (const [id, b] of bots) if (!b.e.hidden || id === 'cancelar') z.push({ id, x: b.x, y: b.y, r: b.r, modo: b.modo }); controles.definirZonas(z); }
+  function porBotoes() {
+    escala = ajustes.v.tamanho / 100 * limitar(Math.min(L, A) / 400, .94, 1.3); cabe = Math.min((A - TOPO - borda.b) / ALTO, L * .62 / LARGO);
+    const F = []; for (const id in SLOTS) F.push({ id, ...lugarBt(id) });
+    const prende = q => { q.x = naTela(q.x, q.r + 3, borda.e - 6, borda.d - 6, L); q.y = naTela(q.y, q.r + 3, 4, 2, A); }; for (const q of F) prende(q);
+    // Grandes demais para a tela: os que não foram mexidos se afastam até deixarem de se cobrir.
+    if (escala > cabe) for (let n = 0; n < 60; n++) { let bate = false; for (const a of F) for (const b of F) { if (a === b || !b.solto) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, m = a.r + b.r + 5 - d; if (m <= .3) continue; bate = true; const f = m * (a.solto ? .5 : 1) / d; b.x += dx * f; b.y += dy * f; if (a.solto) { a.x -= dx * f; a.y -= dy * f; } } for (const q of F) prende(q); if (!bate) break; }
+    for (const q of F) { caixas[q.id] = { x: q.x, y: q.y, r: q.r, w: q.r * 2, h: q.r * 2 }; for (const b of bots.values()) if (b.slot === q.id) { b.x = q.x; b.y = q.y; b.r = q.r; varr(b.e, '--r', q.r.toFixed(1)); varr(b.e, 'opacity', (mexida(q.id).o ?? ajustes.v.opacidade) / 100); varr(b.e, 'transform', `translate(${(q.x - q.r).toFixed(1)}px,${(q.y - q.r).toFixed(1)}px)`); } }
+    const d = lugarBt('direcional'); d.r = Math.max(32, d.r); d.x = naTela(d.x, d.r + 4, borda.e - 6, borda.d - 6, L); d.y = naTela(d.y, d.r + 4, 0, 0, A); caixas.direcional = { x: d.x, y: d.y, r: d.r, w: d.r * 2, h: d.r * 2 }; varr(R.dir, 'opacity', (mexida('direcional').o ?? 100) / 100);
+    controles.definirDirecional({ x: d.x, y: d.y, r: d.r, fixo: ajustes.v.fixo }); zonasAgora();
+  }
   function arrumar() {
-    const q = canto(), can = ajustes.v.canhoto; escala = ajustes.v.tamanho / 100 * limitar(Math.min(L, A) / 380, .92, 1.3); escala = Math.min(escala, (A - 104) / MAX_Y, L * .7 / 252); // sempre abaixo do topo e sem tapar o direcional
-    classe(h, 'canhoto', can); varr(h, '--op', ajustes.v.opacidade / 100); varr(h, '--largo', Math.round(252 * escala + q.lado) + 'px');
-    for (const b of bots.values()) { const p = lugar(b.slot), r = p.r * escala, x0 = p.x * escala + q.lado; b.x = limitar(can ? x0 : L - x0, r + 2, L - r - 2); b.y = limitar(A - q.baixo - p.y * escala, r + 2, A - r - 2); b.r = r; b.e.style.width = b.e.style.height = r * 2 + 'px'; b.e.style.transform = `translate(${b.x - r}px,${b.y - r}px)`; }
-    zonasAgora();
+    lerBorda(); escalaH = ajustes.v.hud / 100 * limitar(Math.min(L, A) / 412, .94, 1.45); classe(h, 'canhoto', ajustes.v.canhoto); for (const id in PE) porPeca(id); porBotoes(); if (editando) descanso(); else telas();
+  }
+  function telas() { const d = Math.min(2, devicePixelRatio || 1); for (const c of [cMini, cBus]) { const q = c.getBoundingClientRect(), l = Math.round(q.width * d), a = Math.round(q.height * d); if (l && (c.width !== l || c.height !== a)) { c.width = l; c.height = a; } } }
+  try { const ob = new ResizeObserver(l => { for (const i of l) porPeca(i.target.dataset.p); }); for (const id in PE) ob.observe(PE[id]); } catch { /* navegador antigo: fica onde estava */ }
+  // Centro da peça em px → registro para guardar. Prende na borda do terço da tela em que ela está.
+  function registro(id, x, y) {
+    const c = caixas[id], r = c.r, ate = { ...mexida(id) }; let ax, ay, vx, vy, k;
+    if (r) { k = SLOTS[id] ? Math.min(escala, cabe) : escala; ax = SLOTS[id] ? (virada(id) ? 'e' : 'd') : x < L / 2 ? 'e' : 'd'; ay = 'b'; vx = ax === 'e' ? x - borda.e : L - borda.d - x; vy = A - borda.b - y; }
+    else { k = escalaH; ax = x < L * .36 ? 'e' : x > L * .64 ? 'd' : 'm'; ay = y < A * .36 ? 't' : y > A * .64 ? 'b' : 'm'; vx = ax === 'm' ? x - L / 2 : ax === 'e' ? x - c.w / 2 - borda.e : L - borda.d - x - c.w / 2; vy = ay === 'm' ? y - A / 2 : ay === 't' ? y - c.h / 2 - borda.t : A - borda.b - y - c.h / 2; }
+    if (virada(id)) { if (ax === 'm') vx = -vx; ax = VIRA[ax]; } const n = v => Math.round(v / k * 10) / 10; return { ...ate, ax, ay, x: n(vx), y: n(vy) };
   }
   function criarBotao(id, slot, { nome, ic, cor, modo = 'toque', tecla }) {
     const e = el('div', 'bt ' + slot, `<div class="ic">${icone(ic)}</div><em></em><span>${limpo(nome)}</span>${tecla ? `<kbd>${tecla}</kbd>` : ''}`); e.dataset.id = id; e.style.setProperty('--cor', cor); if (escuro(cor)) e.classList.add('escuro');
@@ -72,15 +124,24 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   const ICARMA = { faca: 'faca', revolver: 'pistola', bastao: 'bastao', granada: 'bomba' };
   function lista(eu) { // os botões de agora: os do Stand, mais a arma que estiver na mão
     const a = eu?.arma, S = eu?.stand && moduloDe(eu), arma = a && { nome: ARMAS[a.tipo]?.nome || 'Arma', icone: ICARMA[a.tipo] || 'faca', modo: 'segurar', recarga: 0 };
-    if (!S) return [{ id: 'rajada', nome: 'Soco', icone: 'soco', modo: 'segurar', recarga: 0, ...arma }]; const l = botoesDe(eu).slice(0, 6); if (a) l.push({ ...arma, id: 'arma' }); return l;
+    if (!S) return [{ id: 'rajada', nome: 'Soco', icone: 'soco', modo: 'segurar', recarga: 0, ...arma }]; const l = botoesDe(eu).slice(0, 6); if (a) l.push({ ...arma, id: 'arma' }); return l; // a arma tem vaga própria (b6)
   }
+  let ultEu = null;
   function montar(eu) {
+    ultEu = eu; if (editando) return lista(eu);
     const S = eu?.stand && moduloDe(eu), l = lista(eu), as = (S ? eu.stand.id + eu.stand.nivel : '-') + (eu?.arma?.tipo || '') + l.map(b => b.id).join(); if (as === assinatura) return l; assinatura = as;
     R.botoes.textContent = ''; bots = new Map(); const cor = S ? corDe(eu) : '#ffffff';
-    l.forEach((b, i) => criarBotao(b.id, 'b' + i, { nome: CURTO[b.nome] || b.nome, ic: b.icone || b.id, cor: i ? '#ffffff' : cor, modo: b.modo, tecla: b.id === 'arma' ? 'T' : NOME_TECLA[i] })); varr(h, '--stand', cor);
+    l.forEach((b, i) => criarBotao(b.id, b.id === 'arma' ? 'b6' : 'b' + i, { nome: CURTO[b.nome] || b.nome, ic: b.icone || b.id, cor: i ? '#ffffff' : cor, modo: b.modo, tecla: b.id === 'arma' ? 'T' : NOME_TECLA[i] })); varr(h, '--stand', cor);
     criarBotao('pular', 'pular', { nome: 'Pular', ic: 'salto', cor: '#ffd91a', tecla: 'Espaço' }); criarBotao('pegar', 'pegar', { nome: 'Pegar', ic: 'flecha', cor: '#4be38a', tecla: 'F' }).e.hidden = true; criarBotao('cancelar', 'cancelar', { nome: 'Cancelar', ic: 'x', cor: '#ff6b6b', tecla: 'X' }).e.hidden = true;
-    controles.definirBotoes(l.map(b => b.id)); arrumar(); return l;
+    controles.definirBotoes(l.map(b => b.id)); porBotoes(); return l;
   }
+  // Na edição aparecem todas as vagas: o Stand de agora empresta nome e desenho às que usa.
+  function montarTudo() {
+    const S = ultEu?.stand && moduloDe(ultEu), l = lista(ultEu).filter(b => b.id !== 'arma'); R.botoes.textContent = ''; bots = new Map(); assinatura = '';
+    for (let i = 0; i < 7; i++) { const b = l[i], arma = i === 6; criarBotao('v' + i, 'b' + i, { nome: arma ? 'Arma' : b ? CURTO[b.nome] || b.nome : i ? `Poder ${i + 1}` : 'Ataque', ic: arma ? 'faca' : b ? b.icone || b.id : 'mais', cor: i || !S ? '#ffffff' : corDe(ultEu) }); }
+    criarBotao('pular', 'pular', { nome: 'Pular', ic: 'salto', cor: '#ffd91a' }); criarBotao('pegar', 'pegar', { nome: 'Pegar', ic: 'flecha', cor: '#4be38a' }); criarBotao('cancelar', 'cancelar', { nome: 'Cancelar', ic: 'x', cor: '#ff6b6b' });
+  }
+  const descanso = () => { const c = caixas.direcional; R.dir.hidden = false; R.dir.style.width = R.dir.style.height = c.r * 2 + 'px'; R.dir.style.transform = `translate(${c.x - c.r}px,${c.y - c.r}px)`; R.dirI.style.transform = ''; classe(R.dir, 'parado', !editando); classe(R.dir, 'corre', false); };
   function estado(w, eu, l, cmd) {
     const sit = eu.stand ? situacaoDe(w, eu) : [], st = eu.stand; for (const b of l) {
       const q = bots.get(b.id); if (!q) continue; const ar = eu.arma && (b.id === 'arma' || !st), s = sit.find(z => z.botao === b.id) || (ar ? { texto: eu.arma.tipo === 'bastao' ? '' : eu.arma.n, canto: 1 } : {}), rec = ar ? eu.arma.rec : st?.rec?.[b.id] || 0, total = ar ? ARMAS[eu.arma.tipo]?.rec || 1 : b.recarga || rec || 1, pre = st?.preparo?.botao === b.id ? st.preparo : null;
@@ -92,10 +153,11 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
 
   // ---- direcional
   function direcional() {
-    const d = controles.direcional, on = !!d && !d.trava; some(R.dir, !on); some(R.trava, !(d && (d.trava || d.pronta || d.corre))); classe(R.trava, 'presa', d?.trava || d?.pronta);
-    if (on) { const m = Math.hypot(d.x - d.x0, d.y - d.y0), k = Math.min(1, d.r / (m || 1)); R.dir.style.cssText = `width:${d.r * 2}px;height:${d.r * 2}px;transform:translate(${d.x0 - d.r}px,${d.y0 - d.r}px)`; R.dirI.style.transform = `translate(${(d.x - d.x0) * k}px,${(d.y - d.y0) * k}px)`; classe(R.dir, 'corre', d.corre); R.trava.style.transform = `translate(${d.x0 - 20}px,${Math.max(4, d.y0 - d.r * 2.5 - 20)}px)`; }
-    else if (d) R.trava.style.transform = `translate(${ajustes.v.canhoto ? L - 96 : 56}px,${A - 150}px)`;
+    const d = controles.direcional, on = !!d && !d.trava, c = caixas.direcional; some(R.trava, !(d && (d.trava || d.pronta || d.corre))); classe(R.trava, 'presa', d?.trava || d?.pronta);
+    if (on) { const m = Math.hypot(d.x - d.x0, d.y - d.y0), k = Math.min(1, d.r / (m || 1)); some(R.dir, false); classe(R.dir, 'parado', false); R.dir.style.width = R.dir.style.height = d.r * 2 + 'px'; R.dir.style.transform = `translate(${d.x0 - d.r}px,${d.y0 - d.r}px)`; R.dirI.style.transform = `translate(${(d.x - d.x0) * k}px,${(d.y - d.y0) * k}px)`; classe(R.dir, 'corre', d.corre); R.trava.style.transform = `translate(${d.x0 - 20}px,${Math.max(4, d.y0 - d.r * 2.5 - 20)}px)`; }
+    else { if (dedo.matches && !d && c) descanso(); else some(R.dir, true); if (d && c) R.trava.style.transform = `translate(${c.x - 20}px,${c.y - 20}px)`; }
   }
+  const dedo = matchMedia('(pointer:coarse)');
 
   // ---- números de dano e direção de onde veio
   const nums = Array.from({ length: 18 }, () => { const e = el('b'); $('.numeros').append(e); e.hidden = true; return { e, t: 9, n: 0 }; }), arcos = Array.from({ length: 5 }, () => { const e = el('i'); $('.rumos').append(e); e.style.opacity = 0; return { e, t: 9 }; });
@@ -118,9 +180,10 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
         else if (f.autor === eu.id) { numero(f); pisca(R.cruz, 'acerto'); }
       }
       if (f.t === 'entrega') { mapa.marcar({ id: f.item, tipo: f.tipo, x: f.x, y: f.y, z: f.z }); avisar('Flecha dourada no mapa', 'ouro', 2.6); }
+      if (f.t === 'voltouTempo' || f.t === 'poeira') { for (const li of [...R.feed.children]) { const v = w.lutadores.find(l => l.id === li.dataset.id); if (v && !v.morto) li.remove(); } if (/ fora!$/.test(R.aviso.textContent)) { avisoT = 0; R.aviso.hidden = true; } } // quedas desfeitas saem da lista
       if (f.t === 'prendeu' && f.alvo === eu.id) avisar(f.de === 'cobra' ? 'Pés presos pela cobra' : 'Pés presos pelas raízes', 'tempo', 1.4);
       if (f.t === 'zonaPerto') avisar('Área fecha em 15 s', 'tempo', 2.4);
-      if (f.t === 'morreu') { const a = w.lutadores.find(l => l.id === f.autor), b = w.lutadores.find(l => l.id === f.alvo); if (b) { const li = el('li', b.id === eu.id || a?.id === eu.id ? 'meu' : '', a && a !== b ? `${nomeCor(a)}<span>derrubou</span>${nomeCor(b)}` : `${nomeCor(b)}<span>caiu ${CAUSA[f.tipo] || ''}</span>`); R.feed.prepend(li); setTimeout(() => li.remove(), 5000); while (R.feed.children.length > 4) R.feed.lastChild.remove(); if (a?.id === eu.id && b.id !== eu.id) avisar(`${limpo(b.nome)} fora!`, 'abate', 1.8); } }
+      if (f.t === 'morreu') { const a = w.lutadores.find(l => l.id === f.autor), b = w.lutadores.find(l => l.id === f.alvo); if (b?.copia) { if (b.copia.dono === eu.id && b.copia.papel === 'outroEu') avisar('Um outro eu caiu', 'tempo', 1.6); } else if (b) { const li = el('li', b.id === eu.id || a?.id === eu.id ? 'meu' : '', a && a !== b ? `${nomeCor(a)}<span>derrubou</span>${nomeCor(b)}` : `${nomeCor(b)}<span>caiu ${CAUSA[f.tipo] || ''}</span>`); li.dataset.id = b.id; R.feed.prepend(li); setTimeout(() => li.remove(), 5000); while (R.feed.children.length > 4) R.feed.lastChild.remove(); if (a?.id === eu.id && b.id !== eu.id) avisar(`${limpo(b.nome)} fora!`, 'abate', 1.8); } }
     }
   }
   function avisar(html, cls = '', t = 3) { R.aviso.className = 'aviso ' + cls; R.aviso.innerHTML = html; R.aviso.hidden = false; avisoT = t; }
@@ -145,14 +208,30 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
     const b = bots.get('pegar'), on = !!nome; if (b.e.hidden === on) { b.e.hidden = !on; zonasAgora(); if (!on) controles.largar('pegar', 'some'); }
     if (on) { texto(b.sp, nome); const ic = solta ? 'x' : m.tipo === 'cura' ? 'coracao' : m.tipo === 'arma' ? ICARMA[m.dados?.arma] || 'pegar' : 'flecha'; if (poe(b.e, 'ic', ic)) b.e.querySelector('.ic').innerHTML = icone(ic); if (poe(R.ofertaT, 'h', sub)) R.ofertaT.innerHTML = sub; } some(R.oferta, !on); some(R.manter, !troca);
   }
+  // ---- edição: cada peça mostra um exemplo do que costuma trazer
+  let guardado = null;
+  function exemplos(v) {
+    if (!v) { for (const [e, filhos, hid, cls, st] of guardado || []) { e.replaceChildren(...filhos); e.hidden = hid; e.className = cls; e.style.cssText = st; } guardado = null; return; }
+    const d = h.querySelector('.destino'), alvo = [R.feed, R.oferta, R.zona, d, R.cartao, R.aviso]; guardado = alvo.map(e => [e, [...e.childNodes], e.hidden, e.className, e.style.cssText]); const troca = (e, x) => { const t = document.createElement('template'); t.innerHTML = x; e.replaceChildren(t.content); e.hidden = false; };
+    troca(R.feed, '<li><b>Hana</b><span>derrubou</span><b>Breno</b></li><li><b>Mirela</b><span>caiu na queda</span></li>'); troca(R.oferta, '<div class="txt">Trocar <b>Mandom</b>?</div><button class="manter">Manter</button>'); troca(R.zona, 'Área fecha em 15 s'); R.zona.className = 'zona'; d.hidden = true; troca(R.aviso, 'Área fecha em 15 s'); R.aviso.className = 'aviso tempo';
+    const S = moduloDe(ultEu || {}), l = S ? botoesDe(ultEu).slice(0, 6) : []; if (S) R.cartao.style.setProperty('--cor', corDe(ultEu)); else { R.cartao.style.setProperty('--cor', '#ffb400'); R.cartao.className = 'cartao'; }
+    troca(R.cartao, `<small>Flecha!</small><h2>${S ? limpo(nomeDe(ultEu)) : 'Nome do Stand'}</h2><ul>${(l.length ? l.map(b => [b.icone || b.id, b.nome, resumoDe(ultEu.stand.id, b)]) : ['soco', 'faca', 'escudo', 'estrela', 'salto', 'raio'].map((i, n) => [i, 'Poder ' + (n + 1), 'O que ele faz.'])).map(([i, a, b]) => `<li>${icone(i)}<b>${limpo(a)}</b><span>${limpo(b)}</span></li>`).join('')}</ul>`);
+    if (!ultEu) { ['01', '24', '5'].forEach((t, i) => texto(R.rel[i], t)); texto(R.vivos, '30'); texto(R.abates, '0'); texto(R.num, '100'); texto(R.stand, 'Sem Stand'); texto(R.bairro, 'Rua das Lojas'); telas(); try { bussola({ campos: [], itens: [] }, { x: 0, z: 0, stand: { d: {} } }, { giro: 0 }); } catch { /* só um exemplo */ } }
+  }
   const api = {
-    raiz: h, mapa, avisar, cartao, alternarMapa, arrumar, montar, manter, canto, lugar, empe,
-    get bots() { return bots; }, get itemPerto() { return itemPerto; }, get solta() { return solta; }, get troca() { return troca; }, get editando() { return editando; }, get escala() { return escala; },
-    tamanho(l, a) { L = l; A = a; classe(h, 'empe', a > l); const d = Math.min(2, devicePixelRatio || 1); for (const c of [cMini, cBus]) { const q = c.getBoundingClientRect(); if (q.width) { c.width = Math.round(q.width * d); c.height = Math.round(q.height * d); } } arrumar(); },
-    zerar() { standAnt = undefined; ignorado = null; horaAnt = null; R.feed.textContent = ''; R.cartao.hidden = R.aviso.hidden = true; cartaoT = avisoT = saltoT = 0; vidaAtras = 1; assinatura = ''; mapa.esquecer(); for (const q of nums) q.t = 9; for (const a of arcos) { a.t = 9; a.e.style.opacity = 0; } alternarMapa(false); },
+    raiz: h, mapa, avisar, cartao, alternarMapa, arrumar, montar, manter, empe, lado, mexida, registro, get caixas() { return caixas; },
+    rascunhar(id, rec) { rascunho = id ? { id, rec } : null; if (!id) return arrumar(); if (PE[id]) porPeca(id); else { porBotoes(); descanso(); } },
+    destacar(id) { for (const e of h.querySelectorAll('.escolhido')) e.classList.remove('escolhido'); if (!id) return; (PE[id] || (id === 'direcional' ? R.dir : [...bots.values()].find(b => b.slot === id)?.e))?.classList.add('escolhido'); },
+    get bots() { return bots; }, get itemPerto() { return itemPerto; }, get solta() { return solta; }, get troca() { return troca; }, get editando() { return editando; }, get arrumando() { return editando === 'editar'; }, get escala() { return escala; },
+    tamanho(l, a) { L = l; A = a; classe(h, 'empe', a > l); arrumar(); },
+    zerar() { standAnt = undefined; ignorado = null; horaAnt = null; R.feed.textContent = ''; R.cartao.hidden = R.aviso.hidden = true; cartaoT = avisoT = saltoT = 0; vidaAtras = 1; assinatura = ''; ultEu = null; mapa.esquecer(); for (const q of nums) q.t = 9; for (const a of arcos) { a.t = 9; a.e.style.opacity = 0; } alternarMapa(false); },
     espectador(l) { const on = !!l; some(R.esp, !on); if (l) texto(R.espN, l.nome); },
     morta(v) { classe(h, 'morta', v); },
-    editar(v) { editando = v; classe(h, 'editando', v); if (!bots.size) montar(null); bots.get('pegar').e.hidden = bots.get('cancelar').e.hidden = !v; for (const b of bots.values()) { classe(b.e, 'recarrega', false); classe(b.e, 'bloqueado', false); texto(b.em, ''); classe(b.e, 'comTexto', false); } arrumar(); },
+    // v: false, 'ver' (só mostra o tamanho das coisas) ou 'editar'
+    editar(v) {
+      v = v || false; if (v === editando) return; const antes = editando; editando = v; classe(h, 'editando', v); classe(h, 'arrumando', v === 'editar'); if (!v) rascunho = null;
+      if (v && !antes) { alternarMapa(false); exemplos(true); montarTudo(); some(R.trava, true); } if (!v) { exemplos(false); api.destacar(null); some(R.dir, true); assinatura = ''; if (ultEu) montar(ultEu); } arrumar();
+    },
     atualizar(w, eu, cam, cmd, lista, dt, { observa = eu, falta = false } = {}) {
       mapa.trabalhar(w); const l = montar(eu); direcional(); fatos(w, eu, lista); moverNumeros(cam, dt);
       // relógio: um salto maior que o quadro denuncia que o tempo foi mexido
@@ -177,13 +256,15 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   };
   // C-MOON: o lugar onde a gravidade é ideal só aparece para quem o procura
   const meuLugar = (w, eu) => eu.stand && w.campos.find(c => c.tipo === 'lugar' && c.soDe === eu.id);
-  function lugarIdeal(w, eu) { const c = meuLugar(w, eu); if (!c || eu.morto) return ''; const d = Math.hypot(c.x - eu.x, c.z - eu.z), k = eu.stand.d.subida || 0; return d > c.r ? `Lugar ideal a ${Math.round(d)} m` : k > .01 ? `Subida: ${Math.floor(k * 100)}%` : 'Falta a lua subir'; }
+  // Sem Stand, a primeira coisa a fazer é achar uma flecha: a mais perto aparece na bússola e no aviso.
+  const flechaPerto = (w, eu) => { if (eu.stand || eu.morto || eu.camada) return null; let m = null, D = 140; for (const i of w.itens) if (i.tipo === 'flecha') { const d = Math.hypot(i.x - eu.x, i.z - eu.z); if (d < D) { D = d; m = i; } } return m; };
+  function lugarIdeal(w, eu) { const fl = flechaPerto(w, eu); if (fl) { const d = Math.hypot(fl.x - eu.x, fl.z - eu.z), h = fl.y - eu.y; return `Flecha a ${Math.round(d)} m${h > 2.5 ? ', mais acima' : h < -2.5 ? ', mais abaixo' : ''}`; } const c = meuLugar(w, eu); if (!c || eu.morto) return ''; const d = Math.hypot(c.x - eu.x, c.z - eu.z), k = eu.stand.d.subida || 0; return d > c.r ? `Lugar ideal a ${Math.round(d)} m` : k > .01 ? `Subida: ${Math.floor(k * 100)}%` : 'Falta a lua subir'; }
   function bussola(w, eu, cam) {
     const c = cBus.getContext('2d'), W = cBus.width, H = cBus.height, s = H / 25; if (!W) return; c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const vis = 1.15;
     const x = a => { const d = Math.atan2(Math.sin(cam.giro - a), Math.cos(cam.giro - a)); return Math.abs(d) > vis ? null : W / 2 + d / vis * W / 2; };
     for (let i = 0; i < 24; i++) { const q = x(-i * Math.PI / 12); if (q === null) continue; const n = i % 6 === 0 ? ['N', 'L', 'S', 'O'][i / 6] : i % 3 === 0 ? ['NE', 'SE', 'SO', 'NO'][(i - 3) / 6] : null; c.globalAlpha = limitar((1 - Math.abs(q / W * 2 - 1)) * 2.4, 0, 1); if (n) { c.font = `${(i % 6 ? 9 : 13) * s}px "Dela Gothic One",sans-serif`; c.lineWidth = 3.4 * s; c.strokeStyle = '#1b0f33'; c.strokeText(n, q, H * .36); c.fillStyle = i ? '#fff' : '#ff8fbc'; c.fillText(n, q, H * .36); } else { c.fillStyle = '#1b0f33'; c.fillRect(q - 1.8 * s, H * .16, 3.6 * s, H * .4); c.fillStyle = '#fff'; c.fillRect(q - .8 * s, H * .21, 1.6 * s, H * .3); } }
     const ponto = (px, pz, cor, t) => { const q = x(Math.atan2(px - eu.x, pz - eu.z)); if (q === null) return; c.globalAlpha = 1; c.beginPath(); c.moveTo(q, H * .98); c.lineTo(q - t * s, H * .7); c.lineTo(q + t * s, H * .7); c.closePath(); c.lineWidth = 2 * s; c.strokeStyle = '#1b0f33'; c.stroke(); c.fillStyle = cor; c.fill(); };
-    const lu = meuLugar(w, eu); if (lu) ponto(lu.x, lu.z, '#4be38a', 5.5); const z = w.zona; if (z?.r && Math.hypot(eu.x - z.x, eu.z - z.z) > z.r) ponto(z.x, z.z, '#ff2e7e', 5.5); for (const v of mapa.vistas.values()) if (/flecha/.test(v.tipo) && Math.hypot(v.x - eu.x, v.z - eu.z) < 90) ponto(v.x, v.z, v.tipo === 'flecha' ? '#fff' : '#ffd91a', 4); c.globalAlpha = 1;
+    const fl = flechaPerto(w, eu); if (fl) ponto(fl.x, fl.z, '#fff', 5.5); const lu = meuLugar(w, eu); if (lu) ponto(lu.x, lu.z, '#4be38a', 5.5); const z = w.zona; if (z?.r && Math.hypot(eu.x - z.x, eu.z - z.z) > z.r) ponto(z.x, z.z, '#ff2e7e', 5.5); for (const v of mapa.vistas.values()) if (/flecha/.test(v.tipo) && Math.hypot(v.x - eu.x, v.z - eu.z) < 90) ponto(v.x, v.z, v.tipo === 'flecha' ? '#fff' : '#ffd91a', 4); c.globalAlpha = 1;
   }
   return api;
 }

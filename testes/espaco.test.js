@@ -60,7 +60,7 @@ test('Passo azul não atravessa parede', () => { const w = mundo(1), [g] = w.lut
 // ---------- Tusk ----------
 test('Unhas: 10, acabam e crescem; a dourada é mais forte por φ²', () => {
   const w = mundo(2), [t, o] = w.lutadores; o.x = 46; darStand(w, t, 'tusk'); toque(w, t.id, 'leque', o); const a = 100 - o.vida; assert.ok(a > 8 && a < 25, 'leque ' + a); assert.ok(t.stand.d.unhas.filter(q => q > 0).length === 5); andar(w, 5); assert.equal(t.stand.d.unhas.filter(q => q > 0).length, 0);
-  o.vida = 100; o.x = 46; o.vx = 0; t.cmd.mira = pt(o); t.cmd.b.dourada = true; andar(w, 0.5); t.cmd.b.dourada = false; andar(w, 0.1); assert.ok(100 - o.vida > 9 && 100 - o.vida < 14, 'direto ' + (100 - o.vida)); assert.equal(o.feridas.length, 1); andar(w, 1.8); assert.ok(o.vida < 75, 'buraco chegou ao centro: ' + o.vida);
+  o.vida = 100; o.x = 46; o.vx = 0; t.cmd.mira = pt(o); t.cmd.b.dourada = true; andar(w, 0.5); t.cmd.b.dourada = false; andar(w, 0.1); assert.ok(100 - o.vida > 9 && 100 - o.vida < 18, 'direto ' + (100 - o.vida)); assert.equal(o.feridas.length, 1); andar(w, 1.8); assert.ok(o.vida < 75, 'buraco chegou ao centro: ' + o.vida);
 });
 test('Buraco do ACT 2 anda pelo chão, só passa por contato e acaba', () => {
   const faz = pula => { const w = mundo(2), [t, o] = w.lutadores; o.x = 50; darStand(w, t, 'tusk'); t.cmd.mira = { x: 46, y: 0, z: 40 }; t.cmd.b.dourada = true; andar(w, 0.5); t.cmd.b.dourada = false; andar(w, 0.1); assert.ok(w.campos.some(c => c.tipo === 'buraco')); if (pula) { o.leve = 0; o.y = 5; } andar(w, 3); const ja = !!o.feridas?.length || o.vida < 90; andar(w, 6); assert.ok(!w.campos.some(c => c.tipo === 'buraco')); return ja; }; assert.equal(faz(false), true); assert.equal(faz(true), false);

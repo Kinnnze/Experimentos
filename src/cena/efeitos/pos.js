@@ -1,7 +1,7 @@
 // Pós-efeito em um passe só. A cena vai para um alvo do tamanho da tela; o brilho sai das cópias reduzidas dele
 // (mipmaps), sem passes extras. Qualidade 0 pula o alvo e desenha só o véu por cima.
 import * as T from 'three';
-import { U, RUIDO } from './glsl.js';
+import { U, RUIDO, SAIDA } from './glsl.js';
 export const NLENTE = 5;
 export const V = { // o que a tela inteira sente
   tela: { value: null }, uTam: { value: new T.Vector2(1, 1) }, uBloom: { value: .5 }, uAber: { value: 0 }, uVinheta: { value: .22 }, uSat: { value: 1.08 },
@@ -42,18 +42,44 @@ void main() { vec2 uv = vU, asp = vec2(uTam.x / uTam.y, 1.); float ab = uAber;
 }`;
 export function criarPos(renderer) {
   const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const vs = 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', un = { ...V, uT: U.uT };
-  const cheio = new T.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: FRAG, depthTest: false, depthWrite: false }), so = new T.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: `varying vec2 vU; ${RUIDO}${VEU} void main() { vec4 v = veu(vU); if (v.a < .004) discard; gl_FragColor = v;\n#include <colorspace_fragment>\n}`, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
-  const m = new T.Mesh(tri, cheio), sc = new T.Scene(), cam = new T.Camera(); m.frustumCulled = false; sc.add(m); let alvo = null, qual = 1; const t = new T.Vector2();
+  const cheio = new T.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: FRAG, depthTest: false, depthWrite: false }), // Qualidade baixa: a mesma saída da média, copiada sem brilho nem lente. Assim as duas usam os mesmos desenhos, e baixar no meio da partida não refaz nenhum.
+    so = new T.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: `varying vec2 vU; uniform sampler2D tela; ${RUIDO}${VEU} void main() { vec4 v = veu(vU); vec3 c = texture2D(tela, vU).rgb; gl_FragColor = vec4(max(c * (1. - v.a) + v.rgb, 0.), 1.);\n#include <colorspace_fragment>\n}`, depthTest: false, depthWrite: false });
+  const m = new T.Mesh(tri, cheio), sc = new T.Scene(), cam = new T.Camera(); m.frustumCulled = false; sc.add(m); let alvo = null, quente = false, qual = 1; const t = new T.Vector2();
   function preparar() {
-    renderer.getDrawingBufferSize(t); V.uTam.value.copy(t); if (!qual) { alvo?.dispose(); alvo = null; return; } const s = qual > 1 ? 4 : 2; if (alvo && alvo.width === t.x && alvo.height === t.y && alvo.samples === s) return; alvo?.dispose();
-    alvo = new T.WebGLRenderTarget(Math.max(1, t.x), Math.max(1, t.y), { samples: s, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, depthBuffer: true, stencilBuffer: false }); alvo.texture.colorSpace = T.SRGBColorSpace; V.tela.value = alvo.texture;
+    renderer.getDrawingBufferSize(t); V.uTam.value.copy(t); const s = [0, 2, 4][qual]; if (alvo && alvo.width === t.x && alvo.height === t.y && alvo.samples === s) return; alvo?.dispose();
+    alvo = new T.WebGLRenderTarget(Math.max(1, t.x), Math.max(1, t.y), { samples: s, generateMipmaps: qual > 0, minFilter: qual ? T.LinearMipmapLinearFilter : T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: true, stencilBuffer: false }); alvo.texture.colorSpace = T.SRGBColorSpace; V.tela.value = alvo.texture;
   }
+  // Cumpre quando a placa terminou o que já foi pedido, sem segurar a página (no máximo 8 s).
+  const acabou = () => new Promise(r => { const g = renderer.getContext(), f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0), ini = performance.now(); g.flush(); const olha = () => { const k = f ? g.clientWaitSync(f, 0, 0) : g.ALREADY_SIGNALED; if (k === g.TIMEOUT_EXPIRED && performance.now() - ini < 8000) return setTimeout(olha, 4); if (f) g.deleteSync(f); r(); }; setTimeout(olha, 0); });
   return {
+    acabou,
     ajustar(q) { qual = q; preparar(); },
+    // Deixa a placa de vídeo preparar tudo sem travar a página; a promessa cumpre quando dá para desenhar sem engasgo.
+    // Prepara a placa de vídeo atrás da tela de carga, um material por vez, devolvendo a vez à página entre eles.
+    // Pedir a compilação não basta: a placa só termina no primeiro desenho. Então cada coisa é desenhada uma vez num cantinho de 8 px, até os efeitos que ainda não apareceram.
+    async aquecer(cena, camera, anda) {
+      preparar(); const area = alvo, fundo = !!renderer.extensions.get('KHR_parallel_shader_compile'), P = renderer.info.programs, vez = (t = 0) => new Promise(r => setTimeout(r, t)), L = [], ja = new Set(), luzes = [];
+      cena.traverse(o => { if (o.isLight) luzes.push(o); else if (o.material && o.geometry && !ja.has(o.material)) { ja.add(o.material); L.push(o); } });
+      const antes = quente && P.length;
+      for (const o of L) { renderer.setRenderTarget(area); renderer.compile(o, camera, cena); renderer.setRenderTarget(null); if (fundo) await vez(); } for (const q of [cheio, so]) { m.material = q; renderer.compile(sc, cam); }
+      if (fundo) { const ini = performance.now(); let n; while ((n = P.filter(p => p.isReady()).length) < P.length && performance.now() - ini < 12000) { anda?.(.5 * n / P.length); await vez(30); } }
+      if (antes === P.length) return; quente = true; // segunda partida: nada novo a preparar
+      const C = camera.clone(), k0 = fundo ? .5 : 0, sombras = luzes.map(l => l.shadow && [l.shadow, l.shadow.autoUpdate, l.shadow.needsUpdate]).filter(Boolean); C.layers.set(31); for (const l of luzes) l.layers.enable(31); for (const [s] of sombras) s.autoUpdate = s.needsUpdate = false;
+      const aparar = v => { area.scissorTest = v; area.scissor.set(0, 0, v ? 8 : area.width, v ? 8 : area.height); };
+      try { for (let i = 0; i < L.length; i++) {
+        const o = L[i], G = o.geometry, at = [o.visible, o.count, G.instanceCount, G.drawRange.start, G.drawRange.count, o.frustumCulled], pais = []; for (let q = o.parent; q; q = q.parent) if (!q.visible) { q.visible = true; pais.push(q); }
+        o.visible = true; o.frustumCulled = false; o.layers.enable(31); if (o.isInstancedMesh && !o.count) o.count = 1; if (G.isInstancedBufferGeometry && !G.instanceCount) G.instanceCount = 1; if (!G.drawRange.count) G.setDrawRange(0, 3);
+        aparar(true); try { renderer.setRenderTarget(area); renderer.render(cena, C); } catch { /* o que não der para adiantar fica para a hora */ } renderer.setRenderTarget(null); aparar(false);
+        o.visible = at[0]; if (o.isInstancedMesh) o.count = at[1]; if (G.isInstancedBufferGeometry) G.instanceCount = at[2]; G.setDrawRange(at[3], at[4]); o.frustumCulled = at[5]; o.layers.disable(31); for (const q of pais) q.visible = false;
+        anda?.(k0 + (1 - k0) * (i + 1) / L.length); await acabou();
+      }
+        const T1 = []; cena.traverse(o => { if (!o.isLight && !o.layers.isEnabled(31)) { o.layers.enable(31); T1.push(o); } }); for (const [q] of sombras) q.needsUpdate = true; aparar(true); try { renderer.setRenderTarget(area); renderer.render(cena, C); } catch { /* fica para a hora */ } renderer.setRenderTarget(null); aparar(false); for (const o of T1) o.layers.disable(31); await acabou(); // a sombra tem desenhos próprios
+        renderer.setScissor(0, 0, 8, 8); renderer.setScissorTest(true); const au = renderer.autoClear; renderer.autoClear = false; for (const q of [cheio, so]) { m.material = q; renderer.render(sc, cam); } renderer.autoClear = au; renderer.setScissorTest(false); await acabou();
+      } finally { renderer.setRenderTarget(null); for (const l of luzes) l.layers.disable(31); for (const [s, a, n] of sombras) { s.autoUpdate = a; s.needsUpdate = n; } }
+    },
     desenhar(cena, camera) {
       preparar(); const ac = renderer.autoClear; renderer.autoClear = true;
-      if (!qual) { renderer.setRenderTarget(null); renderer.render(cena, camera); if (V.uRiscos.value + V.uClarao.value.w + V.uFoco.value.z + V.uBorda.value.w + V.uTunel.value + V.uRelogio.value.y > .004) { m.material = so; renderer.autoClear = false; renderer.render(sc, cam); } }
-      else { renderer.setRenderTarget(alvo); renderer.render(cena, camera); renderer.setRenderTarget(null); m.material = cheio; const sa = renderer.shadowMap.autoUpdate; renderer.autoClear = false; renderer.render(sc, cam); renderer.shadowMap.autoUpdate = sa; }
+      renderer.setRenderTarget(alvo); renderer.render(cena, camera); renderer.setRenderTarget(null); m.material = qual ? cheio : so; const sa = renderer.shadowMap.autoUpdate; renderer.autoClear = false; renderer.render(sc, cam); renderer.shadowMap.autoUpdate = sa;
       renderer.autoClear = ac;
     },
     descartar() { alvo?.dispose(); tri.dispose(); cheio.dispose(); so.dispose(); },

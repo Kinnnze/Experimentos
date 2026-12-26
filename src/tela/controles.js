@@ -12,7 +12,7 @@ export const NOME_TECLA = ['Clique', 'Q', 'E', 'R', 'C', 'V'];
 
 export function criarControles({ ajustes, agora = () => performance.now() }) {
   const dedos = new Map(), teclas = new Set();
-  let L = 640, A = 360, zonas = [], botoes = []; // zonas: { id, x, y, r, modo }; botoes: ids do Stand, na ordem
+  let L = 640, A = 360, zonas = [], botoes = [], dir = null; // zonas: { id, x, y, r, modo }; botoes: ids do Stand, na ordem
   let giroX = 0, giroY = 0, zoom = 1, pincaBase = 0, pincou = false, trava = false, inerciaX = 0, inerciaY = 0, girando = 0;
   let ativo = false, semTrava = false, ultimoMeio = 'toque', pinoAnt = {}, tAnt = 0;
   const est = {};   // por botão: { fontes:Set, desde, leu, fila }
@@ -36,27 +36,27 @@ export function criarControles({ ajustes, agora = () => performance.now() }) {
   }
 
   // ---- dedos
-  const noLadoDoDirecional = x => ajustes.v.canhoto ? x > L / 2 : x < L / 2;
+  const noLadoDoDirecional = (x, y) => dir?.fixo ? Math.hypot(x - dir.x, y - dir.y) < dir.r * 1.9 : (dir ? dir.x > L / 2 : ajustes.v.canhoto) ? x > L / 2 : x < L / 2;
   const tem = papel => { for (const d of dedos.values()) if (d.papel === papel) return d; return null; };
   function zonaEm(x, y) { let m = null, md = 1; for (const z of zonas) { if (z.id === 'cancelar') continue; const d = Math.hypot(x - z.x, y - z.y) / (z.r + 7); if (d < md) { md = d; m = z; } } return m; }
   function desce(id, x, y) {
     if (dedos.has(id)) sobe(id, true);
     const z = zonaEm(x, y), d = { id, x, y, x0: x, y0: y, t0: agora(), papel: 'olhar', botao: null, andou: 0 };
     if (z) { d.papel = 'botao'; d.botao = z.id; apertar(z.id, 'd' + id); }
-    else if (noLadoDoDirecional(x) && !tem('mover')) { d.papel = 'mover'; trava = false; const r = raioDir(); d.x0 = limitar(x, r + 4, L - r - 4); d.y0 = limitar(y, r + 4, A - r - 4); }
+    else if (noLadoDoDirecional(x, y) && !tem('mover')) { d.papel = 'mover'; trava = false; const r = raioDir(); if (dir?.fixo) { d.x0 = dir.x; d.y0 = dir.y; } else { d.x0 = limitar(x, r + 4, L - r - 4); d.y0 = limitar(y, r + 4, A - r - 4); } }
     else { inerciaX = inerciaY = 0; }
     dedos.set(id, d); pincaBase = 0; pincou = false; return d;
   }
-  const raioDir = () => R_DIRECIONAL * ajustes.v.tamanho / 100;
+  const raioDir = () => dir ? dir.r : R_DIRECIONAL * ajustes.v.tamanho / 100;
   function move(id, x, y) {
     const d = dedos.get(id); if (!d) return; const dx = x - d.x, dy = y - d.y; d.x = x; d.y = y; d.andou += Math.hypot(dx, dy);
     if (d.papel === 'mover') { // a base vem atrás do polegar quando ele escapa muito para os lados
       const r = raioDir(), ex = x - d.x0, ey = y - d.y0, m = Math.hypot(ex, ey), lim = r * (ey < 0 && Math.abs(ex) < r * 1.2 ? TRAVA + .8 : 1.35);
-      if (m > lim) { d.x0 += ex / m * (m - lim); d.y0 += ey / m * (m - lim); }
+      if (m > lim && !dir?.fixo) { d.x0 += ex / m * (m - lim); d.y0 += ey / m * (m - lim); }
       return;
     }
     const olhos = []; for (const q of dedos.values()) if (q.papel === 'olhar') olhos.push(q);
-    let k = d.papel === 'botao' ? (modoDe(d.botao) === 'mira' ? ajustes.v.sensMira / 100 : .85) : 1;
+    let k = d.papel === 'botao' ? .85 : 1;
     if (d.papel === 'botao' && d.andou < 5) return; // o tremor natural do dedo ao apertar não mexe a mira
     if (d.papel === 'olhar' && olhos.length >= 2) {
       const [a, b] = olhos, q = Math.hypot(a.x - b.x, a.y - b.y); if (!pincaBase) pincaBase = q;
@@ -112,7 +112,7 @@ export function criarControles({ ajustes, agora = () => performance.now() }) {
     const vx = giroX, vy = giroY;
     if (olhando) { const k = Math.min(1, dt * 18); inerciaX += (giroX - inerciaX) * k; inerciaY += (giroY - inerciaY) * k; }
     else if (ultimoMeio === 'toque') { const k = Math.exp(-dt * 13); inerciaX *= k; inerciaY *= k; if (Math.abs(inerciaX) + Math.abs(inerciaY) > .15) { giroX += inerciaX; giroY += inerciaY; } }
-    const s = .0056 * ajustes.v.sens / 100, r = {
+    const mira = botoes.some(id => modoDe(id) === 'mira' && est[id]?.fontes.size), s = .0056 * ajustes.v.sens / 100 * (mira ? ajustes.v.sensMira / 100 : 1), r = { // a sensibilidade na mira vale para dedo, mouse, setas e controle
       x, y, corre, pulo: valor('pular'), pegar: valor('pegar'), b: {}, giroX: giroX * s, giroY: giroY * s * (ajustes.v.inverterY ? -1 : 1), zoom,
       mirando: null, cancelando: false, meio: ultimoMeio, olhando: olhando || Math.abs(vx) + Math.abs(vy) > 0, trava,
     };
@@ -175,6 +175,7 @@ export function criarControles({ ajustes, agora = () => performance.now() }) {
     desce, move, sobe, ler, soltaTudo, ligar, apertar, largar, prender() {}, libertar() {},
     tamanho(l, a) { if ((l > a) !== (L > A)) soltaTudo(); L = l; A = a; },
     definirZonas(z) { zonas = z; },
+    definirDirecional(d) { dir = d; }, // { x, y, r, fixo }: lugar de descanso; fixo prende o centro ali
     definirBotoes(ids) { for (const id of botoes) if (!ids.includes(id) && est[id]) { est[id].fontes.clear(); est[id].ligado = false; est[id].fila = 0; } botoes = ids; },
     ativar(v) { if (ativo !== v) soltaTudo(); ativo = v; },
     avisos: () => avisos.splice(0),

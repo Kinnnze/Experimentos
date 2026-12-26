@@ -41,9 +41,9 @@ function comecar(w, l) {
 function terminar(w, l) {
   const a = w.tempo.apagado?.[l.id]; if (!a) return; delete w.tempo.apagado[l.id]; delete l.foraDoTempo; const d = l.stand?.d;
   fato(w, 'tempoApagado', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: 'fim', dur: a.dur }); if (!d) return;
-  d.apagando = false; l.stand.rec.apagar = l.stand.nivel ? 2.5 + a.dur * 1.3 : 3 + a.dur * 2; if (d.armado) { d.armado = false; if (d.sangueT) d.sangueT = 0; cortar(w, l); }
+  d.apagando = false; l.stand.rec.apagar = l.stand.nivel ? 2 + a.dur * 1.1 : 3 + a.dur * 2; if (d.armado) { d.armado = false; if (d.sangueT) d.sangueT = 0; cortar(w, l); }
 }
-function cortar(w, l) { estocada(w, l, l.stand.nivel ? 11000 : 8200, { alcance: 3, tipo: 'corte' }); }
+function cortar(w, l) { estocada(w, l, l.stand.nivel ? 14000 : 8200, { alcance: 3, tipo: 'corte' }); }
 
 // ---------- destino ----------
 // Um fato visto acontece, mas nunca mexe na vontade nem no corpo de quem foi visto: é a ameaça que acaba achando a pessoa.
@@ -156,7 +156,8 @@ registrar({
     return [{ botao: 'apagar', ligado: !!a, progresso: a ? 1 - a.dur / a.max : undefined, texto: a ? (a.max - a.dur).toFixed(1) : '' }, { botao: 'epitaph', ligado: !!d.epitaph, texto: d.perigo > 0 ? d.perigo.toFixed(1) : '' }, { botao: 'golpe', ligado: !!d.armado }, { botao: 'sangue', bloqueado: l.vida <= 6 }];
   },
   ia: {
-    distancia: [1.2, 2.6],
+    // Bater e sumir: sem o tempo apagado à mão, espera longe; com ele, encosta.
+    distancia: (w, l, ctx) => !l.foraDoTempo && l.stand.rec.apagar > 1 && ctx.alvo?.dist > 3.5 && !(ctx.alvo.tonto > 0 || ctx.alvo.cego > 0) ? [9, 16] : [1.2, 2.6],
     // Dentro do tempo apagado só existe um lugar bom: as costas de quem se quer matar.
     passiva(w, l, ctx) { const a = ctx.alvo; return l.foraDoTempo && a && a.dist > 1.4 ? { ...atras(a, 1.3), valor: 3 } : null; },
     avaliar(w, l, ctx) {

@@ -43,6 +43,9 @@ lei('comando', (w, l) => {
 const ilusaoDe = (w, l) => { for (const c of w.campos) if (c.tipo === 'ilusao' && c.dono !== l.id && !c.acordados[l.id] && Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) < c.r) return c; return null; };
 lei('visivel', (w, o, c) => { if (!w.campos.length || o === c) return; const id = c.tipo === 'lutador' ? c.id : c.quem ?? c.dono; if (id === undefined || c.tipo === 'ilusao') return; const i = ilusaoDe(w, o); return i && i.dono === id ? false : undefined; });
 lei('sabe', (w, l, assunto) => { if ((assunto === 'ilusao' || assunto === 'posicao') && w.campos.length && ilusaoDe(w, l)) return false; });
+// pedaços acelerados batendo uns nos outros somavam energia até milhões de m/s e congelavam a partida: nada pesado passa de 340 m/s
+lei('passo', w => { for (const c of w.corpos) if (c.I && c.ritmo > 1) { const v = Math.hypot(c.vx, c.vy, c.vz); if (v > 340) { const k = 340 / v; c.vx *= k; c.vy *= k; c.vz *= k; } } });
+lei('dano', (w, l, d) => { if (d.tipo === 'queda' && l.stand?.id === ID && l.stand.nivel === 1) d.dano *= 0.25; }, 4); // quem manda na gravidade cai de leve
 lei('dano', (w, l, d) => { if (!(d.dano > 1)) return; if (w.campos.length) { const i = ilusaoDe(w, l); if (i && d.tipo !== 'acido') i.acordados[l.id] = true; } if (meu(l, 1) && l.stand.d.subida > 0) l.stand.d.subida = Math.max(0, l.stand.d.subida - d.dano * 0.006); }, 90); // a dor acorda
 
 // ---------- C-MOON: cada coisa tem o próprio "para baixo" ----------
@@ -72,11 +75,13 @@ function subir(w, l, h) { // o lugar onde a gravidade é ideal, com a lua alta: 
 // ---------- Made in Heaven ----------
 const aceleracao = w => { const A = w.tempo.acelerado; let k = 1; if (A) for (const i in A) if (A[i].k > k) k = A[i].k; return k; };
 const doPoder = e => e.deStand || e.sheer || e.reflete || e.seguradoPor; // vivos, Stands e o que é feito deles correm no tempo de quem os usa
-lei('ritmo', (w, e, r) => { if (!w.tempo.acelerado) return r; if (e.tipo === 'lutador') { const a = w.tempo.acelerado[e.id]; return a ? r * Math.min(4, 1.3 + Math.log2(a.k) * 0.3) : r; } const k = aceleracao(w); return k > 1 && !doPoder(e) ? r * Math.min(TETO, k) : r; }, 10);
+lei('ritmo', (w, e, r) => { if (!w.tempo.acelerado) return r; if (e.tipo === 'lutador') { const a = w.tempo.acelerado[e.id]; return a ? r * Math.min(4, 1.5 + Math.log2(a.k) * 0.35) : r; } const k = aceleracao(w); return k > 1 && !doPoder(e) ? r * Math.min(TETO, k) : r; }, 10);
+// Quem vive mais depressa sente a pancada mais devagar: tem `ritmo` vezes mais tempo próprio para acompanhar o golpe com o corpo.
+lei('dano', (w, l, d) => { if (l.ritmo > 1 && d.tipo !== 'zona') d.dano /= l.ritmo; }, 5);
 function desgaste(w, l, k, dt) { // material envelhece na velocidade do céu: com k enorme, tudo se desfaz. Custo fixo por instante
   const S = []; perto(w, l.x, l.z, 45, e => { S.push(e); }); if (!S.length) return; for (let q = 0; q < 3; q++) { const e = S[Math.floor(sorteio(w) * S.length)]; for (let t = 0; t < 5; t++) { const i = Math.floor(sorteio(w) * e.mat.length); if (e.mat[i]) { FQ.baterBloco(w, e, i, 60 * Math.log2(k) ** 1.5 * dt * 60, { autor: l.id }); break; } } }
 }
-function arrancar(w, l, mira) { const m = rumo(l, l, mira), v = 44 / Math.sqrt(l.ritmo || 1); l.vx = m.x * v; l.vz = m.z * v; l.vy = Math.max(m.y * v * 0.6, l.chao ? 1.5 : 0); l.stand.d.passa = 0.28; fato(w, 'arranque', { x: l.x, y: l.y, z: l.z, quem: l.id, dx: m.x, dz: m.z }); }
+function arrancar(w, l, mira) { const m = rumo(l, l, mira), v = 44 / Math.sqrt(l.ritmo || 1); l.vx = m.x * v; l.vz = m.z * v; l.vy = Math.max(m.y * v * 0.6, l.chao ? 1.5 : 0); l.stand.d.passa = 0.28; l.stand.d.para = { x: mira.x, z: mira.z }; fato(w, 'arranque', { x: l.x, y: l.y, z: l.z, quem: l.id, dx: m.x, dz: m.z }); }
 function mola(w, l, mira) { // encosta em algo firme, a matéria verga e devolve: até 20 kJ
   let ok = false; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (raio(w, l.x, l.y + 0.3, l.z, x, 0, z, 1.6)) ok = true; FQ.propsPerto(w, l.x, l.z, 1.4, (p, i) => { ok = true; FQ.baterProp(w, i, 1500, 0, 0, 0, l.y, l.id); }); if (!ok && !l.chao) return false; const E = ok ? 20000 : 7000, v = Math.sqrt(2 * E / l.m), m = rumo(l, l, mira); l.vx = m.x * v * 0.8; l.vz = m.z * v * 0.8; l.vy = Math.max(6, m.y * v + v * 0.5); l.chao = false; l.stand.d.passa = 0.2; fato(w, 'mola', { x: l.x, y: l.y, z: l.z, quem: l.id, E });
 }
@@ -86,6 +91,7 @@ lei('passo', (w, dt) => {
   const pz = parou(w), h = pz ? 0 : dt; if (!h) return;
   for (const l of w.lutadores) {
     if (l.morto) continue; const q = dt * l.ritmo; if (l.vazio > 0 && (l.vazio -= q) <= 0) delete l.vazio; if (l.derrete > 0 && (l.derrete -= q) <= 0) delete l.derrete; if (l.discoT > 0 && (l.discoT -= q) <= 0) { delete l.disco; delete l.discoT; }
+    if (l.baixo?.para) { const p = l.baixo.para, x = p.x - l.x, y = p.y - l.y, z = p.z - l.z; if (Math.hypot(x, y, z) < 1.7 + Math.hypot(l.vx, l.vy, l.vz) * q) { l.vx *= 0.25; l.vy *= 0.25; l.vz *= 0.25; delete l.baixo; } } // caiu até onde queria: o chão volta a ser o chão
     if (l.baixo && (l.baixo.resta -= q) <= 0) delete l.baixo; if (l.avesso > 0) { const a = Math.floor(l.avesso * 2); l.avesso -= q; if (Math.floor(l.avesso * 2) < a) F.ferir(w, l, { dano: 3.2, autor: l.avessoDe, tipo: 'avesso', x: l.x, y: l.y, z: l.z }); if (l.avesso <= 0) { delete l.avesso; delete l.avessoDe; } }
   }
   for (const c of w.corpos) if (c.baixo && (c.baixo.resta -= dt * c.ritmo) <= 0) delete c.baixo;
@@ -143,12 +149,15 @@ registrar({
     else if (b === 'avesso') virarDoAvesso(w, l, mira);
     else if (b === 'gravidade') { w.campos.push({ id: novoId(w, 'k'), tipo: 'gravidade', dono: l.id, deStand: true, x: l.x, y: l.y, z: l.z, r: 26, vida: 8, idade: 0 }); chamar(l, 'abrir', null, 1.2); fato(w, 'gravidade', { x: l.x, y: l.y, z: l.z, quem: l.id, liga: true }); }
     else if (b === 'baixo') return mudarBaixo(w, l, mira);
-    else if (b === 'cair') { const m = rumo(l, l, mira); l.baixo = { x: m.x, y: m.y + 0.12, z: m.z, resta: 1.1 }; l.vx = m.x * 9; l.vz = m.z * 9; l.vy = Math.max(l.vy, m.y * 9 + 1); }
-    else if (b === 'acelerar') { const A = w.tempo.acelerado ||= {}, a = A[l.id]; if (a) a.ligado = !a.ligado; else A[l.id] = { dono: l.id, ligado: true, s: 0.01, k: 1 }; fato(w, 'acelerou', { x: l.x, y: l.y, z: l.z, quem: l.id, liga: A[l.id].ligado }); }
+    else if (b === 'cair') { const m = rumo(l, l, mira); l.baixo = { x: m.x, y: m.y + 0.12, z: m.z, resta: 1.1, para: { x: mira.x, y: mira.y, z: mira.z } }; l.vx = m.x * 9; l.vz = m.z * 9; l.vy = Math.max(l.vy, m.y * 9 + 1); }
+    else if (b === 'acelerar') { const A = w.tempo.acelerado ||= {}, a = A[l.id]; if (a) a.ligado = !a.ligado; else A[l.id] = { dono: l.id, ligado: true, s: 1.5, k: 1.4 }; fato(w, 'acelerou', { x: l.x, y: l.y, z: l.z, quem: l.id, liga: A[l.id].ligado }); }
     else if (b === 'arranque') arrancar(w, l, Math.hypot(l.cmd.mx, l.cmd.mz) > 0.3 ? { x: l.x + l.cmd.mx * 9, y: l.y, z: l.z + l.cmd.mz * 9 } : mira); else if (b === 'mola') return mola(w, l, mira); else if (b === 'facas') semear(w, l, mira);
   },
   passo(w, l, h) {
-    const d = l.stand.d, n = l.stand.nivel; if (d.passa > 0) d.passa -= h; if (n === 0 && d.tiros < 6 && !l.cmd.b.revolver) { d.carrega = (d.carrega || 0) + h; if (d.carrega > 1.1) { d.carrega = 0; d.tiros++; } }
+    const d = l.stand.d, n = l.stand.nivel; if (d.passa > 0) d.passa -= h;
+    if (d.para) { // chega e para: ele controla cada passo, só o mundo é que não acompanha
+      const x = d.para.x - l.x, z = d.para.z - l.z; if (Math.hypot(x, z) < 1.4 + Math.hypot(l.vx, l.vz) * h || x * l.vx + z * l.vz <= 0 || d.passa <= 0) { l.vx *= 0.15; l.vz *= 0.15; d.para = null; }
+    } if (n === 0 && d.tiros < 6 && !l.cmd.b.revolver) { d.carrega = (d.carrega || 0) + h; if (d.carrega > 1.1) { d.carrega = 0; d.tiros++; } }
     if (n === 1) subir(w, l, h);
     if (n === 2) { const a = w.tempo.acelerado?.[l.id]; if (a?.ligado) { l.folego = Math.max(0, l.folego - h * 0.17 / (l.ritmo || 1)); if (l.folego < 0.02) { a.ligado = false; l.stand.rec.acelerar = 5; fato(w, 'acelerou', { x: l.x, y: l.y, z: l.z, quem: l.id, liga: false }); } } rajada(w, l, h, { E: 1250 * danoRitmo(l), cadencia: 4.5, custo: 0.2, tipo: 'corte', impulso: 0.5 }); }
     else rajada(w, l, h, n ? { E: 1250, cadencia: 9 } : { E: 900, cadencia: 10 });
@@ -184,7 +193,7 @@ registrar({
       { nome: 'esvaziar', quando: (w, l, c) => meu(l, 0) && c.vis && c.dist < 9 && pronto(l, 'ilusao') && pronto(l, 'memoria') ? 0.84 : 0, passos: [{ botao: 'ilusao', mover: (w, l, c) => atras(c.alvo) }, { botao: 'memoria', espera: 0.9, mover: (w, l, c) => atras(c.alvo), mira: (w, l, c) => c.alvo, se: (w, l, c) => c.dist < 3.5 }, { botao: 'disco', espera: 0.35, mover: (w, l, c) => atras(c.alvo), mira: (w, l, c) => c.alvo, se: (w, l, c) => c.dist < 3.5 }, { botao: 'rajada', espera: 0.2, segura: 1.2, mira: (w, l, c) => c.alvo }] },
       { nome: 'derreter', quando: (w, l, c) => meu(l, 0) && c.vis && (c.alvo.vazio > 0.8 || c.alvo.tonto > 0.6) && c.dist < 8 && pronto(l, 'acido') ? 0.86 : 0, passos: [{ botao: 'acido', mira: (w, l, c) => c.alvo }, { botao: 'revolver', espera: 0.3, segura: 0.05, mira: (w, l, c) => c.alvo }, { botao: 'revolver', espera: 0.5, segura: 0.05, mira: (w, l, c) => c.alvo }] },
       { nome: 'cair e virar', quando: (w, l, c) => meu(l, 1) && c.vis && c.dist < 14 && pronto(l, 'baixo') && pronto(l, 'avesso') ? 0.78 : 0, passos: [{ botao: 'baixo', mira: (w, l, c) => c.alvo }, { botao: 'cair', espera: 0.5, mira: (w, l, c) => c.alvo }, { botao: 'avesso', espera: 0.5, mira: (w, l, c) => c.alvo, se: (w, l, c) => c.dist < 4 }] },
-      { nome: 'isca das facas', quando: (w, l, c) => meu(l, 2) && c.vis && c.dist > 4 && c.dist < 22 && (w.tempo.acelerado?.[l.id]?.k || 1) > 3 && pronto(l, 'facas') && pronto(l, 'arranque') ? 0.92 : 0, passos: [{ botao: 'facas', mira: (w, l, c) => c.alvo }, { botao: 'arranque', espera: 0.05, mover: (w, l, c) => atras(c.alvo) }, { botao: 'rajada', espera: 0.15, segura: 0.4, mover: (w, l, c) => atras(c.alvo), mira: (w, l, c) => c.alvo, se: (w, l, c) => c.dist < 4 }, { botao: 'arranque', espera: 0.1, mover: 'longe' }] },
+      { nome: 'isca das facas', quando: (w, l, c) => meu(l, 2) && c.vis && c.dist > 4 && c.dist < 22 && (w.tempo.acelerado?.[l.id]?.k || 1) > 3 && pronto(l, 'facas') && pronto(l, 'arranque') ? 0.92 : 0, passos: [{ botao: 'facas', mira: (w, l, c) => c.alvo }, { botao: 'arranque', espera: 0.05, mover: (w, l, c) => atras(c.alvo), mira: (w, l, c) => c.alvo }, { botao: 'rajada', espera: 0.15, segura: 0.4, mover: (w, l, c) => atras(c.alvo), mira: (w, l, c) => c.alvo, se: (w, l, c) => c.dist < 4 }, { botao: 'arranque', espera: 0.1, mover: 'longe' }] },
     ],
   },
 });

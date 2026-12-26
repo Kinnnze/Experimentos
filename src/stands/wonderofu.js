@@ -135,7 +135,7 @@ function saida(w, l, mira) { const q = rumo(l, l, mira), max = Math.min(25, q.d 
 
 function sequencia(w, l, h) {
   const d = l.stand.d; if (!l.cmd.b.rajada || l.tonto > 0 || l.folego < 0.03) { d.seq = 0; return; } const q = rumo(l), a = Math.min(1.6, Math.max(0.6, q.d - 0.9)); chamar(l, 'bengala', { x: l.x + q.x * (a + 0.9), y: l.y + q.y * (a + 0.9), z: l.z + q.z * (a + 0.9) }, 0.6); if (l.s) l.s.giro = l.olhar; d.passeio = null;
-  l.folego = Math.max(0, l.folego - 0.16 * h); d.seq = (d.seq || 0.5) + h * 4; if (d.seq < 1) return; d.seq -= 1; d.golpes = (d.golpes || 0) + 1; socoDoStand(w, l, d.golpes % 4 === 0 ? 1500 : 800, { alcance: 1.1, raio: 0.45, tipo: 'bengala', impulso: d.golpes % 4 === 0 ? 1.7 : 0.8 });
+  l.folego = Math.max(0, l.folego - 0.16 * h); d.seq = (d.seq || 0.5) + h * 4; if (d.seq < 1) return; d.seq -= 1; d.golpes = (d.golpes || 0) + 1; socoDoStand(w, l, d.golpes % 4 === 0 ? 1900 : 1100, { alcance: 1.3, raio: 0.5, tipo: 'bengala', impulso: d.golpes % 4 === 0 ? 1.4 : 0.4 });
 }
 
 registrar({
@@ -146,7 +146,7 @@ registrar({
     { id: 'tocar', nome: 'Tocar', icone: 'mao', modo: 'mira', recarga: 6, folego: 0.12 },
     { id: 'diretor', nome: 'Diretor', icone: 'costas', modo: 'mira', recarga: 10, folego: 0.12 },
     { id: 'reflexo', nome: 'Reflexo', icone: 'espelho', modo: 'mira', recarga: 9, folego: 0.18 },
-    { id: 'lei', nome: 'Lei natural', icone: 'raio', modo: 'toque', recarga: 36, folego: 0.4, nivel: 1, preparo: 0.5 },
+    { id: 'lei', nome: 'Lei natural', icone: 'raio', modo: 'toque', recarga: 46, folego: 0.4, nivel: 1, preparo: 0.5 },
   ],
   iniciar(w, l) { l.stand.d = { aparar: 0, passeio: null, fios: [], seq: 0, golpes: 0 }; Object.assign(l.s, { disfarce: 'medico', paraTodos: true, quem: l.id }); w.campos = w.campos.filter(c => !(c.tipo === 'calamidade' && c.dono === l.id)); w.campos.push({ id: novoId(w, 'k'), tipo: 'calamidade', dono: l.id, quem: l.id, soDe: l.id, x: l.x, y: l.y, z: l.z, r: 0, alvos: {}, nivel: l.stand.nivel }); },
   usar(w, l, b, mira) {

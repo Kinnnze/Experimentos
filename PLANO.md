@@ -24,7 +24,7 @@ Decisões de 26/12, depois da pesquisa:
 - Vermelho é básico do Gojo. O Roxo nasce sempre que Azul e Vermelho ocupam o mesmo ponto; a flecha dourada libera o botão Roxo e o Vazio.
 
 ## Arquitetura
-Módulos ES em `src/`, montados por `npm run montar` em um único `jogo.js` (script comum). three r170. Sem rede, sem arquivo externo: texturas, modelos e sons são gerados ou embutidos.
+Módulos ES em `src/`, montados por `npm run montar` em um único `jogo.js` (script comum). three r170. Texturas e modelos são gerados no código. Os sons são gravações reais em `sons/` (créditos em `sons/CREDITOS.md`), baixadas depois que o menu aparece; se faltarem, o jogo segue mudo. Todo material novo precisa existir na cena desde a tela de carga (`aquecer`, em `pos.js`), senão a luta congela quando ele aparece.
 `src/sim/**`, `src/stands/**` e `src/ia/**` são **puros**: rodam no node, sem DOM, sem three, sem Math.random/Date (usar `sorteio(w)`), sem estado fora de `w`. Isso mantém previsão e volta no tempo exatas.
 `src/cena/**` só **lê** o mundo. `src/tela/**` lê o mundo e escreve apenas em `eu.cmd`.
 

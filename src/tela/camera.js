@@ -59,17 +59,18 @@ export function criarCamera({ ajustes }) {
     c.pivo = P; c.esconderCorpo = c.dist < .7;
     // campo de visão: abre ao correr; em pé, garante largura suficiente
     const vel = Math.hypot(e.vx || 0, e.vz || 0); abre += (limitar((vel - 5) / 14, 0, 1) * .75 + (correndo && vel > 2 ? .25 : 0) - abre) * (1 - Math.exp(-dt * 5));
-    const asp = c.largura / c.altura, base = ajustes.v.campo + abre * 11, h = 2 * Math.atan(Math.tan(base * .5 * Math.PI / 180) * Math.max(asp, Math.min(1, asp * 1.75))); c.fov = limitar(2 * Math.atan(Math.tan(h / 2) / asp) * 180 / Math.PI, 40, 92);
+    const asp = c.largura / c.altura, base = ajustes.v.campo + abre * 11, h = 2 * Math.atan(Math.tan(base * .5 * Math.PI / 180) * Math.max(asp, Math.min(1, asp * 1.75))); c.fov = limitar(2 * Math.atan(Math.tan(h / 2) / asp) * 180 / Math.PI, 40, 116);
     // tremor: desloca só o quadro desenhado, nunca o ponto da mira
     trauma = Math.max(0, trauma - dt * 1.5); tt += dt * 34; const q = trauma * trauma; c.tx = Math.sin(tt * 1.13) * q * .028; c.ty = Math.sin(tt * 1.71 + 2) * q * .028; c.rolo = Math.sin(tt * .9 + 4) * q * .03;
-    if (tSalvar > 0 && (tSalvar -= dt) <= 0) ajustes.mudar({ zoom });
+    if (tSalvar > 0 && (tSalvar -= dt) <= 0) ajustes.guardar({ zoom });
     mirar(w, e); return c;
   };
+  const IMA = d => limitar(.24 - d * .026, .03, .19); // folga em rad: larga de perto, quase nada de longe
   // Alvo mais perto do centro da tela, à vista.
-  function perto(w, e, maxAng, maxD) {
+  function perto(w, e, maxAng, maxD) { // maxAng: número, ou função da distância até a pessoa
     let m = null; for (const l of w.lutadores) {
       if (l === e || l.id === e.id || l.morto || !enxerga(w, e, l)) continue; const x = l.x - c.x, y = l.y - c.y, z = l.z - c.z, d = Math.hypot(x, y, z); if (d > maxD || d < 1) continue;
-      const a = Math.acos(limitar((x * c.f.x + y * c.f.y + z * c.f.z) / d, -1, 1)) - Math.atan(l.r / d) * .8; if (a < maxAng && (!m || a < m.a)) m = { l, a: Math.max(0, a), d, x, y, z };
+      const a = Math.acos(limitar((x * c.f.x + y * c.f.y + z * c.f.z) / d, -1, 1)) - Math.atan(l.r / d) * .8; if (a < (maxAng.call ? maxAng(Math.hypot(l.x - e.x, l.y - e.y, l.z - e.z)) : maxAng) && (!m || a < m.a)) m = { l, a: Math.max(0, a), d, x, y, z };
     }
     if (m && raio(w, c.x, c.y, c.z, m.x / m.d, m.y / m.d, m.z / m.d, m.d - .5)) return null; return m;
   }
@@ -88,6 +89,8 @@ export function criarCamera({ ajustes }) {
     const testa = (o, folga) => { const x = o.x - ox, y = o.y - oy, z = o.z - oz, t = x * c.f.x + y * c.f.y + z * c.f.z; if (t < .2 || t > d + o.r) return; const h2 = x * x + y * y + z * z - t * t, R = o.r + folga * t; if (h2 > R * R) return; const q = t - Math.sqrt(Math.max(0, o.r * o.r - h2)); if (q < d || folga && t < d) { d = Math.min(d, Math.max(.2, q)); quem = o; exato = h2 > o.r * o.r ? { x: o.x, y: o.y, z: o.z } : null; } };
     for (const b of w.corpos) if (b.r > .25 && enxerga(w, e, b)) testa(b, 0);
     for (const l of w.lutadores) if (l.id !== e.id && !l.morto && enxerga(w, e, l)) testa(l, ajustes.v.ajudaMira && c.toque ? .022 : 0);
+    // No toque, golpe de perto procura a pessoa: a câmera fica no ombro, e sem isso o soco passa ao lado de quem parece estar na mira.
+    if (quem?.tipo !== 'lutador' && ajustes.v.ajudaMira && c.toque) { const m = perto(w, e, IMA, 40); if (m) { quem = m.l; d = m.d; exato = { x: m.l.x, y: m.l.y, z: m.l.z }; } }
     c.alvo = quem?.tipo === 'lutador' ? quem.id : null; c.alcance = d; c.mira = exato || { x: ox + c.f.x * d, y: oy + c.f.y * d, z: oz + c.f.z * d };
   }
   // Direção do mundo para um comando na tela: x direita, y frente.

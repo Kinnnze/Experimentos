@@ -8,7 +8,7 @@ import { nivelDe, pesosDe, NIVEIS, PESOS } from './parametros.js';
 import { novaPersona } from './personalidade.js';
 import { olhar, olharItens, entender, ameacas, acompanhar, reacao, angulo } from './percepcao.js';
 import { ver, contexto, decidir, seguirCombo, mexerBotoes, mirar, soltarBotao, distanciaDe } from './habilidade.js';
-import { escolherAlvo, objetivo, planejar, esquivar, tregua, notaDe } from './tatica.js';
+import { escolherAlvo, objetivo, planejar, seguirBusca, esquivar, tregua, notaDe } from './tatica.js';
 import { desviar, grafoDe, QUEDA } from './caminho.js';
 
 /* l.ia, dado puro: persona, dificuldade, mem {id: última visão}, sei {id: Stand descoberto, usos, dor/fiz por distância}, rancor, amigos, itens, sons, fila (o que ainda não passou do
@@ -16,7 +16,7 @@ import { desviar, grafoDe, QUEDA } from './caminho.js';
    Quem assume o corpo de um bot só precisa pôr l.bot = false; quem cria um lutador avulso não precisa preencher nada. */
 export function prepararBot(w, l, o = {}) {
   const ia = l.ia ||= {}; ia.persona ||= novaPersona(w, o.persona); ia.dificuldade ||= o.dificuldade || w.partida.dificuldade || 'dificil'; if (o.pesos) ia.pesos = o.pesos;
-  Object.assign(ia, { mem: {}, sei: {}, rancor: {}, amigos: {}, itens: [], sons: [], fila: [], vi: {}, util: {}, ruins: [], n: Math.floor(sorteio(w) * 60), prox: w.t + sorteio(w) * 0.25, vista: l.olhar, inc: 0, ex: 0, ey: 0, obj: null, alvo: null, rota: null, passo: null, ap: null, combo: null, mv: null, travou: 0, ultT: w.t, px: l.x, pz: l.z, pT: w.t, ...ia.prontoAntes }); return ia;
+  Object.assign(ia, { mem: {}, sei: {}, rancor: {}, amigos: {}, itens: [], sons: [], fila: [], vi: {}, util: {}, ruins: [], n: Math.floor(sorteio(w) * 60), prox: w.t + sorteio(w) * 0.25, vista: l.olhar, inc: 0, ex: 0, ey: 0, obj: null, alvo: null, rota: null, busca: null, passo: null, ap: null, combo: null, mv: null, travou: 0, ultT: w.t, px: l.x, pz: l.z, pT: w.t, ...ia.prontoAntes }); return ia;
 }
 const FINGE = { id: '-' };
 
@@ -25,7 +25,8 @@ function pensarFundo(w, l) {
   ia.perigo = limitar((am.length ? 0.35 : 0) + (w.t - (ia.ferido ?? -99) < 2 ? 0.35 : 0) + (a?.visto ? 0.5 * (1 - (ia.vant ?? 0.5)) : 0), 0, 1); const ctx = contexto(w, l, a, am), P = pesosDe(l), o = objetivo(w, l, a, am, ctx); if (o.k === 'luta' || o.k === 'fugir' || o.k === 'cacar') ia.alvo = a?.id ?? null; else if (a && (!a.visto || a.dist > 20)) { a = ctx.alvo = null; ctx.dist = 99; ctx.ve = ctx.vis = false; } ctx.fuga = o.k === 'fugir'; ctx.perigo = ia.perigo;
   if (sorteio(w) < nivelDe(l).esquiva + 0.2) esquivar(w, l, am);
   if (ia.combo) seguirCombo(w, l, ctx); if (!ia.combo && !(l.tonto > 0)) { if (a || am.length || o.k === 'fugir' || ia.n % 4 === 0) decidir(w, l, ctx); if (ia.combo) seguirCombo(w, l, ctx); }
-  if (ia.obj) planejar(w, l, ctx); if (o.k === 'luta' && a?.visto && a.dist < 9 && sorteio(w) < P.pulo / nivelDe(l).hz) ia.pular = w.t + 0.08;
+  if (ia.obj) planejar(w, l, ctx); if (ia.busca && ia.busca.v !== w.t) ia.busca = null; // mudou de ideia: não precisa mais do caminho
+  if (o.k === 'luta' && a?.visto && a.dist < 9 && sorteio(w) < P.pulo / nivelDe(l).hz) ia.pular = w.t + 0.08;
   // o que a mira erra: treme mais quando o alvo acabou de aparecer ou cruza rápido
   const N = nivelDe(l), foco = a ? a.foco : 1, cruza = a ? Math.abs(a.vx * (a.z - l.z) - a.vz * (a.x - l.x)) / Math.max(1, a.dist) : 0, s = N.piso * (1 + 0.35 * Math.min(12, cruza)) + N.erro * Math.exp(-foco / N.foco) * (a ? 0.7 + cruza * 0.08 : 0.3), g = () => (sorteio(w) + sorteio(w) + sorteio(w) - 1.5) * 1.15; ia.ex = ia.ex * 0.65 + g() * s * 0.76; ia.ey = ia.ey * 0.65 + g() * s * 0.5;
   // decidiu que o Stand atual não serve: passa a aceitar outra flecha
@@ -73,17 +74,18 @@ function reagirAoSalto(w, l) { // varrer em volta, começando pelas costas, e sa
 // O mundo voltou e a memória ficou: os relógios dela são acertados, e o que se tentou por último perde a graça.
 function rebobinar(w, l) {
   const ia = l.ia, d = ia.ultT - w.t; ia.prox = w.t + sorteio(w) * 0.1; for (const k of ['pT', 'ladoT', 'ferido', 'pegando', 'espreitou', 'salto']) if (ia[k] !== undefined) ia[k] -= d; for (const id in ia.mem) { const m = ia.mem[id]; m.t = Math.min(m.t - d, w.t); m.visto = false; m.nota = w.t + reacao(w, l) * 1.6; m.foco = 0; m.prep = null; m.luta -= d; }
-  for (const id in ia.sei) for (const b in ia.sei[id].usos) if (ia.sei[id].usos[b] > w.t) delete ia.sei[id].usos[b]; for (const id in ia.amigos) ia.amigos[id] -= d; for (const s of ia.sons) s.t -= d; ia.fila = []; ia.vi = {}; ia.esq = ia.virar = ia.combo = ia.ap = ia.rota = ia.andar = ia.abrigo = ia.fora = ia.desconfia = null; ia.pular = 0; ia.pegar = 0; ia.obj = null; ia.usei = {}; ia.comboT = {}; ia.naoDa = {}; ia.larga = {}; ia.jaEsq = {}; ia.tabu = {}; if (ia.ultimoBotao && nivelDe(l).leitura > 0.4) ia.tabu[ia.ultimoBotao] = w.t + 5;
+  for (const id in ia.sei) for (const b in ia.sei[id].usos) if (ia.sei[id].usos[b] > w.t) delete ia.sei[id].usos[b]; for (const id in ia.amigos) ia.amigos[id] -= d; for (const s of ia.sons) s.t -= d; ia.fila = []; ia.vi = {}; ia.esq = ia.virar = ia.combo = ia.ap = ia.rota = ia.busca = ia.andar = ia.abrigo = ia.fora = ia.desconfia = null; ia.pular = 0; ia.pegar = 0; ia.obj = null; ia.usei = {}; ia.comboT = {}; ia.naoDa = {}; ia.larga = {}; ia.jaEsq = {}; ia.tabu = {}; if (ia.ultimoBotao && nivelDe(l).leitura > 0.4) ia.tabu[ia.ultimoBotao] = w.t + 5;
 }
 
 export function pensar(w, dt) {
-  w.iaCota = { g: 2, m: 1 }; const eu = w.partida.eu && porId(w, w.partida.eu);
+  w.iaCota = { g: 2, m: 1, n: 120 }; const eu = w.partida.eu && porId(w, w.partida.eu);
   for (let i = 0; i < w.lutadores.length; i++) {
     const l = w.lutadores[i]; if (!l.bot || l.morto || l.dono || l.copia) continue; const ia = l.ia?.mem ? l.ia : prepararBot(w, l); if (w.t < ia.ultT - 0.05) rebobinar(w, l); ia.ultT = w.t;
     if (l.ritmo === 0 || !consciente(w, l)) { ia.fora ||= { t: w.t, x: l.x, z: l.z, vida: l.vida }; continue; } if (ia.fora) acordar(w, l); if (ia.desconfia) reagirAoSalto(w, l);
     entender(w, l); if (ia.fila.length === 0 && ia.dorCega) ia.dorCega = 0;
     const N = nivelDe(l), longe = eu && !eu.morto ? Math.hypot(eu.x - l.x, eu.z - l.z) > 130 : false, calmo = !ia.alvo && !(w.t - (ia.ferido ?? -99) < 5);
     if (w.t >= ia.prox) { noLugar(w, l, () => pensarFundo(w, l)); ia.prox = w.t + (calmo ? longe ? 2.6 : 1.7 : longe ? 1.35 : 1) / N.hz * (0.85 + sorteio(w) * 0.3); }
+    else if (ia.busca) noLugar(w, l, () => seguirBusca(w, l));
     if (ia.ap && ia.combo && !ia.ap.on && false) soltarBotao(l); if ((w.tick + i) % (calmo ? 8 : 5) === 0 || ia.esq && ia.mv && ia.mv.x !== ia.esq.x && w.t < ia.esq.ate) noLugar(w, l, () => andar(w, l)); noLugar(w, l, () => destravar(w, l));
     const alinhado = apontar(w, l, dt), c = l.cmd, mv = l.tonto > 0 ? null : ia.mv, passo = ia.obj?.k === 'luta' ? N.passoLuta : 1; c.mx = mv ? mv.x * passo : 0; c.mz = mv ? mv.z * passo : 0; c.corre = !!(mv && (ia.corre || ia.esq && w.t < ia.esq.ate)); c.pulo = !!(l.chao && (mv?.pulo || w.t < (ia.pular || 0))) || !l.chao && c.pulo && l.vy > 1; if (mv?.pulo && !l.chao) mv.pulo = false;
     mexerBotoes(w, l, alinhado); if (w.t < (ia.pegar || 0)) { const it = ia.obj?.k === 'item' ? ia.obj : null; if (it && (it.acao !== 'trocar' || ia.descontente)) c.b.pegar = true; }

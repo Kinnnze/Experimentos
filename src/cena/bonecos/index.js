@@ -83,5 +83,15 @@ export function retrato({ visual, stand, nivel = 0, d, giro = .35, expr = null, 
   const { r, c, cam } = estudio, b = stand && stand !== 'gojo' ? criarStand(stand, nivel, { d }) : criarBoneco(stand ? visualDe(null, { visual, stand: { id: 'gojo', nivel } }) : visual), R = b.raio, ehS = b.tipo === 'stand', corpo = { x: 0, y: 0, z: 0, olhar: giro, chao: true, vida: 100, pose: 'guarda', fora: 1 }; for (let i = 0; i < 50; i++) { if (ehS) b.anima.passo(corpo, 1 / 40, R, { olhar: giro }); else b.anima.passo(corpo, 1 / 40, R, {}); if (expr) b.anima.face.expr = expr; b.anima.face.gx = b.anima.face.gy = 0; b.face.pisca = 9; b.pintar(1 / 40, 0); }
   c.add(b.malha); const D = R * (ehS ? ({ tusk2: 11.5, tusk3: 11, d4c: 12, lovetrain: 12, madeinheaven: 12 }[b.forma] || 9.5) : 6.6) / zoom; cam.position.set(0, R * .35, D); cam.lookAt(0, ehS ? (/d4c|love|tusk3/.test(b.forma) ? R * .45 : 0) : R * .12, 0); r.setPixelRatio(1); r.setSize(tam, tam, false); r.setClearColor(0, 0); r.render(c, cam); b.descartar(); const s = document.createElement('canvas'); s.width = s.height = tam; s.getContext('2d').drawImage(r.domElement, 0, 0); return s;
 }
+// Retrato que se mexe, desenhado por cima de um <canvas> 2D. Troca de boneco só quando o visual muda.
+export function estudioAoVivo() {
+  const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' }), c = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, .1, 50); c.add(new T.HemisphereLight('#ffffff', '#b7a3c9', 1.7)); const l = new T.DirectionalLight('#fff4e0', 2.4); l.position.set(-2, 4, 4); c.add(l); r.setClearColor(0, 0); r.setPixelRatio(1); r.debug.checkShaderErrors = false;
+  let b = null, ch = '', tam = 0, corpo = null;
+  return (cv, visual, t, dt, { x = .5, y = .5, lado = 1, giro = .35 } = {}) => {
+    const k = JSON.stringify(visual); if (k !== ch) { if (b) { c.remove(b.malha); b.descartar(); } b = criarBoneco(visual); c.add(b.malha); ch = k; corpo = { x: 0, y: 0, z: 0, olhar: giro, chao: true, vida: 100, pose: 'guarda', fora: 1 }; for (let i = 0; i < 12; i++) { b.anima.passo(corpo, 1 / 40, b.raio, {}); b.pintar(1 / 40, 0); } }
+    const T2 = Math.min(720, Math.round(Math.min(cv.width, cv.height) * lado)); if (T2 !== tam) { tam = T2; r.setSize(tam, tam, false); } corpo.olhar = giro; b.anima.passo(corpo, Math.min(.05, dt || .016), b.raio, {}); b.pintar(Math.min(.05, dt || .016), 0);
+    const R = b.raio, D = R * 7.4; cam.position.set(0, R * .4, D); cam.lookAt(0, R * .22, 0); r.render(c, cam); const s = Math.min(cv.width, cv.height) * lado; cv.getContext('2d').drawImage(r.domElement, cv.width * x - s / 2, cv.height * y - s / 2, s, s); return true;
+  };
+}
 export { rostoBase, tom, visualDe };
 export const criarStandForma = (forma, op) => new Boneco(doStand(STANDS_MOLDE[forma] ? forma : 'reserva'), 'stand', forma, op);

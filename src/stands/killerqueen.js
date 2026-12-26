@@ -41,7 +41,7 @@ const recente = (w, o, s) => o.ultimo && w.t - o.ultimo.t < s;
 function calorDe(w, c) { // cada coisa quente chama; a distância apaga o chamado
   let m = 0, r = null; const ver = (o, q) => { const k = q * Math.exp(-dist(o, c) / 28); if (k > m) { m = k; r = o; } };
   for (const l of vivos(w)) if (l.id !== c.dono && (l.camada || 0) === (c.camada || 0)) ver(l, 1 + Math.min(0.5, Math.hypot(l.vx, l.vz) * 0.05 * (l.ritmo || 0)) + (l.cmd.b.rajada ? 0.35 : 0) + (recente(w, l, 2) ? 0.1 : 0));
-  for (const o of w.corpos) if (o.tipo === 'carro') { if (o.motor) ver(o, 1.35); else if (o.pavio > 0 || o.queimado && w.t - (o.crat || o.nasceu || 0) < 60) ver(o, 1.7); } for (const k of w.campos) if (k.fogo || k.quente) ver(k, k.quente || 1.8); return r;
+  for (const o of w.corpos) if (o.tipo === 'bicho') ver(o, 1.55); else if (o.tipo === 'carro') { if (o.motor) ver(o, 1.35); else if (o.pavio > 0 || o.queimado && w.t - (o.crat || o.nasceu || 0) < 60) ver(o, 1.7); } for (const k of w.campos) if (k.fogo || k.quente) ver(k, k.quente || 1.8); return r;
 }
 function tanque(w, c, h) {
   const l = lutador(w, c.dono); if (!l || l.morto || l.stand?.id !== ID || c.fim) { F.tirarCorpo(w, c); return; } if (!(h > 0)) return; c.espera -= h; c.parado = false; c.sono = 0;
@@ -49,12 +49,12 @@ function tanque(w, c, h) {
   const dx = a.x - c.x, dz = a.z - c.z, D = Math.hypot(dx, dz) || 1, chao = c.y - c.r < alturaEm(w, c.x, c.z) + 0.08 || c.toque || solidoEm(w, c.x, c.y - c.r - 0.1, c.z); c.giro = Math.atan2(dx, dz);
   const k = Math.min(1, (chao ? 8 : 1.5) * h), v = 9.5; c.vx += (dx / D * v - c.vx) * k; c.vz += (dz / D * v - c.vz) * k; if (Math.hypot(c.vx, c.vz) < 2.5 || Math.hypot(c.x - (c.ax ?? 1e9), c.z - (c.az ?? 1e9)) < 0.02) c.preso = (c.preso || 0) + h; else c.preso = 0; c.ax = c.x; c.az = c.z;
   if ((c.preso > 0.25 || a.y - c.y > 1 && D < 4) && c.vy < 5) { const f = raio(w, c.x, c.y, c.z, dx / D, 0, dz / D, 0.8); if (f?.e || chao) c.vy = 5.5; if (c.preso > 1.4 && f?.e && c.espera <= 0) { c.preso = 0; estourar(w, c, 120000); return; } } // sobe pela parede; se não dá, abre caminho
-  if (c.espera <= 0 && dist(a, c) < c.r + (a.rb ? a.rb * 0.8 : a.r || 0.5) + 0.35) { estourar(w, c, TANQUE); if (a.tipo === 'lutador' && a.morto) recolher(w, l, c); }
+  if (c.espera <= 0 && dist(a, c) < c.r + (a.rb ? a.rb * 0.8 : a.r || 0.5) + 0.35) { estourar(w, c, TANQUE * (l.stand.nivel ? 1.6 : 1)); if (a.tipo === 'lutador' && a.morto) recolher(w, l, c); }
 }
 function estourar(w, c, E) { c.espera = 1.6; const v = [c.vx, c.vy, c.vz]; F.explodir(w, c.x, c.y, c.z, E, { autor: c.dono, tipo: 'sheer', stand: true, fonte: { tipo: 'explosao', dono: c.dono, de: c.id, x: c.x, y: c.y, z: c.z, vx: 0, vy: 0, vz: 0, r: 0.3, m: 1, camada: c.camada } }); c.vx = v[0] * 0.2; c.vy = 2; c.vz = v[2] * 0.2; }
 function recolher(w, l, c) { fato(w, 'sheerVoltou', { x: c.x, y: c.y, z: c.z, quem: l.id }); F.tirarCorpo(w, c); if (l.stand?.id === ID) { l.stand.d.sheer = null; l.stand.rec.sheer = 14; } }
 lei('contato', (w, a, b, c) => { // quase nada o fere, mas pancada forte chega na mão esquerda da dona
-  const s = a?.sheer ? a : b?.sheer ? b : null; if (!s) return true; const o = s === a ? b : a; if (!o || o.de === s.id) return false; if (o.dono === s.dono && o.tipo === 'explosao') return true; if (c.E > 2500 && o.id !== s.dono && o.dono !== s.dono) { const l = lutador(w, s.dono); if (l && !l.morto && !(s.doi > w.t)) { s.doi = w.t + 0.4; F.ferir(w, l, { E: c.E * 0.12, autor: o.tipo === 'lutador' ? o.id : o.dono, tipo: 'mao', x: l.x, y: l.y, z: l.z }); } } return true;
+  const s = a?.sheer ? a : b?.sheer ? b : null; if (!s) return true; const o = s === a ? b : a; if (!o || o.de === s.id) return false; if (o.dono === s.dono && o.tipo === 'explosao') return true; if (c.E > 2500 && o.id !== s.dono && o.dono !== s.dono) { const l = lutador(w, s.dono); if (l && !l.morto && !(s.doi > w.t)) { s.doi = w.t + 0.4; F.ferir(w, l, { E: c.E * (l.stand.nivel ? 0.06 : 0.12), autor: o.tipo === 'lutador' ? o.id : o.dono, tipo: 'mao', x: l.x, y: l.y, z: l.z }); } } return true;
 }, 30);
 
 // ---------- bolha de ar ----------
@@ -96,7 +96,7 @@ registrar({
     { id: 'rajada', nome: 'Soco', icone: 'soco', modo: 'segurar' },
     { id: 'bomba', nome: 'Bomba', icone: 'bomba', modo: 'toque', recarga: 0.3 }, // com marca, o mesmo botão é o detonador
     { id: 'sheer', nome: 'Sheer Heart', icone: 'tanque', modo: 'toque', recarga: 1 },
-    { id: 'bolha', nome: 'Bolha', icone: 'bolha', modo: 'segurar', recarga: 4, folego: 0.12 },
+    { id: 'bolha', nome: 'Bolha', icone: 'bolha', modo: 'segurar', recarga: 2.6, folego: 0.1 },
     { id: 'guarda', nome: 'Guarda', icone: 'escudo', modo: 'segurar' },
     { id: 'poeira', nome: 'Bites the Dust', icone: 'relogio', modo: 'toque', recarga: 45, nivel: 1 },
   ],
@@ -104,27 +104,27 @@ registrar({
   usar(w, l, b, mira) {
     const d = l.stand.d;
     if (b === 'bomba') { if (d.marca) { d.gesto = 0.15; chamar(l, 'polegar', null, 0.6); fato(w, 'polegar', { x: l.x, y: l.y, z: l.z, quem: l.id }); return; } return marcar(w, l, mira); }
-    if (b === 'sheer') { const c = d.sheer && w.corpos.find(q => q.id === d.sheer); if (c) { if (dist(c, l) > 10) return false; recolher(w, l, c); return false; } const m = rumo(l, l, mira), n = F.criarCorpo(w, { tipo: 'sheer', sheer: true, dono: l.id, autor: l.id, deStand: true, x: l.x + m.x * 0.9, y: l.y + 0.1, z: l.z + m.z * 0.9, vx: m.x * 6, vy: 2, vz: m.z * 6, r: 0.3, m: 60, quica: 0.1, alvo: null, espera: 0.6, vida: 35 }); if (l.camada !== undefined) n.camada = l.camada; d.sheer = n.id; fato(w, 'sheer', { x: n.x, y: n.y, z: n.z, quem: l.id, corpo: n.id }); fato(w, 'grito', { x: n.x, y: n.y, z: n.z, quem: l.id, txt: 'コッチヲ見ロッ' }); return; }
-    if (b === 'bolha') { const o = l.s && l.s.fora > 0.4 ? l.s : l, m = rumo(l, o, mira), c = F.criarCorpo(w, { tipo: 'bolha', dono: l.id, autor: l.id, deStand: true, x: o.x + m.x * 0.9, y: o.y + 0.1 + m.y * 0.9, z: o.z + m.z * 0.9, vx: m.x * 12, vy: m.y * 12, vz: m.z * 12, r: 0.34, m: 0.4, leve: 0, quica: 0.4, vida: 7, rumo: { x: mira.x, y: mira.y, z: mira.z } }); if (l.camada !== undefined) c.camada = l.camada; d.marca = { tipo: 'corpo', id: c.id, x: c.x, y: c.y, z: c.z, Q: AR, em: w.t }; chamar(l, 'golpe', mira, 0.6); fato(w, 'bolha', { x: c.x, y: c.y, z: c.z, quem: l.id, corpo: c.id, deStand: true }); return; }
+    if (b === 'sheer') { const c = d.sheer && w.corpos.find(q => q.id === d.sheer); if (c) { if (dist(c, l) > 10) return false; recolher(w, l, c); return false; } const m = rumo(l, l, mira), n = F.criarCorpo(w, { tipo: 'sheer', sheer: true, dono: l.id, autor: l.id, deStand: true, x: l.x + m.x * 0.9, y: l.y + 0.1, z: l.z + m.z * 0.9, vx: m.x * 6, vy: 2, vz: m.z * 6, r: 0.3, m: 60, quica: 0.1, alvo: null, espera: 0.6, vida: l.stand.nivel ? 60 : 35 }); if (l.camada !== undefined) n.camada = l.camada; d.sheer = n.id; fato(w, 'sheer', { x: n.x, y: n.y, z: n.z, quem: l.id, corpo: n.id }); fato(w, 'grito', { x: n.x, y: n.y, z: n.z, quem: l.id, txt: 'コッチヲ見ロッ' }); return; }
+    if (b === 'bolha') { const o = l.s && l.s.fora > 0.4 ? l.s : l, m = rumo(l, o, mira), c = F.criarCorpo(w, { tipo: 'bolha', dono: l.id, autor: l.id, deStand: true, x: o.x + m.x * 0.9, y: o.y + 0.1 + m.y * 0.9, z: o.z + m.z * 0.9, vx: m.x * 12, vy: m.y * 12, vz: m.z * 12, r: 0.34, m: 0.4, leve: 0, quica: 0.4, vida: 7, rumo: { x: mira.x, y: mira.y, z: mira.z } }); if (l.camada !== undefined) c.camada = l.camada; d.marca = { tipo: 'corpo', id: c.id, x: c.x, y: c.y, z: c.z, Q: AR * (l.stand.nivel ? 1.5 : 1), em: w.t }; chamar(l, 'golpe', mira, 0.6); fato(w, 'bolha', { x: c.x, y: c.y, z: c.z, quem: l.id, corpo: c.id, deStand: true }); return; }
     if (b === 'poeira') { if (d.poeira) desfazer(w, l); else plantar(w, l); return false; }
   },
   passo(w, l, h) {
     const d = l.stand.d; if (d.poeira) { if (!w.ancoras?.[l.id] && !w.simulando) d.poeira = null; if (l.s) l.s.chamado = 0; return; }
-    if (d.marca && !ondeMarca(w, d.marca)) d.marca = null; if (d.sheer && !w.corpos.some(c => c.id === d.sheer)) { d.sheer = null; l.stand.rec.sheer = Math.max(l.stand.rec.sheer || 0, 14); }
+    if (d.marca && !ondeMarca(w, d.marca)) d.marca = null; if (d.sheer && !w.corpos.some(c => c.id === d.sheer)) { d.sheer = null; l.stand.rec.sheer = Math.max(l.stand.rec.sheer || 0, l.stand.nivel ? 7 : 14); }
     if (d.gesto > 0) { if (l.tonto > 0) d.gesto = 0; else if ((d.gesto -= h) <= 0) { d.gesto = 0; detonar(w, l); if (l.morto) return; } } // sem o gesto, não há detonação
-    if (l.cmd.b.guarda && l.folego > 0.03) { l.folego -= h * 0.14; chamar(l, 'proteger', l.cmd.mira || null, 0.25); return; } const k = d.sheer ? 0.6 : 1; rajada(w, l, h, { E: (l.stand.nivel ? 1450 : 1150) * (d.sheer ? 0.85 : 1), cadencia: 9 * k }); // sem a mão esquerda, meia rajada
+    if (l.cmd.b.guarda && l.folego > 0.03) { l.folego -= h * 0.14; chamar(l, 'proteger', l.cmd.mira || null, 0.25); return; } const k = d.sheer ? 0.6 : 1; rajada(w, l, h, { E: (l.stand.nivel ? 1900 : 1200) * (d.sheer ? 0.85 : 1), cadencia: 9 * k }); // sem a mão esquerda, meia rajada
   },
   acabar(w, l) { const d = l.stand.d, c = d.sheer && w.corpos.find(q => q.id === d.sheer); if (c) F.tirarCorpo(w, c); if (!w.simulando) desfazer(w, l); },
   situacao(w, l) { const d = l.stand.d, m = ondeMarca(w, d.marca), A = d.poeira && w.t - d.poeira.desde; return [{ botao: 'bomba', ligado: !!m, texto: m ? 'detonar' : '' }, { botao: 'sheer', ligado: !!d.sheer, texto: d.sheer ? 'recolher' : '' }, { botao: 'poeira', ligado: !!d.poeira, progresso: d.poeira ? 1 - A / PRAZO : undefined, texto: d.poeira ? 'recolher' : '' }]; },
   ia: {
-    distancia: [5, 14],
+    distancia: (w, l, ctx) => l.stand.d.poeira ? [12, 26] : ctx.alvo?.tonto > 0.3 && ctx.alvo.dist < 8 ? [1.1, 2.4] : [5, 14],
     avaliar(w, l, ctx) {
       const r = [], a = ctx.alvo, D = ctx.dist ?? 99, d = l.stand.d, p = ameaca(ctx, 0.5), m = ondeMarca(w, d.marca); if (d.poeira) { const h = lutador(w, d.poeira.host); r.push({ botao: null, valor: 0, mover: 'longe' }); if (h && dist(h, l) < 6 && w.t - d.poeira.desde > 18) r.push({ botao: 'poeira', valor: 0.4 }); return r; }
       if (m && !(d.gesto > 0)) { // detonar por visão: alguém junto da marca e a dona longe o bastante
         const eu = d.marca.tipo === 'lutador' ? dist(m, l) : dist(m, l), alcance = d.marca.tipo === 'lutador' ? 9 : 1.35; let v = 0; if (d.marca.tipo === 'lutador') v = eu > 1.7 || l.vida > 55 ? 0.99 : 0.7; else for (const o of ctx.perto || (a ? [a] : [])) if (dist(o, m) < alcance + 0.4 && eu > 2.8) v = Math.max(v, 0.97); else if (dist(o, m) < alcance + 1 && eu > 3 && o.vida < 35) v = Math.max(v, 0.85); if (v) r.push({ botao: 'bomba', valor: v, motivo: 'polegar' }); else if (w.t - (d.marca.em || 0) > 14 && eu > 4) r.push({ botao: 'bomba', valor: 0.55, motivo: 'liberar a marca' });
       }
       if (p && p.chegaEm < 0.45 && l.folego > 0.15) r.push({ botao: 'guarda', valor: limitar(0.55 + p.E / 7000, 0, 0.9), segura: p.chegaEm + 0.25, mira: p.origem, motivo: 'defender' });
-      if (l.stand.nivel && a && D < 3.2 && ctx.vis && pronto(l, 'poeira') && (ctx.perto?.length || 0) > 1 && (l.vida < 60 || ctx.perto.length > 2)) r.push({ botao: 'poeira', valor: 0.93, mira: a, motivo: 'morder o pó', mover: 'longe' });
+      if (l.stand.nivel && a && D < 3.2 && ctx.vis && pronto(l, 'poeira') && (l.vida < 60 || (ctx.perto?.length || 0) > 2)) r.push({ botao: 'poeira', valor: 0.93, mira: a, motivo: 'morder o pó', mover: 'longe' });
       if (!a) { if (!d.marca) { const i = w.itens.find(i => i.tipo !== 'cura' && dist(i, l) < 2.6); if (i) r.push({ botao: 'bomba', valor: 0.3, mira: i, motivo: 'armadilha' }); } return r; }
       if (!d.sheer && pronto(l, 'sheer') && D < 32 && D > 3.5) r.push({ botao: 'sheer', valor: 0.8 - (l.vida < 30 ? -0.1 : 0), mira: a, motivo: 'pressionar de longe' }); if (!ctx.vis) return r;
       if (!d.marca) {

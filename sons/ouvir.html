@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<title>Ouvir os sons · Bolinhas Bizarras</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+:root { color-scheme: dark; --fundo: #1b0f33; --caixa: #2a1a4d; --linha: #4b3480; --letra: #f6efff; --fraca: #c3b2e6; --ouro: #ffd23e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--letra); font: 700 16px/1.4 "M PLUS Rounded 1c", system-ui, sans-serif; }
+main { max-width: 900px; margin: 0 auto; padding: 20px 16px 120px; }
+h1 { font-size: 1.5rem; margin: 0 0 6px; } h2 { font-size: 1.1rem; margin: 30px 0 10px; color: var(--ouro); } p { margin: 0 0 8px; color: var(--fraca); font-weight: 500; }
+.lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 8px; }
+.som { display: flex; background: var(--caixa); border-radius: 10px; overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; min-height: 48px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, summary:focus-visible { outline: 3px solid var(--ouro); outline-offset: -3px; }
+.toca { flex: 1; text-align: left; padding: 8px 12px; } .toca:active, .toca.agora { background: var(--linha); }
+.nota { width: 74px; font-size: .8rem; border-left: 1px solid var(--linha); color: var(--fraca); } .nota[aria-pressed=true] { background: var(--ouro); color: #1b0f33; }
+details { margin-top: 30px; } summary { min-height: 48px; padding: 10px 0; color: var(--ouro); cursor: pointer; } audio { width: 100%; margin: 4px 0 12px; }
+footer { position: fixed; inset: auto 0 0; background: #120a24; border-top: 1px solid var(--linha); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: center; justify-content: center; }
+footer span { color: var(--fraca); font-size: .9rem; } footer button { background: var(--ouro); color: #1b0f33; border-radius: 10px; padding: 0 16px; } a { color: var(--ouro); }
+</style>
+</head>
+<body>
+<main>
+<h1>Ouvir os sons</h1>
+<p>Toque para ouvir como sai no jogo. Toque de novo para ouvir outra variação. Marque “Trocar” no que não agradar e copie a lista no fim.</p>
+<div id="grupos"></div>
+<h2>Músicas</h2>
+<p>Calma, no menu e andando:</p><audio controls loop preload="none" src="sons/musicaCalma.mp3"></audio>
+<p>Tensa, na briga:</p><audio controls loop preload="none" src="sons/musicaTensa.mp3"></audio>
+<details><summary>Gravações separadas, uma por uma</summary><div class="lista" id="cruas"></div></details>
+<p style="margin-top:30px">De onde veio cada som: <a href="sons/CREDITOS.md">créditos e licenças</a>. Músicas: “C-Funk” e “Just Nasty”, Kevin MacLeod (incompetech.com), licença <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main>
+<footer><span id="estado" role="status">Carregando</span><button id="copiar" type="button">Copiar lista de trocas</button></footer>
+<script src="sons/ouvir.js"></script>
+</body>
+</html>

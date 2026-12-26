@@ -38,30 +38,40 @@ export function podeReto(w, a, b, max = 16) {
 }
 
 // ---------- fila de prioridade ----------
-class Fila { constructor() { this.k = []; this.v = []; } get n() { return this.k.length; }
+class Fila { constructor(k = [], v = []) { this.k = k; this.v = v; } get n() { return this.k.length; }
   põe(k, v) { const K = this.k, V = this.v; let i = K.length; K.push(k); V.push(v); while (i) { const p = (i - 1) >> 1; if (K[p] <= k) break; K[i] = K[p]; V[i] = V[p]; i = p; } K[i] = k; V[i] = v; }
   tira() { const K = this.k, V = this.v, r = V[0], k = K.pop(), v = V.pop(), n = K.length; if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && K[c + 1] < K[c]) c++; if (K[c] >= k) break; K[i] = K[c]; V[i] = V[c]; i = c; } K[i] = k; V[i] = v; } return r; } }
 
 // ---------- malha local ---------- A* em passos de 0,5 m sobre o cenário como está agora. Lista plana [x,y,z, ...] ou null.
 const VIZ = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]];
-export function malha(w, a, b, limite = 900, raio = 26) {
-  const P = 0.5, x0 = a.x, z0 = a.z, y0 = a.y - RAIO, gx = (b.x - x0) / P, gz = (b.z - z0) / P, gy = b.y - RAIO, R = raio / P;
-  const nos = [[0, 0, y0, 0, -1, 0]], visto = new Map([[0, 0]]), fila = new Fila(), h = (i, j, y) => Math.hypot(gx - i, gz - j) * 1 + Math.abs(gy - y) * 1.6; fila.põe(h(0, 0, y0) * 1.5, 0);
-  let melhor = 0, mh = h(0, 0, y0), fim = -1; const chave = (i, j, y) => ((i + 256) * 512 + j + 256) * 64 + (Math.round((y - y0) * 1.5) & 63);
-  // Uma casa é tentada a partir de até 8 vizinhas, quase sempre da mesma altura: a conta vale para todas.
+/* A busca anda em fatias: `abrirMalha` devolve o estado dela, só dado puro (vai em l.ia e nas fotos), e `seguirMalha` abre até `casas` casas por vez.
+   nos: 6 números por nó [i, j, y, custo, pai, fechado]; tab: tabela de dispersão, casa + altura → nó (−1: vazio); k, v: a fila de prioridade. */
+export function abrirMalha(a, b, limite = 900, raio = 26) {
+  const y0 = a.y - RAIO, s = { x0: a.x, z0: a.z, y0, gx: (b.x - a.x) / 0.5, gz: (b.z - a.z) / 0.5, gy: b.y - RAIO, R: raio / 0.5, limite, melhor: 0, mh: 0, nos: [0, 0, y0, 0, -1, 0], tab: new Array(8192).fill(-1), k: [], v: [] };
+  s.mh = Math.hypot(s.gx, s.gz) + Math.abs(s.gy - y0) * 1.6; s.tab[lugarNa(s, 0, 0, y0)] = 0; s.k.push(s.mh * 1.5); s.v.push(0); return s;
+}
+const alturaNa = (s, y) => Math.round((y - s.y0) * 1.5) & 63;
+function lugarNa(s, i, j, y) { // onde este nó está, ou onde caberia
+  const N = s.nos, T = s.tab, a = alturaNa(s, y); let h = Math.imul(((i + 256) * 512 + j + 256) * 64 + a, 0x9e3779b1) >>> 19; for (;;) { const q = T[h]; if (q < 0 || N[q * 6] === i && N[q * 6 + 1] === j && alturaNa(s, N[q * 6 + 2]) === a) return h; h = h + 1 & 8191; }
+}
+// undefined: ainda procurando. null: não há para onde ir. Lista plana [x,y,z, ...] com `chegou`: achou, ou o mais perto que deu.
+export function seguirMalha(w, s, casas = Infinity) {
+  const P = 0.5, { x0, z0, gx, gz, gy, R, nos, tab } = s, fila = new Fila(s.k, s.v), h = (i, j, y) => Math.hypot(gx - i, gz - j) * 1 + Math.abs(gy - y) * 1.6; let fim = -1;
+  // Uma casa é tentada a partir de até 8 vizinhas, quase sempre da mesma altura: a conta vale para todas nesta fatia.
   const feitas = new Map(), entra = (i, j, pe, X, Z, pula) => { const c = (i + 256) * 512 + j + 256; let m = feitas.get(c); if (!m || m.pe !== pe) feitas.set(c, m = { pe, anda: passar(w, X, pe, Z), pula: undefined }); return pula ? m.pula ??= passar(w, X, pe, Z, PULO) : m.anda; };
-  while (fila.n && limite-- > 0) {
-    const k = fila.tira(), n = nos[k]; if (n[5]) continue; n[5] = 1; const q = h(n[0], n[1], n[2]); if (q < mh) { mh = q; melhor = k; } if (Math.abs(gx - n[0]) < 1.5 && Math.abs(gz - n[1]) < 1.5 && Math.abs(gy - n[2]) < 1.2) { fim = k; break; }
+  while (fila.n && s.limite > 0 && nos.length < 40000) {
+    if (casas-- <= 0) return undefined; s.limite--; const k = fila.tira(), K = k * 6; if (nos[K + 5]) continue; nos[K + 5] = 1; const ni = nos[K], nj = nos[K + 1], ny = nos[K + 2], q = h(ni, nj, ny); if (q < s.mh) { s.mh = q; s.melhor = k; } if (Math.abs(gx - ni) < 1.5 && Math.abs(gz - nj) < 1.5 && Math.abs(gy - ny) < 1.2) { fim = k; break; }
     for (const [di, dj, c] of VIZ) {
-      const i = n[0] + di, j = n[1] + dj; if (i > R || j > R || i < -R || j < -R) continue; const X = x0 + i * P, Z = z0 + j * P; if (X < 1 || Z < 1 || X > w.lado - 1 || Z > w.lado - 1) continue;
-      let y = entra(i, j, n[2], X, Z, false), extra = 0; if (y !== y) { if (c > 1) continue; y = entra(i, j, n[2], X, Z, true); if (y !== y) continue; extra = 2; }
-      if (n[2] - y > 1) extra += (n[2] - y) * 0.6; const g = n[3] + c + extra, ch = chave(i, j, y), v = visto.get(ch); if (v !== undefined && nos[v][3] <= g) continue; visto.set(ch, nos.length); fila.põe(g + h(i, j, y) * 1.5, nos.length); nos.push([i, j, y, g, k, 0]);
+      const i = ni + di, j = nj + dj; if (i > R || j > R || i < -R || j < -R) continue; const X = x0 + i * P, Z = z0 + j * P; if (X < 1 || Z < 1 || X > w.lado - 1 || Z > w.lado - 1) continue;
+      let y = entra(i, j, ny, X, Z, false), extra = 0; if (y !== y) { if (c > 1) continue; y = entra(i, j, ny, X, Z, true); if (y !== y) continue; extra = 2; }
+      if (ny - y > 1) extra += (ny - y) * 0.6; const g = nos[K + 3] + c + extra, t = lugarNa(s, i, j, y), v = tab[t]; if (v >= 0 && nos[v * 6 + 3] <= g) continue; const novo = tab[t] = nos.length / 6; fila.põe(g + h(i, j, y) * 1.5, novo); nos.push(i, j, y, g, k, 0);
     }
   }
-  const alvo = fim >= 0 ? fim : melhor; if (!alvo) return null; const l = []; for (let k = alvo; k > 0; k = nos[k][4]) l.push(nos[k]); l.reverse(); const r = [];
-  for (let k = 0; k < l.length; k++) { const p = l[k - 1] || nos[0], n = l[k], s = l[k + 1]; if (s && s[0] - n[0] === n[0] - p[0] && s[1] - n[1] === n[1] - p[1] && Math.abs(s[2] - n[2]) < 0.1 && Math.abs(n[2] - p[2]) < 0.1) continue; r.push(x0 + n[0] * P, n[2] + RAIO, z0 + n[1] * P); }
+  const alvo = fim >= 0 ? fim : s.melhor; if (!alvo) return null; const l = []; for (let k = alvo; k > 0; k = nos[k * 6 + 4]) l.push(k * 6); l.reverse(); const r = [];
+  for (let k = 0; k < l.length; k++) { const p = k ? l[k - 1] : 0, n = l[k], q = l[k + 1]; if (q !== undefined && nos[q] - nos[n] === nos[n] - nos[p] && nos[q + 1] - nos[n + 1] === nos[n + 1] - nos[p + 1] && Math.abs(nos[q + 2] - nos[n + 2]) < 0.1 && Math.abs(nos[n + 2] - nos[p + 2]) < 0.1) continue; r.push(x0 + nos[n] * P, nos[n + 2] + RAIO, z0 + nos[n + 1] * P); }
   return Object.assign(r, { chegou: fim >= 0 });
 }
+export const malha = (w, a, b, limite, raio) => seguirMalha(w, abrirMalha(a, b, limite, raio));
 
 // ---------- grafo da cidade ---------- vetores tipados de sim/cidade/nav.js: x, y, z, tipo, ini, viz, gIni, gNos (casas de `cel` m).
 const RASC = new WeakMap(); // rascunho por grafo, só para a busca

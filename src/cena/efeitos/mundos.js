@@ -5,8 +5,8 @@ import { P, ao, acaso } from './particulas.js';
 import { PL, ESF } from './energia.js';
 const limitar = (v, a, b) => v < a ? a : v > b ? b : v, lisa = (a, b, v) => { v = limitar((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, TAU = Math.PI * 2, CIMA = [0, 1, 0];
 const h1 = n => { const s = Math.sin(n * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); }, PANO = ['#d8203c', '#f7f3ea', '#2c49b8', '#f7f3ea', '#d8203c', '#f7f3ea'], OURO = '#ffe9a6';
-export function criarMundos({ part, frag, fitas, esferas, placas, dia, pod, esp, coisas }) {
-  const solto = []; let fora = 0, olho = { x: 0, y: 0, z: 0 };
+export function criarMundos({ part, frag, letras, fitas, esferas, placas, dia, pod, esp, coisas }) {
+  const solto = []; let fora = 0, pres = 0, olho = { x: 0, y: 0, z: 0 };
   const quem = (w, id) => w.lutadores.find(l => l.id === id), coisa = (w, id) => quem(w, id) || w.corpos.find(c => c.id === id), claro = (e, r, cor, a = 1) => placas.por(PL.clarao, e.x, e.y, e.z, r, { cor, a });
   // Dois eixos no plano de uma normal
   function plano(x, y, z) { const a = Math.abs(y) > .8 ? [1, 0, 0] : [0, 1, 0]; let ux = y * a[2] - z * a[1], uy = z * a[0] - x * a[2], uz = x * a[1] - y * a[0]; const l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l; return [ux, uy, uz, y * uz - z * uy, z * ux - x * uz, x * uy - y * ux]; }
@@ -48,12 +48,14 @@ export function criarMundos({ part, frag, fitas, esferas, placas, dia, pod, esp,
       if (n < 2.2) for (const q of [c, o]) placas.por(PL.halo, q.x, q.y, q.z, (q.rb || q.r) * 1.7, { cor: '#ffffff', a: .5 * lisa(2.2, .8, n) }); if (n < 1.6 && acaso() < dt * 40) cubos(c, o, 1, [cor(c)]), cubos(o, c, 1, [cor(o)]); }
   }
   const FATO = {
+    // de volta de outro mundo: é a entrada mais famosa dele, e a única vez em que ele fala
+    grito(w, e) { if (!e.deStand && quem(w, e.quem)?.stand?.id === 'd4c') letras.escrever(e.txt, e.x, e.y + 2.1, e.z, { tam: .46, cor: '#8fe0ff', vida: 1.3, treme: .5, sobe: .25 }); },
     bandeira(w, e) { solto.push({ t: 0, dura: .45, tipo: 'pano', e, fecha: 1 }); },
     atravessou(w, e, eu) { solto.push({ t: 0, dura: .5, tipo: 'pano', e, fecha: e.entra ? 1 : 0 }); if (!e.entra || eu?.id !== e.quem) dia.poeira(e.x, e.y - .3, e.z, 3, 2, .5, ['#ffffff', '#b9c4e6'], .7, .7); },
     trouxe(w, e) { solto.push({ t: 0, dura: .6, tipo: 'fresta', e }); }, voltou(w, e) { solto.push({ t: 0, dura: .4, tipo: 'fresta', e, sai: 1 }); cubos(e, e, 8, ['#f7f3ea', '#d8203c', '#2c49b8']); },
     desfazendo(w, e) { const a = quem(w, e.a), b = quem(w, e.b); cubos(e, { x: e.px, y: e.py, z: e.pz }, 7, [cor(a), '#e8d8c4']); cubos({ x: e.px, y: e.py, z: e.pz }, e, 7, [cor(b), '#e8d8c4']); },
     aniquilou(w, e) { cubos(e, { x: e.x, y: e.y + .6, z: e.z }, 44, ['#f7f3ea', '#e8b9a0', '#d8203c', '#2c49b8', '#8f7a6a']); solto.push({ t: 0, dura: .5, tipo: 'nada', e }); },
-    desviou(w, e, eu) { const d = { x: e.px - e.x, y: e.py - e.y, z: e.pz - e.z }, n = Math.hypot(d.x, d.y, d.z) || 1, k = limitar(Math.cbrt(e.E / 1500), .6, 2.2); solto.push({ t: 0, dura: .4, tipo: 'vao', e, k, d: [d.x / n, d.y / n, d.z / n], sai: 0 }); solto.push({ t: 0, dura: .5, tipo: 'vao', e: { x: e.px, y: e.py + .2, z: e.pz }, k: k * 1.3, d: [-d.x / n, -d.y / n, -d.z / n], sai: 1 }); },
+    desviou(w, e, eu) { const d = { x: e.px - e.x, y: e.py - e.y, z: e.pz - e.z }, n = Math.hypot(d.x, d.y, d.z) || 1, k = limitar(Math.cbrt(e.E / 1500), .9, 2.2); solto.push({ t: 0, dura: .4, tipo: 'vao', e, k, d: [d.x / n, d.y / n, d.z / n], sai: 0 }); solto.push({ t: 0, dura: .5, tipo: 'vao', e: { x: e.px, y: e.py + .2, z: e.pz }, k: k * 1.3, d: [-d.x / n, -d.y / n, -d.z / n], sai: 1 }); },
     trocouCorpo(w, e) { solto.push({ t: 0, dura: .7, tipo: 'troca', e }); solto.push({ t: 0, dura: .5, tipo: 'pano', e: { x: e.px, y: e.py, z: e.pz, nx: 0, ny: 1, nz: 0 }, fecha: 0 }); },
     loveTrain(w, e, eu) { solto.push({ t: 0, dura: e.ligado ? .9 : .5, tipo: 'trem', e, liga: e.ligado }); if (e.ligado && eu && Math.hypot(eu.x - e.x, eu.z - e.z) < 30) esp.claro(.35, [1, .95, .8]); },
     // o acidente é seco e sem culpado: um baque, lascas, nada de luz
@@ -87,6 +89,8 @@ export function criarMundos({ part, frag, fitas, esferas, placas, dia, pod, esp,
       for (let i = solto.length - 1; i >= 0; i--) { const s = solto[i], u = s.t / s.dura; if (u >= 1) { solto.splice(i, 1); continue; } s.t += dt * Math.max(.0001, Math.min(1, pod.ritmo ?? 1)); DES[s.tipo](s, u, 1 - u, cam); }
       // No outro mundo a mesma rua, sem ninguém: cores trocadas e a borda feita de pano
       const la = typeof eu?.camada === 'string' && eu.camada.startsWith('mundo:'); fora += ((la ? 1 : 0) - fora) * Math.min(1, dt * 9); U.uCamada.value = fora < .01 ? 0 : fora;
+      // Quem carrega azar sente que algo está errado: a beira da vista escurece em respirações lentas. Nada diz de quem vem
+      let az = 0; if (eu && !eu.morto) for (const c of w.campos) if (c.tipo === 'calamidade' && c.alvos[eu.id]) az = Math.max(az, c.alvos[eu.id].azar); pres += (lisa(.35, 2.4, az) - pres) * Math.min(1, dt * 1.6); if (pres > .02 && V.uBorda.value.w < .3) { const res = U.uCalmo.value ? .5 : .5 + .5 * Math.sin(U.uT.value * 1.7); V.uBorda.value.set(.075, .040, .014, pres * (.80 + .18 * res)); }
       if (fora > .05) { V.uBorda.value.set(.55, .68, 1, .30 * fora); if (!U.uCalmo.value) V.uAber.value += .0016 * fora; }
     },
   };
