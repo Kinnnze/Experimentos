@@ -1,6 +1,6 @@
 // Lutas sem tela, bot contra bot. Fora de `npm run teste`. Uso:
 //   node testes/torneio.mjs stands [lutas por par] [nivel]     vitória de cada Stand contra todos
-//   node testes/torneio.mjs niveis [lutas]                     Difícil contra Normal, Normal contra Fácil...
+//   node testes/torneio.mjs niveis [lutas] [semente]              Difícil contra Normal, Normal contra Fácil...
 //   node testes/torneio.mjs evoluir [gerações] [lutas]         procura pesos melhores que os de src/ia/parametros.js
 // Usa 2 processos. Mostra uma linha por rodada.
 import fs from 'node:fs'; import { fork } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -31,7 +31,7 @@ if (process.argv.includes('--operario')) {
     console.log('nível', nivel, '·', r.length, 'lutas em', ((Date.now() - t0) / 1000).toFixed(0), 's · duração média', (tt.reduce((a, b) => a + b, 0) / tt.length).toFixed(0), 's · terminadas', pct(r.filter(q => q.fim).length / r.length)); console.log(' '.repeat(14) + S.map(s => s.slice(0, 5).padStart(6)).join('') + '  total');
     S.forEach((s, i) => { const t = V[i].reduce((a, q) => [a[0] + q[0], a[1] + q[1]], [0, 0]); console.log(s.padEnd(14) + V[i].map((q, j) => i === j ? '     ·' : ' ' + pct(q[0] / q[1]).padStart(5)).join('') + '  ' + pct(t[0] / t[1])); });
   } else if (modo === 'niveis') {
-    const n = +(a1 || 40), S = info.stands.length ? info.stands : [null], pares = [['dificil', 'normal'], ['normal', 'facil'], ['pesadelo', 'dificil']]; for (const [x, y] of pares) { const L = Array.from({ length: n }, (_, k) => { const s = S[(k >> 1) % S.length], A = { stand: s, dificuldade: x }, B = { stand: s, dificuldade: y }; return { k, semente: 500 + (k >> 1) * 17, a: k & 1 ? B : A, b: k & 1 ? A : B }; }), r = await rodar(L); erros(r); let v = 0; for (const q of r) v += q.v < 0 ? .5 : (q.v === 0) === !(q.k & 1) ? 1 : 0; console.log(x, 'vence', y, pct(v / r.length), '(' + r.length + ' lutas, média', (r.reduce((s, q) => s + q.t, 0) / r.length).toFixed(0) + ' s)'); }
+    const n = +(a1 || 40), S = info.stands.length ? info.stands : [null], pares = [['dificil', 'normal'], ['normal', 'facil'], ['pesadelo', 'dificil']]; for (const [x, y] of pares) { const L = Array.from({ length: n }, (_, k) => { const s = S[(k >> 1) % S.length], A = { stand: s, dificuldade: x }, B = { stand: s, dificuldade: y }; return { k, semente: +(a2 || 500) + (k >> 1) * 17, a: k & 1 ? B : A, b: k & 1 ? A : B }; }), r = await rodar(L); erros(r); let v = 0; for (const q of r) v += q.v < 0 ? .5 : (q.v === 0) === !(q.k & 1) ? 1 : 0; console.log(x, 'vence', y, pct(v / r.length), '(' + r.length + ' lutas, média', (r.reduce((s, q) => s + q.t, 0) / r.length).toFixed(0) + ' s)'); }
   } else if (modo === 'evoluir') {
     const { PESOS } = await import(new URL('ia/parametros.js', R)), S = info.stands, G = +(a1 || 6), n = +(a2 || 36); let base = { ...PESOS }, sigma = .3;
     const muda = p => { const q = { ...p }; for (const k in q) if (Math.random() < .55) q[k] = Math.round(q[k] * Math.exp((Math.random() + Math.random() - 1) * sigma * 1.6) * 1000) / 1000; return q; };

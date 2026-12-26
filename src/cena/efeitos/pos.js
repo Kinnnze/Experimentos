@@ -6,16 +6,21 @@ export const NLENTE = 5;
 export const V = { // o que a tela inteira sente
   tela: { value: null }, uTam: { value: new T.Vector2(1, 1) }, uBloom: { value: .5 }, uAber: { value: 0 }, uVinheta: { value: .22 }, uSat: { value: 1.08 },
   uLente: { value: Array.from({ length: NLENTE }, () => new T.Vector4()) }, uLenteT: { value: new Float32Array(NLENTE) }, // x, y (0..1), raio (altura = 1), força. tipo 0 puxa, 1 anel que passa
-  uRiscos: { value: 0 }, uCorte: { value: 0 }, uInverte: { value: 0 }, uClarao: { value: new T.Vector4(1, 1, 1, 0) }, uFoco: { value: new T.Vector4(.5, .5, 0, 0) }, uBorda: { value: new T.Vector4(0, 0, 0, 0) },
+  uRiscos: { value: 0 }, uCorte: { value: 0 }, uTunel: { value: 0 }, uRelogio: { value: new T.Vector2() }, // túnel que suga de volta (Bites the Dust); ponteiro e força (Mandom)
+  uInverte: { value: 0 }, uClarao: { value: new T.Vector4(1, 1, 1, 0) }, uFoco: { value: new T.Vector4(.5, .5, 0, 0) }, uBorda: { value: new T.Vector4(0, 0, 0, 0) },
 };
 const VEU = `
-uniform float uRiscos, uT; uniform vec4 uClarao, uFoco, uBorda; uniform vec2 uTam;
+uniform float uRiscos, uT, uTunel; uniform vec2 uRelogio; uniform vec4 uClarao, uFoco, uBorda; uniform vec2 uTam;
 vec4 por(vec4 a, vec4 b) { return vec4(b.rgb + a.rgb * (1. - b.a), b.a + a.a * (1. - b.a)); }
 vec4 veu(vec2 uv) { vec4 s = vec4(0.); vec2 p = (uv - .5) * vec2(uTam.x / uTam.y, 1.); float r = length(p);
   if (uBorda.a > .001) { float b = smoothstep(.35, 1.05, r + rv2(vec2(atan(p.y, p.x) * 4., uT * .7)) * .22) * uBorda.a; s = vec4(uBorda.rgb * b, b); }
   if (uFoco.z > .001) { vec2 q = (uv - uFoco.xy) * vec2(uTam.x / uTam.y, 1.); float A = atan(q.y, q.x) / 6.2832 * 170., i = floor(A), fr = floor(uT * 9.), h = h21(vec2(i, fr)), f = abs(fract(A) - .5) * 2., R = .40 + .42 * h; float a = step(.5, h21(vec2(i, fr + 7.))) * smoothstep(1., .55, f + .35 * (1. - smoothstep(R, R + .5, length(q)))) * smoothstep(R, R + .05, length(q)) * uFoco.z * .75; s = por(s, vec4(vec3(uFoco.w) * a, a)); }
   if (uRiscos > .001) { // riscos à mão: tortos, falhados, cada um com a sua grossura
     for (int i = 0; i < 7; i++) { float fi = float(i), fr = floor(uT * 7. + fi * .37), h = h21(vec2(fi, fr)), g = h21(vec2(fr, fi + 5.)), k = h21(vec2(fi + 9., fr)); if (k < .35) continue; float x = uv.x - g, L = .06 + .30 * k * k, y = uv.y - h - (rv2(vec2(uv.x * 5. + fi * 7., fr)) - .5) * .035 - x * (g - .5) * .10; float w = (.0008 + .0022 * k) * (1. - min(1., abs(x) / L)); float a = smoothstep(w + .0012, w * .5, abs(y)) * step(abs(x), L) * smoothstep(.34, .52, rv2(vec2(uv.x * 38., fi + fr * 3.))) * min(1., uRiscos * 1.3); s = por(s, vec4(mix(vec3(1., .02, .22), vec3(1., .55, .5), k * k) * a, a * .5)); } }
+  if (uTunel > .001) { // riscos magenta e brancos correndo para o fundo
+    float A = atan(p.y, p.x) / 6.2832, z = 1. / (r + .05), pa = A * 90., i = floor(pa), h = h21(vec2(i, 4.)), g = fract(z * (.10 + .10 * h) + uT * (1.2 + h) + h * 7.), k = step(.25, h21(vec2(i, 9.))) * smoothstep(0., .35, g) * smoothstep(1., .8, g) * smoothstep(.5, .2, abs(fract(pa) - .5)); float on = rv2(p / (r + .02) * 3. + vec2(z * .5 + uT * 3., 0.));
+    vec3 t = mix(vec3(.16, .0, .12), vec3(.85, .02, .42), smoothstep(.3, .8, on)); t = mix(t, h > .55 ? vec3(1.) : vec3(1., .35, .75), k); t = mix(t, vec3(1.), smoothstep(5., 13., z)); float a = smoothstep(1.05 - uTunel * 1.25, 1.25 - uTunel * 1.25, r + .12 * on); s = por(s, vec4(t * a, a)); }
+  if (uRelogio.y > .001) { vec2 q = p / .40; float R = length(q), an = atan(q.x, q.y) / 6.2832, tg = abs(fract(an * 12. + .5) - .5) / 12. * 6.283 * R, tq = abs(fract(an * 60. + .5) - .5) / 60. * 6.283 * R; float x = max(smoothstep(.035, .02, abs(R - .97)), max(smoothstep(.02, .010, tg) * step(.76, R), smoothstep(.009, .004, tq) * step(.87, R)) * step(R, .94)); vec2 u = vec2(sin(uRelogio.x), cos(uRelogio.x)); float al = dot(q, u); x = max(x, smoothstep(.026, .014, abs(dot(q, vec2(u.y, -u.x))) * (1. + max(0., al))) * step(-.2, al) * step(al, .84)); x = max(x, smoothstep(.055, .04, R)); s = por(s, vec4(vec3(1., .74, .22) * x, x) * uRelogio.y); }
   if (uClarao.a > .001) s = por(s, vec4(uClarao.rgb * uClarao.a, uClarao.a));
   return s; }`;
 const FRAG = `
@@ -47,7 +52,7 @@ export function criarPos(renderer) {
     ajustar(q) { qual = q; preparar(); },
     desenhar(cena, camera) {
       preparar(); const ac = renderer.autoClear; renderer.autoClear = true;
-      if (!qual) { renderer.setRenderTarget(null); renderer.render(cena, camera); if (V.uRiscos.value + V.uClarao.value.w + V.uFoco.value.z + V.uBorda.value.w > .004) { m.material = so; renderer.autoClear = false; renderer.render(sc, cam); } }
+      if (!qual) { renderer.setRenderTarget(null); renderer.render(cena, camera); if (V.uRiscos.value + V.uClarao.value.w + V.uFoco.value.z + V.uBorda.value.w + V.uTunel.value + V.uRelogio.value.y > .004) { m.material = so; renderer.autoClear = false; renderer.render(sc, cam); } }
       else { renderer.setRenderTarget(alvo); renderer.render(cena, camera); renderer.setRenderTarget(null); m.material = cheio; const sa = renderer.shadowMap.autoUpdate; renderer.autoClear = false; renderer.render(sc, cam); renderer.shadowMap.autoUpdate = sa; }
       renderer.autoClear = ac;
     },

@@ -1,7 +1,7 @@
 // Wonder of U (Toru): perseguir ou atacar é pedir uma desgraça. O azar é um orçamento de energia que só aparece em batidas de verdade.
 /* Leis:
    Azar (0 a 3, um por perseguidor): sobe com atos (andar na direção dele, mirar atacando, acertá-lo, ver as costas do doutor) e cai parado ou indo embora. Se é ele quem se aproxima, não sobe.
-   Toque: em qualquer contato do azarado com matéria, E += azar·300·(m/1 g)^0,2, e cada joule gasta azar (E/3200). Nada em volta, nada acontece.
+   Toque: em qualquer contato do azarado com matéria, E += azar·190·(m/1 g)^0,2, e cada joule gasta azar (E/3000). Nada em volta, nada acontece.
    Trajetória: coisas soltas perto ganham 6·azar m/s² rumo a ele; blocos já rachados cedem; tiros dele mesmo voltam.
    Demora: batida com mais de 20 kg só vira ferida 0,8 s depois, e nesse tempo passa para quem ele encostar.
    CAMPOS (w.campos)
@@ -15,12 +15,12 @@
 import { limitar, sorteio, TAU } from '../sim/base.js';
 import { fato, novoId, vivos } from '../sim/mundo.js';
 import { lei, mesmaCamada } from '../sim/leis.js';
-import { raio, solidoEm, alturaEm, superficieEm, SUP, ve } from '../sim/voxel.js';
+import { raio, solidoEm, alturaEm, superficieEm, SUP, ve, perto } from '../sim/voxel.js';
 import { MAT, M } from '../sim/materiais.js';
 import * as F from '../sim/fisica.js';
 import { registrar, rumo, chamar, socoDoStand, ferirAndando } from './comum.js';
 
-const POR_AZAR = 300, GASTA = 1 / 3200, LONGE = [25, 45], CORRIDA = 9, ALCANCE_PASSEIO = 60;
+const POR_AZAR = 190, GASTA = 1 / 3000, LONGE = [25, 45], CORRIDA = 9, ALCANCE_PASSEIO = 60;
 const achar = (w, id) => w.lutadores.find(l => l.id === id);
 const campoDe = (w, id) => w.campos.find(c => c.tipo === 'calamidade' && c.dono === id);
 export function azarDe(w, id) { let m = 0; for (const c of w.campos) if (c.tipo === 'calamidade' && c.alvos[id]) m = Math.max(m, c.alvos[id].azar); return m; }
@@ -34,8 +34,8 @@ function medir(w, c, l, dt) { // l = dono
     if (v === l || v.morto || v.copia?.dono === l.id) continue; let a = c.alvos[v.id], soma = 0; const d0 = Math.hypot(v.x - l.x, v.y - l.y, v.z - l.z); if (!v.ritmo) continue;
     if (d0 < lim || a) {
       if ((w.tick + (+v.id.slice(1) || 0)) % 12 === 0 && d0 < 60 && mesmaCamada(v, l) && ve(w, v, l)) (a ||= c.alvos[v.id] = { azar: 0, viu: w.t, x: v.x, y: v.y, z: v.z }).viu = w.t; // perseguir é intenção: precisa saber que ele está ali
-      if (a && w.t - a.viu < (n1 ? 8 : 3)) for (const o of alvosDele) {
-        const x = o.x - v.x, y = o.y - v.y, z = o.z - v.z, d = Math.hypot(x, y, z) || 1; if (d > lim) continue; const vem = Math.max(0, (v.vx * x + v.vz * z) / d) / CORRIDA, vontade = v.cmd.mx * x + v.cmd.mz * z > 0 ? 1 : 0; let s = 0.5 * Math.min(1.5, vem) * vontade; const m = v.cmd.mira, b = v.cmd.b;
+      if (a && w.t - a.viu < (n1 ? 5 : 3)) for (const o of alvosDele) {
+        const x = o.x - v.x, y = o.y - v.y, z = o.z - v.z, d = Math.hypot(x, y, z) || 1; if (d > lim) continue; const vem = Math.max(0, (v.vx * x + v.vz * z) / d) / CORRIDA, vontade = v.cmd.mx * x + v.cmd.mz * z > 0 ? 1 : 0; let s = 0.42 * Math.min(1.5, vem) * vontade; const m = v.cmd.mira, b = v.cmd.b;
         if (m) { const mx = m.x - v.x, my = m.y - v.y, mz = m.z - v.z, k = Math.hypot(mx, my, mz) || 1; if ((mx * x + my * y + mz * z) / (k * d) > 0.985) { let ataca = false; for (const q in b) if (b[q]) ataca = true; if (ataca) s += 0.3; } }
         if (o !== l && d < 25 && (Math.sin(o.giro ?? l.olhar) * x + Math.cos(o.giro ?? l.olhar) * z) / d > 0.6 && Math.abs(Math.sin(v.olhar) * x + Math.cos(v.olhar) * z) / d > 0.7) s += 0.2; // ver as costas do doutor
         soma = Math.max(soma, s);
@@ -101,7 +101,7 @@ lei('passo', (w, dt) => {
       acidentes(w, c, dt);
     } else if (c.tipo === 'fluxo') {
       const l = achar(w, c.dono); if (!l || (c.vida -= dt) <= 0) { w.campos = w.campos.filter(q => q !== c); continue; } const k = campoDe(w, c.dono); if (!k) continue; let p = achar(w, c.presa); if (!p || p.morto) p = null; if (!p) for (const v of w.lutadores) if (v !== l && !v.morto && Math.hypot(v.x - c.x, v.z - c.z) < 40 && (!p || Math.hypot(v.x - c.x, v.z - c.z) < Math.hypot(p.x - c.x, p.z - c.z))) p = v;
-      if (p) { c.presa = p.id; const x = p.x - c.x, z = p.z - c.z, n = Math.hypot(x, z) || 1, u = Math.min(n, 4 * dt); c.x += x / n * u; c.z += z / n * u; c.y = p.y; } for (const v of w.lutadores) if (v !== l && !v.morto && v.copia?.dono !== l.id && Math.hypot(v.x - c.x, v.z - c.z) < c.r && Math.abs(v.y - c.y) < 8) { somar(w, k, v, (0.12 + 0.4 * Math.min(1, Math.hypot(v.vx, v.vz) / CORRIDA)) * dt); k.alvos[v.id].viu = w.t; }
+      if (p) { c.presa = p.id; const x = p.x - c.x, z = p.z - c.z, n = Math.hypot(x, z) || 1, u = Math.min(n, 4 * dt); c.x += x / n * u; c.z += z / n * u; c.y = p.y; } for (const v of w.lutadores) if (v !== l && !v.morto && v.copia?.dono !== l.id && Math.hypot(v.x - c.x, v.z - c.z) < c.r && Math.abs(v.y - c.y) < 8) { somar(w, k, v, (0.1 + 0.32 * Math.min(1, Math.hypot(v.vx, v.vz) / CORRIDA)) * dt); k.alvos[v.id].viu = w.t; }
     } else if (c.tipo === 'projecao') { // anda de costas para longe da vítima; ir atrás é persegui-lo
       const l = achar(w, c.dono), v = achar(w, c.soDe); if (!l || !v || v.morto || (c.vida -= dt) <= 0) { w.campos = w.campos.filter(q => q !== c); continue; } const x = c.x - v.x, z = c.z - v.z, n = Math.hypot(x, z) || 1; c.x = limitar(c.x + x / n * 1.6 * dt, 1, w.lado - 1); c.z = limitar(c.z + z / n * 1.6 * dt, 1, w.lado - 1); c.y = alturaEm(w, c.x, c.z) + 0.5; c.giro = Math.atan2(x, z); const k = campoDe(w, c.dono); if (!k) continue; const vem = (v.vx * x + v.vz * z) / n, m = v.cmd.mira; let s = vem > 1 && v.cmd.mx * x + v.cmd.mz * z > 0 ? 0.5 * vem / CORRIDA : 0; if (m && ((m.x - v.x) * x + (m.z - v.z) * z) / ((Math.hypot(m.x - v.x, m.z - v.z) || 1) * n) > 0.98) for (const q in v.cmd.b) if (v.cmd.b[q]) { s += 0.4; break; } if ((Math.sin(v.olhar) * x + Math.cos(v.olhar) * z) / n > 0.8 && n < 25) s += 0.2; if (s) { somar(w, k, v, s * dt); k.alvos[v.id].viu = w.t; }
     }
@@ -124,9 +124,14 @@ const brilha = m => m === M.vidro || m === M.aco;
 function refletor(w, p, r) { // vidro, metal ou água perto de um ponto
   if (superficieEm(w, p.x, p.z) === SUP.agua) return { x: p.x, y: alturaEm(w, p.x, p.z), z: p.z, nx: 0, ny: 1, nz: 0 }; let m = null, d = r;
   for (const o of w.corpos) if (o.tipo === 'carro') { const n = Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) - 1; if (n < d) { d = n; const k = Math.hypot(p.x - o.x, p.z - o.z) || 1; m = { x: o.x, y: o.y, z: o.z, nx: (p.x - o.x) / k, ny: 0, nz: (p.z - o.z) / k, longe: (o.rb || 2) }; } }
-  for (let i = 0; i < 40; i++) { const u = 0.9 - 1.5 * (i % 5) / 5, a = i * 2.399963, q = Math.sqrt(1 - u * u), b = raio(w, p.x, Math.max(p.y, alturaEm(w, p.x, p.z) + 0.6), p.z, Math.cos(a) * q, u, Math.sin(a) * q, d); if (b?.e && brilha(b.e.mat[b.i] & 15) && b.d < d) { d = b.d; m = b; } } return m;
+  const y0 = Math.max(p.y, alturaEm(w, p.x, p.z) + 0.6), L = []; perto(w, p.x, p.z, r, e => { for (const [n, i] of F.blocosPerto(e, p.x - e.x, y0 - e.y, p.z - e.z, r, m => brilha(m & 15))) L.push([n, e, i]); }); L.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id || a[2] - b[2]);
+  for (let k = 0; k < L.length && k < 24; k++) { // o brilho mais próximo que se vê daqui
+    const [, e, i] = L[k], x = e.x + (i % e.nx + 0.5) * 0.5 - p.x, y = e.y + ((i / (e.nx * e.nz) | 0) + 0.5) * 0.5 - y0, z = e.z + ((i / e.nx | 0) % e.nz + 0.5) * 0.5 - p.z, n = Math.hypot(x, y, z) || 1e-6; if (n > d + 0.5) break;
+    const b = raio(w, p.x, y0, p.z, x / n, y / n, z / n, n); if (b?.e && brilha(b.e.mat[b.i] & 15) && Math.hypot(b.nx, b.nz) > 0.5) { m = b; break; }
+  } return m;
 }
-function saida(w, l, mira) { const q = rumo(l, l, mira), max = Math.min(25, q.d + 4); let m = null, md = 1e9; const b = raio(w, l.x, l.y + 0.2, l.z, q.x, q.y, q.z, max), base = b ? b.d : max; for (const k of [base - 0.8, base * 0.66, base * 0.4]) { if (k < 5) continue; const p = { x: l.x + q.x * k, y: l.y + 0.3 + q.y * k, z: l.z + q.z * k }, r = refletor(w, p, 8); if (r) { const d = Math.hypot(r.x - mira.x, r.y - mira.y, r.z - mira.z); if (d < md && Math.hypot(r.x - l.x, r.z - l.z) > 4 && Math.hypot(r.x - l.x, r.z - l.z) < 27) { md = d; m = r; } } if (m) break; } return m; }
+function saida(w, l, mira) { const q = rumo(l, l, mira), max = Math.min(25, q.d + 4); let m = null, md = 1e9; let base = 0; for (let i = 0; i < 4; i++) { const b = raio(w, l.x + q.x * base, l.y + 0.2 + q.y * base, l.z + q.z * base, q.x, q.y, q.z, max - base); if (!b) { base = max; break; } base += b.d; if (!b.e || (b.e.mat[b.i] & 15) !== M.vidro || base > max - 0.8) break; base += 0.75; } // vidro não tampa a vista
+   for (const k of [base - 0.8, base * 0.66, base * 0.4]) { if (k < 5) continue; const p = { x: l.x + q.x * k, y: l.y + 0.3 + q.y * k, z: l.z + q.z * k }, r = refletor(w, p, 8); if (r) { const d = Math.hypot(r.x - mira.x, r.y - mira.y, r.z - mira.z); if (d < md && Math.hypot(r.x - l.x, r.z - l.z) > 4 && Math.hypot(r.x - l.x, r.z - l.z) < 27) { md = d; m = r; } } if (m) break; } return m; }
 
 function sequencia(w, l, h) {
   const d = l.stand.d; if (!l.cmd.b.rajada || l.tonto > 0 || l.folego < 0.03) { d.seq = 0; return; } const q = rumo(l), a = Math.min(1.6, Math.max(0.6, q.d - 0.9)); chamar(l, 'bengala', { x: l.x + q.x * (a + 0.9), y: l.y + q.y * (a + 0.9), z: l.z + q.z * (a + 0.9) }, 0.6); if (l.s) l.s.giro = l.olhar; d.passeio = null;
@@ -141,7 +146,7 @@ registrar({
     { id: 'tocar', nome: 'Tocar', icone: 'mao', modo: 'mira', recarga: 6, folego: 0.12 },
     { id: 'diretor', nome: 'Diretor', icone: 'costas', modo: 'mira', recarga: 10, folego: 0.12 },
     { id: 'reflexo', nome: 'Reflexo', icone: 'espelho', modo: 'mira', recarga: 9, folego: 0.18 },
-    { id: 'lei', nome: 'Lei natural', icone: 'raio', modo: 'toque', recarga: 28, folego: 0.35, nivel: 1, preparo: 0.5 },
+    { id: 'lei', nome: 'Lei natural', icone: 'raio', modo: 'toque', recarga: 36, folego: 0.4, nivel: 1, preparo: 0.5 },
   ],
   iniciar(w, l) { l.stand.d = { aparar: 0, passeio: null, fios: [], seq: 0, golpes: 0 }; Object.assign(l.s, { disfarce: 'medico', paraTodos: true, quem: l.id }); w.campos = w.campos.filter(c => !(c.tipo === 'calamidade' && c.dono === l.id)); w.campos.push({ id: novoId(w, 'k'), tipo: 'calamidade', dono: l.id, quem: l.id, soDe: l.id, x: l.x, y: l.y, z: l.z, r: 0, alvos: {}, nivel: l.stand.nivel }); },
   usar(w, l, b, mira) {
@@ -152,7 +157,7 @@ registrar({
       o.maldito = { dono: l.id, ate: w.t + 12 }; chamar(l, 'apontar', o, 0.7); fato(w, 'tocou', { x: o.x, y: o.y, z: o.z, quem: l.id, corpo: o.id, soDe: l.id }); return; }
     if (b === 'diretor') { let v = null, m = 0.9; for (const o of vivos(w)) { if (o === l || o.copia || !mesmaCamada(o, l)) continue; const x = o.x - l.x, y = o.y - l.y, z = o.z - l.z, n = Math.hypot(x, y, z) || 1, k = (x * q.x + y * q.y + z * q.z) / n; if (n < 60 && k > m) { m = k; v = o; } } if (!v) return false; const a = v.olhar + (sorteio(w) - 0.5) * 0.8; let r = 7; const p = raio(w, v.x, v.y + 0.3, v.z, Math.sin(a), 0, Math.cos(a), r); if (p) r = Math.max(2.5, p.d - 0.4); const x = v.x + Math.sin(a) * r, z = v.z + Math.cos(a) * r; w.campos = w.campos.filter(c => !(c.tipo === 'projecao' && c.dono === l.id)); w.campos.push({ id: novoId(w, 'k'), tipo: 'projecao', dono: l.id, soDe: v.id, x, y: alturaEm(w, x, z) + 0.5, z, r: 0.5, vida: 6, giro: a }); fato(w, 'projetou', { x, y: l.y, z, quem: l.id, para: v.id, soDe: l.id }); d.passeio = null; return; }
     if (b === 'reflexo') { const r = refletor(w, { x: l.x, y: l.y + 0.2, z: l.z }, 3.2); if (!r) return false; const s = saida(w, l, mira); if (!s) return false; const f = (s.longe || 0) * 0.8 + l.r + 0.15, px = s.x + s.nx * f, pz = s.z + s.nz * f; let py = Math.max(s.y + s.ny * f, alturaEm(w, px, pz) + l.r); if (solidoEm(w, px, py, pz)) return false; fato(w, 'refletiu', { x: l.x, y: l.y, z: l.z, quem: l.id, px, py, pz }); l.x = px; l.y = py; l.z = pz; l.vx = s.nx * 2; l.vy = 0; l.vz = s.nz * 2; l.chao = false; if (l.s) { l.s.x = px; l.s.y = py; l.s.z = pz; l.s.vx = l.s.vy = l.s.vz = 0; } return; }
-    if (b === 'lei') { const c = campoDe(w, l.id); let p = null, m = 0; if (c) for (const id in c.alvos) if (c.alvos[id].azar > m) { m = c.alvos[id].azar; p = id; } w.campos.push({ id: novoId(w, 'k'), tipo: 'fluxo', dono: l.id, quem: l.id, soDe: l.id, x: l.x, y: l.y, z: l.z, r: 9, vida: 10, presa: p }); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + l.olhar; F.criarCorpo(w, { tipo: 'inseto', dono: l.id, autor: l.id, x: l.x + Math.sin(a) * 0.9, y: l.y + 0.3, z: l.z + Math.cos(a) * 0.9, vx: Math.sin(a) * 4, vy: 4, vz: Math.cos(a) * 4, r: 0.13, m: 0.5, vida: 14, quica: 0.4, pula: 0.6 }); } fato(w, 'fluxo', { x: l.x, y: l.y, z: l.z, quem: l.id, soDe: l.id }); }
+    if (b === 'lei') { const c = campoDe(w, l.id); let p = null, m = 0; if (c) for (const id in c.alvos) if (c.alvos[id].azar > m) { m = c.alvos[id].azar; p = id; } w.campos.push({ id: novoId(w, 'k'), tipo: 'fluxo', dono: l.id, quem: l.id, soDe: l.id, x: l.x, y: l.y, z: l.z, r: 9, vida: 9, presa: p }); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + l.olhar; F.criarCorpo(w, { tipo: 'inseto', dono: l.id, autor: l.id, x: l.x + Math.sin(a) * 0.9, y: l.y + 0.3, z: l.z + Math.cos(a) * 0.9, vx: Math.sin(a) * 4, vy: 4, vz: Math.cos(a) * 4, r: 0.13, m: 0.5, vida: 14, quica: 0.4, pula: 0.6 }); } fato(w, 'fluxo', { x: l.x, y: l.y, z: l.z, quem: l.id, soDe: l.id }); }
   },
   passo(w, l, h) {
     const d = l.stand.d, c = campoDe(w, l.id), s = l.s; sequencia(w, l, h); if (w.tick % 6 === 0) d.fios = c ? Object.keys(c.alvos).filter(id => c.alvos[id].azar > 0.05).map(id => ({ id, azar: c.alvos[id].azar })) : [];
@@ -167,8 +172,11 @@ registrar({
     distancia: (w, l, ctx) => { const c = campoDe(w, l.id), z = ctx.alvo && c?.alvos[ctx.alvo.id]?.azar || 0; return ctx.alvo?.tonto > 0.5 && ctx.vida > 0.4 ? [1, 2] : z > 1.2 ? [7, 14] : [12, 24]; }, // ele quer ser seguido: perto o bastante para tentar, longe o bastante para correr
     avaliar(w, l, ctx) {
       const r = [], d = l.stand.d, a = ctx.alvo, pr = ctx.pronto, am = (ctx.ameacas || []).filter(q => q.t < 0.32), c = campoDe(w, l.id), az = a && c?.alvos[a.id]?.azar || 0, ini = ctx.inimigos || [];
-      const golpe = am.find(q => q.E > 80 && q.E < 3000); if (pr('aparar') && (golpe || a && a.dist < 2.3 && a.visto && !(a.tonto > 0) && !a.costas)) r.push({ botao: 'aparar', valor: golpe ? 0.9 : 0.62, mira: a || golpe, motivo: 'devolver com a bengala' });
-      if (pr('reflexo') && (am.some(q => q.E >= 3000) || a && a.dist < 5 && (ctx.vida < 0.6 || ini.filter(i => i.dist < 7).length > 1))) { const o = a || am[0], x = l.x - o.x, z = l.z - o.z, n = Math.hypot(x, z) || 1; r.push({ botao: 'reflexo', valor: am.length ? 0.92 : 0.76, mira: { x: l.x + x / n * 18, y: l.y + 1, z: l.z + z / n * 18 }, motivo: 'sair pelo vidro' }); }
+      const golpe = am.find(q => q.E > 80 && q.E < 3000); if (pr('aparar') && (golpe || a && a.dist < 3.2 && a.visto && !(a.tonto > 0) && (a.ataca || a.preparo || a.dist < 2.3))) r.push({ botao: 'aparar', valor: golpe ? 0.93 : a.ataca || a.preparo ? 0.84 : 0.66, mira: a || golpe, motivo: 'devolver com a bengala' });
+      if (pr('reflexo') && (am.some(q => q.E >= 3000) || a && (a.dist < 6 || az > 0.8 && a.dist < 14))) { // só pensa nisso com um espelho por perto e outro onde sair: fugindo, ou às costas de quem o segue
+        const o = a || am[0], x = l.x - o.x, z = l.z - o.z, n = Math.hypot(x, z) || 1, aperto = am.length || a.dist < 6 && (ctx.vida < 0.75 || ini.filter(i => i.dist < 7).length > 1), m = refletor(w, { x: l.x, y: l.y + 0.2, z: l.z }, 3.2) && [0, 0.7, -0.7, 1.5, -1.5].map(g => ({ x: l.x + (x * Math.cos(g) + z * Math.sin(g)) / n * 18, y: l.y + 1, z: l.z + (z * Math.cos(g) - x * Math.sin(g)) / n * 18 })).find(p => saida(w, l, p));
+        if (m) r.push({ botao: 'reflexo', valor: am.some(q => q.E >= 3000) ? 0.92 : aperto ? 0.82 : 0.6, mira: m, firme: true, motivo: 'sair pelo vidro' });
+      }
       if (!a) return r;
       if (pr('diretor') && a.dist > 6 && a.dist < 55 && a.visto && az < 1.8) r.push({ botao: 'diretor', valor: 0.62 + (a.costas ? -0.1 : 0.05), mira: a, motivo: 'dar as costas para ele seguir' });
       if (pr('tocar') && a.dist > 4 && a.dist < 26) { const o = w.corpos.find(q => q.m > 2 && q.tipo !== 'inseto' && !q.maldito && Math.hypot(q.x - l.x, q.z - l.z) < 3.4 + (q.rb || 0) * 0.6), caminho = o && ((o.x - l.x) * (a.x - l.x) + (o.z - l.z) * (a.z - l.z)) > 0; r.push({ botao: 'tocar', valor: o ? caminho ? 0.68 : 0.56 : 0.4, mira: o ? { x: o.x, y: o.y, z: o.z } : a, motivo: 'azar no caminho dele' }); }

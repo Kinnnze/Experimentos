@@ -8,7 +8,7 @@ export function tratar(mat, { livre: dado, fura = false, vulto = null } = {}) {
   const R = fura === true ? 1.25 : +fura || 0, basico = mat.isMeshBasicMaterial; mat.fog = false;
   mat.onBeforeCompile = (s, r) => {
     antes?.(s, r); Object.assign(s.uniforms, U, { uLivre: livre }, vulto ? { uVulto: vulto } : {});
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundoE;').replace('#include <project_vertex>', `#include <project_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundoE; uniform float uEstica; uniform vec3 uAlvo;').replace('#include <project_vertex>', `#include <project_vertex>
       vec4 mundoE = vec4(transformed, 1.);
       #ifdef USE_BATCHING
         mundoE = batchingMatrix * mundoE;
@@ -16,7 +16,8 @@ export function tratar(mat, { livre: dado, fura = false, vulto = null } = {}) {
       #ifdef USE_INSTANCING
         mundoE = instanceMatrix * mundoE;
       #endif
-      vMundoE = (modelMatrix * mundoE).xyz;`);
+      vMundoE = (modelMatrix * mundoE).xyz;
+      ${dado ? '' : `if (uEstica > 0.) { vec4 q = viewMatrix * vec4(vMundoE, 1.); float a = max(0., (viewMatrix * vec4(uAlvo, 1.)).z - q.z); q.z -= a * uEstica; gl_Position = projectionMatrix * q; }`}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vMundoE; uniform float uLivre; ${vulto ? 'uniform float uVulto;' : ''}${UNI}${LEIS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -26,7 +27,7 @@ export function tratar(mat, { livre: dado, fura = false, vulto = null } = {}) {
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
       { vec3 c = gl_FragColor.rgb; ${vulto ? 'if (uVulto > .5) c = vec3(.012, .010, .03) + .03 * dot(c, vec3(.33));' : ''}
         vec3 lz = luzes(diffuseColor.rgb, vMundoE, normalize(cross(dFdx(vMundoE), dFdy(vMundoE)))); c += lz * (1. - uEscuro);
-        ${dado ? '' : 'if (uDominio.w > 0.) { vec3 dm = dirDe(vMundoE); float pe = length(vMundoE.xz - uAlvo.xz), on = exp(-pe * .55) * smoothstep(.8, 1., sin(pe * 9. - uT * 3.)) * step(vMundoE.y, uAlvo.y); c = dominioV(dm, normalize(uAlvo - cameraPosition)) + vec3(.25, .55, 1.) * on * .35; } else'} c = nevoa(c, vMundoE);
+        ${dado ? '' : 'if (uDominio.w > 0. && uAbre < .85) { if (pontos(gl_FragCoord.xy) < smoothstep(.35, .85, uAbre)) discard; c += vec3(.35, .55, 1.) * uAbre * .5; } else if (uDominio.w > 1e3) discard; else if (uDominio.w > 0.) { vec3 dm = dirDe(vMundoE); float pe = length(vMundoE.xz - uAlvo.xz), on = exp(-pe * .55) * smoothstep(.8, 1., sin(pe * 9. - uT * 3.)) * step(vMundoE.y, uAlvo.y); c = dominioV(dm, normalize(uAlvo - cameraPosition)) + vec3(.25, .55, 1.) * on * .35; } else'} c = nevoa(c, vMundoE);
         gl_FragColor.rgb = leis2(c, vMundoE, uLivre, ${corpo}.) + lz * uEscuro${dado ? '' : ' + (uDominio.w > 0. ? vec3(0.) : valas(vMundoE))'}; }`)
       .replace('#include <fog_fragment>', '');
   };

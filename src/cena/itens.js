@@ -34,7 +34,9 @@ export function criarItens(cena, tratar = m => m) {
   const feixe = new T.InstancedMesh(gf, mf, 160); feixe.frustumCulled = false; feixe.count = 0; feixe.setColorAt(0, new T.Color('#fff')); feixe.renderOrder = 5; cena.add(feixe);
   const cor = {}; for (const k in BRILHO) cor[k] = new T.Color(BRILHO[k][0]);
   const cortina = ruidoCortina(); cena.add(cortina);
+  const tudo = [...Object.values(L), feixe, cortina];
   return {
+    mostrar(sim) { for (const m of tudo) m.visible = sim && (m !== cortina || m.visible); }, // some em lugares sem cidade
     // `t`: hora do mundo (as flechas giram com ele, e param com ele)
     atualizar(w, camera, t, tr) {
       const n = {}; for (const k in L) n[k] = 0; let f = 0; const o = camera.position, perto = w.itens.map(i => [Math.hypot(i.x - o.x, i.y - o.y, i.z - o.z), i]).filter(q => q[0] < 230).sort((a, b) => a[0] - b[0]);

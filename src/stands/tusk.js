@@ -18,8 +18,8 @@ import { raio, solidoEm, alturaEm, superficieEm, SUP } from '../sim/voxel.js';
 import * as F from '../sim/fisica.js';
 import { registrar, rumo, miraDe, chamar, socoDoStand, ferirAndando } from './comum.js';
 
-const PHI = (1 + Math.sqrt(5)) / 2, E0 = 500, M_UNHA = 0.004, R_UNHA = 0.03, I_UNHA = 0.4 * M_UNHA * R_UNHA * R_UNHA;
-const CUSTO4 = 3200, GIRO4 = 4000, ESPIRAL = 0.45; // J tirados do movimento, J no giro, s para fechar a espiral
+const PHI = (1 + Math.sqrt(5)) / 2, E0 = 580, M_UNHA = 0.004, R_UNHA = 0.03, I_UNHA = 0.4 * M_UNHA * R_UNHA * R_UNHA;
+const CHEIA = 0.95, CUSTO4 = 3200, GIRO4 = 4000, ESPIRAL = 0.45; // J tirados do movimento, J no giro, s para fechar a espiral
 const achar = (w, id) => w.lutadores.find(l => l.id === id);
 const prontas = d => d.unhas.reduce((n, t) => n + (t <= 0), 0);
 function gastarUnha(d, tempo) { const i = d.unhas.findIndex(t => t <= 0); if (i < 0) return false; let fila = 0; if (tempo < 2) for (const t of d.unhas) if (t > 0 && t < 5.6) fila = Math.max(fila, t); d.unhas[i] = tempo < 2 ? Math.min(5.5, fila + tempo) : tempo; return true; }
@@ -58,7 +58,7 @@ function abrirBuraco(w, x, y, z, n, dono, em = null) {
   let presa = null, m = 25; for (const o of w.lutadores) { if (o.morto || o.id === dono || o.semRasto) continue; const d = Math.hypot(o.x - x, o.y - y, o.z - z); if (d < m) { m = d; presa = o.id; } }
   w.campos.push({ id: novoId(w, 'k'), tipo: 'buraco', dono, quem: dono, x, y, z, nx: n.x, ny: n.y, nz: n.z, r: 0.12, vida: 7.5, presa, em, desceu: 0 }); fato(w, 'buraco', { x, y, z, quem: dono });
 }
-function entrarBuraco(w, l, dono) { ferirAndando(w, l, { s: l.r, v: 0.3, E: 2000, autor: dono, tipo: 'buraco' }); fato(w, 'buracoEntrou', { x: l.x, y: l.y, z: l.z, alvo: l.id, quem: dono }); }
+function entrarBuraco(w, l, dono) { ferirAndando(w, l, { s: l.r, v: 0.3, E: 2900, autor: dono, tipo: 'buraco' }); fato(w, 'buracoEntrou', { x: l.x, y: l.y, z: l.z, alvo: l.id, quem: dono }); }
 function andarBuraco(w, c, dt) {
   if ((c.vida -= dt) <= 0) return false;
   for (const l of w.lutadores) if (!l.morto && l.id !== c.dono && Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) < l.r + c.r + 0.06) { entrarBuraco(w, l, c.dono); return false; } // encostou, passou
@@ -68,7 +68,7 @@ function andarBuraco(w, c, dt) {
     c.desceu += dt; if (n < p.r + R + 0.15 && (!o.I || c.desceu > R / 5)) { entrarBuraco(w, p, c.dono); return false; } if (c.desceu > R / 5 + 0.1 && c.y - R * 0.5 < alturaEm(w, c.x, c.z) + 0.6) { c.y = alturaEm(w, c.x, c.z) + 0.01; c.em = null; c.livre = 0.4; } return true;
   }
   c.livre = Math.max(0, (c.livre || 0) - dt); if (!c.livre) for (const o of w.corpos) { if (o.semChoque) continue; const d = Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z); if (d < (o.rb || o.r) * 0.9 + 0.15) { c.em = o.id; c.desceu = 0; return true; } }
-  const dx = p.x - c.x, dz = p.z - c.z, n = Math.hypot(dx, dz) || 1, u = 5 * dt, hx = n > 0.05 ? dx / n : 0, hz = n > 0.05 ? dz / n : 0, x = c.x + hx * Math.min(u, n), z = c.z + hz * Math.min(u, n), g = alturaEm(w, x, z);
+  const dx = p.x - c.x, dz = p.z - c.z, n = Math.hypot(dx, dz) || 1, u = 6 * dt, hx = n > 0.05 ? dx / n : 0, hz = n > 0.05 ? dz / n : 0, x = c.x + hx * Math.min(u, n), z = c.z + hz * Math.min(u, n), g = alturaEm(w, x, z);
   if (n < 0.3 && p.y - c.y > 0.8 && !solidoEm(w, x + 0.1, c.y + 0.1, z)) { c.nx = 0; c.ny = 1; c.nz = 0; return true; } // a presa está no ar: o buraco espera embaixo
   if (solidoEm(w, x + hx * 0.05, c.y + 0.06, z + hz * 0.05)) { c.y += u; c.nx = -hx; c.ny = 0; c.nz = -hz; return true; } // sobe a parede
   const b = raio(w, x, c.y + 0.06, z, 0, -1, 0, 30), piso = b ? b.y : g; if (c.y - piso > u + 0.1) { c.x = x; c.z = z; c.y -= u; c.nx = hx; c.ny = 0; c.nz = hz; } else { c.x = x; c.z = z; c.y = Math.max(piso, g) + 0.005; c.nx = 0; c.ny = 1; c.nz = 0; }
@@ -122,21 +122,21 @@ function rajadaTusk(w, l, h) {
   if (d.raj < 1) return; d.raj -= 1;
   if (quatro && !d.dentro) socoDoStand(w, l, 900 * (0.8 + sorteio(w) * 0.4), { alcance: 1.2, raio: 0.6 });
   else if (serra) { const q = rumo(l); F.socar(w, l, { x: l.x, y: l.y, z: l.z }, q, 1.3, 0.4, 900, { tipo: 'serra', deStand: true, impulso: 0.4 }); d.mao = -(d.mao || 1); fato(w, 'soco', { x: l.x + q.x, y: l.y + q.y, z: l.z + q.z, quem: l.id, E: 900, stand: 'tusk', dx: q.x, dy: q.y, dz: q.z, serra: true }); }
-  else if (gastarUnha(d, 0.55)) disparar(w, l, miraDe(l), 1);
+  else if (gastarUnha(d, 0.4)) disparar(w, l, miraDe(l), 1);
 }
 
 registrar({
   id: 'tusk', nome: 'Tusk', grito: 'チュミミ〜ン', cor: '#ff95c4', alcance: 2.5, forca: 1300, nivelMax: 1,
   botoes: [
     { id: 'rajada', nome: 'Unhas', icone: 'unha', modo: 'segurar' },
-    { id: 'leque', nome: 'Cinco unhas', icone: 'leque', modo: 'mira', recarga: 1.1, folego: 0.06 },
+    { id: 'leque', nome: 'Cinco unhas', icone: 'leque', modo: 'mira', recarga: 0.9, folego: 0.05 },
     { id: 'dourada', nome: 'Rotação dourada', icone: 'espiral', modo: 'segurar', recarga: 0.5, folego: 0.08 },
-    { id: 'patins', nome: 'Deslizar', icone: 'passo', modo: 'toque', recarga: 3, folego: 0.08 },
+    { id: 'patins', nome: 'Deslizar', icone: 'passo', modo: 'toque', recarga: 2.2, folego: 0.06 },
     { id: 'buraco', nome: 'ACT 3', icone: 'buraco', modo: 'mira', recarga: 12, folego: 0.2, nivel: 1 },
     { id: 'infinita', nome: 'ACT 4', icone: 'infinito', modo: 'mira', recarga: 5, folego: 0.2, nivel: 1 },
   ],
   iniciar(w, l) { l.stand.d = { unhas: new Array(10).fill(0), mao: 1, ato: 1, espiral: 0, segura: false, referencia: true, patins: 0, raj: 0, carga: 0, vel: { x: 0, y: 0, z: 0 }, ato4: 0, dentro: null, maoFora: null }; },
-  impedido(w, l, b) { const d = l.stand.d; if (b === 'dourada' || b === 'leque') return !prontas(d); if (b === 'infinita') return d.carga < 1 || !prontas(d); if (b === 'patins') return !l.chao || !!d.dentro; if (b === 'buraco') return !d.dentro && (!prontas(d) || !!l.camada); return false; },
+  impedido(w, l, b) { const d = l.stand.d; if (b === 'dourada' || b === 'leque') return !prontas(d); if (b === 'infinita') return d.carga < CHEIA || !prontas(d); if (b === 'patins') return !l.chao || !!d.dentro; if (b === 'buraco') return !d.dentro && (!prontas(d) || !!l.camada); return false; },
   usar(w, l, b, mira) {
     const d = l.stand.d; if (b === 'leque') { for (let i = -2; i <= 2 && gastarUnha(d, 0.55); i++) disparar(w, l, mira, 1, 0, i * 0.045); return; }
     if (b === 'dourada') { d.segura = true; d.espiral = 0; d.referencia = verReferencia(w, l); d.ato = 2; chamar(l, 'apontar', mira, 2); return; }
@@ -147,7 +147,7 @@ registrar({
       const v = Math.hypot(l.vx, l.vy, l.vz), k = v > 0.1 ? Math.sqrt(Math.max(0, v * v - 2 * CUSTO4 / l.m)) / v : 1; l.vx *= k; l.vy *= k; l.vz *= k; // a energia tem de sair de algum lugar
     }
   },
-  soltar(w, l, b, mira) { const d = l.stand.d; if (b !== 'dourada' || !d.segura) return; d.segura = false; const k = limitar(d.espiral, 0, 1); d.espiral = 0; if (l.tonto > 0) return; if (k < 0.35) { if (gastarUnha(d, 0.55)) disparar(w, l, mira, 1); } else if (gastarUnha(d, 9 * k)) disparar(w, l, mira, 2, k); },
+  soltar(w, l, b, mira) { const d = l.stand.d; if (b !== 'dourada' || !d.segura) return; d.segura = false; const k = limitar(d.espiral, 0, 1); d.espiral = 0; if (l.tonto > 0) return; if (k < 0.35) { if (gastarUnha(d, 0.55)) disparar(w, l, mira, 1); } else if (gastarUnha(d, 5.6 * k)) disparar(w, l, mira, 2, k); },
   passo(w, l, h) {
     const d = l.stand.d; for (let i = 0; i < 10; i++) if (d.unhas[i] > 0) d.unhas[i] = Math.max(0, d.unhas[i] - h); if (!l.cmd.b.rajada) d.ora = false;
     if (d.segura) { if (!l.cmd.b.dourada || l.tonto > 0) { if (l.tonto > 0) { d.segura = false; d.espiral = 0; } } else { if (w.tick % 8 === 0) d.referencia = verReferencia(w, l); d.espiral = Math.min(1, d.espiral + h / ESPIRAL * (d.referencia ? 1 : 0.5)); } }
@@ -157,7 +157,7 @@ registrar({
     }
     if (l.stand.nivel >= 1) { // qualquer velocidade serve: correr, cair, carona, explosão, sair de um buraco. Rumo firme fecha o retângulo mais depressa
       const v = Math.hypot(l.vx, l.vy, l.vz), dv = Math.hypot(l.vx - d.vel.x, l.vy - d.vel.y, l.vz - d.vel.z), k = Math.min(1, 5 * h); d.vel.x += (l.vx - d.vel.x) * k; d.vel.y += (l.vy - d.vel.y) * k; d.vel.z += (l.vz - d.vel.z) * k;
-      if (d.dentro) d.carga = Math.min(1, d.carga + h * 0.5 * l.m * d.dentro.v ** 2 / CUSTO4 / 3.5); else if (v > 5.6) d.carga = Math.min(1, d.carga + h * 0.5 * l.m * v * v / CUSTO4 / 2.6 * (dv < v * 0.35 ? 1 : 0.5)); else d.carga = Math.max(0, d.carga - 0.05 * h); if (d.carga >= 1 && !d.cheia) { d.cheia = true; fato(w, 'cargaCheia', { x: l.x, y: l.y, z: l.z, quem: l.id, soDe: l.id }); } if (d.carga < 0.98) d.cheia = false;
+      if (d.dentro) d.carga = Math.min(1, d.carga + h * 0.5 * l.m * d.dentro.v ** 2 / CUSTO4 / 3.5); else if (v > 5.6) d.carga = Math.min(1, d.carga + h * 0.5 * l.m * v * v / CUSTO4 / 2.6 * (dv < v * 0.35 ? 1 : 0.5)); else d.carga = Math.max(0, d.carga - 0.02 * h); if (d.carga >= CHEIA && !d.cheia) { d.cheia = true; fato(w, 'cargaCheia', { x: l.x, y: l.y, z: l.z, quem: l.id, soDe: l.id }); } if (d.carga < CHEIA) d.cheia = false;
     }
     if (d.maoFora && w.t > d.maoFora.ate) d.maoFora = null;
     const o = d.dentro; if (o) { if ((o.t -= h) <= 0 || l.camada !== 'buraco:' + l.id) sair(w, l); else { l.x = o.sx + o.nx * 0.5; l.y = Math.max(o.sy + o.ny * 0.5, alturaEm(w, l.x, l.z) + l.r); l.z = o.sz + o.nz * 0.5; l.vx = l.vy = l.vz = 0; } }
@@ -165,7 +165,7 @@ registrar({
   },
   acabar(w, l) { if (l.stand.d.dentro) { l.stand.d.dentro = null; if (l.camada === 'buraco:' + l.id) delete l.camada; } w.campos = w.campos.filter(c => !(c.tipo === 'portal' && c.dono === l.id)); },
   situacao(w, l) {
-    const d = l.stand.d, n = prontas(d); return [{ botao: 'rajada', texto: String(n), progresso: n / 10, bloqueado: !n && !(d.ato4 > 0) }, { botao: 'leque', texto: String(Math.min(5, n)), bloqueado: !n }, { botao: 'dourada', ligado: d.segura, progresso: d.espiral, texto: d.segura && !d.referencia ? 'sem referência' : undefined, bloqueado: !n }, { botao: 'patins', ligado: d.patins > 0, bloqueado: !l.chao }, { botao: 'buraco', ligado: !!d.dentro, progresso: d.dentro ? d.dentro.t / 10 : 0, texto: d.dentro ? 'sair' : undefined }, { botao: 'infinita', ligado: d.carga >= 1, progresso: d.carga, texto: d.carga >= 1 ? 'pronta' : Math.floor(d.carga * 100) + '%', bloqueado: d.carga < 1 }];
+    const d = l.stand.d, n = prontas(d); return [{ botao: 'rajada', texto: String(n), progresso: n / 10, bloqueado: !n && !(d.ato4 > 0) }, { botao: 'leque', texto: String(Math.min(5, n)), bloqueado: !n }, { botao: 'dourada', ligado: d.segura, progresso: d.espiral, texto: d.segura && !d.referencia ? 'sem referência' : undefined, bloqueado: !n }, { botao: 'patins', ligado: d.patins > 0, bloqueado: !l.chao }, { botao: 'buraco', ligado: !!d.dentro, progresso: d.dentro ? d.dentro.t / 10 : 0, texto: d.dentro ? 'sair' : undefined }, { botao: 'infinita', ligado: d.carga >= CHEIA, progresso: Math.min(1, d.carga / CHEIA), texto: d.carga >= CHEIA ? 'pronta' : Math.floor(d.carga * 100) + '%', bloqueado: d.carga < CHEIA }];
   },
   ia: {
     distancia: (w, l, ctx) => { const d = l.stand.d, n = prontas(d); if (d.ato4 > 0 && ctx.alvo && ctx.dist < 9) return [1.3, 3]; if (n < 3) return [16, 28]; if (l.stand.nivel >= 1 && d.carga < 1 && ctx.dist > 12) return [18, 30]; return [8, 18]; },
@@ -176,22 +176,23 @@ registrar({
         if (a?.visto && pr('infinita')) r.push({ botao: 'infinita', valor: 0.95, mira: ctx.mirar(a, 120, 0.2), motivo: 'ninguém vê de onde vem' }); if (d.dentro.t < 7 && (n < 2 || d.dentro.t < 1.5 || !a) && !grave.length) r.push({ botao: 'buraco', valor: 0.9, motivo: 'sair' }); return r;
       }
       if (grave.length || ctx.fuga && ini[0]?.dist < 7) { const o = grave[0] || ini[0], x = l.x - o.x, z = l.z - o.z, m = Math.hypot(x, z) || 1;
-        if (pr('buraco') && (grave.some(q => q.E > 3000) || ctx.vida < 0.4)) r.push({ botao: 'buraco', valor: 0.93, mira: a && a.dist < 16 && ctx.vida > 0.4 ? { x: a.x + (a.x - l.x) / a.dist * 3, y: a.y - 0.4, z: a.z + (a.z - l.z) / a.dist * 3 } : { x: l.x + x / m * 18, y: l.y, z: l.z + z / m * 18 }, motivo: 'engolir o golpe' });
+        if (pr('buraco') && (grave.some(q => q.E > 2000) || ctx.vida < 0.5)) r.push({ botao: 'buraco', valor: 0.93, mira: a && a.dist < 16 && ctx.vida > 0.4 ? { x: a.x + (a.x - l.x) / a.dist * 3, y: a.y - 0.4, z: a.z + (a.z - l.z) / a.dist * 3 } : { x: l.x + x / m * 18, y: l.y, z: l.z + z / m * 18 }, motivo: 'engolir o golpe' });
         if (pr('patins')) r.push({ botao: 'patins', valor: 0.72, mover: grave.length ? 'lado' : 'longe', motivo: 'desviar' }); }
       if (!a) return r;
       if (pr('infinita') && a.visto && a.dist < 45) r.push({ botao: 'infinita', valor: 0.72 + (a.stand && distReal(w, l, a) > a.dist + 5 ? 0.2 : 0) + (a.vida > 45 ? 0.1 : -0.1) + (a.tonto > 0 ? 0.1 : 0) - (ini.some(i => i.id !== a.id && i.dist < a.dist && Math.abs(Math.atan2(i.x - l.x, i.z - l.z) - Math.atan2(a.x - l.x, a.z - l.z)) < 0.06) ? 0.25 : 0), mira: ctx.mirar(a, 120, 0.2), motivo: 'giro sem fim' });
+      if (pr('buraco') && a.visto && a.chao && a.dist > 4 && a.dist < 16 && n > 4) r.push({ botao: 'buraco', valor: 0.6 + (ini.some(i => i.id !== a.id && i.dist < 10) ? 0.1 : 0) + (ctx.vida < 0.7 ? 0.1 : 0), mira: { x: a.x + (a.x - l.x) / a.dist * 3.5, y: a.y - 0.4, z: a.z + (a.z - l.z) / a.dist * 3.5 }, motivo: 'atirar de onde ele não olha' });
       if (a.dist < 2.2 && a.visto) r.push({ botao: 'rajada', valor: d.ato4 > 0 ? 0.88 : 0.55, segura: 0.8, motivo: 'serra' }); else if (d.ato4 > 0 && a.dist < 3.4) r.push({ botao: 'rajada', valor: 0.85, segura: 1, motivo: 'ACT 4 bate' });
       if (a.visto && a.dist < 25 && pr('dourada') && n > 2) { const travado = !a.chao || a.tonto > 0 || a.preparo || a.parede < 2; r.push({ botao: 'dourada', valor: (travado ? 0.76 : 0.5) + (a.costas ? 0.08 : 0), segura: d.referencia ? 0.5 : 0.95, mira: ctx.mirar(a, 150, 0.2), motivo: 'broca' });
         if (a.chao && a.dist > 5 && !travado) r.push({ botao: 'dourada', valor: 0.56, segura: 0.5, mira: { x: a.x + (l.x - a.x) / a.dist * 1.2 + a.vx * 0.25, y: a.y - 0.6, z: a.z + (l.z - a.z) / a.dist * 1.2 + a.vz * 0.25 }, motivo: 'buraco no chão' }); }
-      if (a.visto && a.dist < 17 && n > 4) r.push({ botao: 'leque', valor: a.dist < 7 ? 0.6 : 0.42, mira: ctx.mirar(a, 150, 0.2), motivo: 'cinco de uma vez' }); if (a.visto && a.dist < 16 && n > 4 && a.dist > 2.2) r.push({ botao: 'rajada', valor: 0.4, segura: 0.5, mira: ctx.mirar(a, 150, 0.2), motivo: 'medir' });
+      if (a.visto && a.dist < 17 && n > 4) r.push({ botao: 'leque', valor: a.tonto > 0 ? 0.78 : a.dist < 9 ? 0.66 : 0.56, mira: ctx.mirar(a, 150, 0.2), motivo: 'cinco de uma vez' }); if (a.visto && a.dist < 16 && n > 4 && a.dist > 2.2) r.push({ botao: 'rajada', valor: a.tonto > 0 ? 0.7 : 0.58, segura: 0.8, mira: ctx.mirar(a, 150, 0.2), motivo: 'medir' });
       if (pr('patins') && (a.dist < 6 && !(a.tonto > 0) || l.stand.nivel >= 1 && d.carga < 1 && a.dist > 9)) r.push({ botao: 'patins', valor: a.dist < 6 ? 0.58 : 0.5, mover: a.dist < 8 ? 'longe' : 'lado', motivo: d.carga < 1 && l.stand.nivel ? 'juntar velocidade' : 'manter distância' });
       return r;
     },
     combos: [
       { nome: 'Chão e céu', valor: 0.78, quando: (w, l, x) => !!x.alvo && x.ve && x.alvo.chao && x.alvo.dist > 4 && x.alvo.dist < 18 && prontas(l.stand.d) >= 7 && x.pronto('dourada'), aborta: (w, l, x) => !x.alvo || x.alvo.dist < 2,
         passos: [{ botao: 'dourada', segura: 0.5, mira: (w, l, x) => ({ x: x.alvo.x + (l.x - x.alvo.x) / x.alvo.dist * 1.2, y: x.alvo.y - 0.6, z: x.alvo.z + (l.z - x.alvo.z) / x.alvo.dist * 1.2 }), andar: 'lado', ate: (w, l, x) => !x.alvo.chao || x.alvo.tonto > 0, max: 1.1, espera: 0.02 }, { botao: 'leque', mira: (w, l, x) => x.mirar(x.alvo, 150, 0.2) }, { botao: 'dourada', segura: 0.5, mira: (w, l, x) => { const p = x.prever(x.alvo, 0.5); return { x: p.x, y: x.alvo.chao ? p.y : Math.min(p.y, x.alvo.y), z: p.z }; }, andar: 'lado' }] },
-      { nome: 'Embalo e ACT 4', valor: 0.85, nivel: 1, quando: (w, l, x) => !!x.alvo && l.stand.nivel >= 1 && l.stand.d.carga > 0.35 && l.stand.d.carga < 1 && x.pronto('patins') && x.alvo.dist > 5 && prontas(l.stand.d) > 1, aborta: (w, l, x) => !x.alvo || x.alvo.dist < 2.5,
-        passos: [{ botao: 'patins', andar: 'lado', ate: (w, l) => l.stand.d.carga >= 1, max: 2.6 }, { botao: 'infinita', mira: (w, l, x) => x.mirar(x.alvo, 120, 0.2) }, { andar: 'perto', ate: (w, l, x) => x.alvo.dist < 3, max: 2 }, { botao: 'rajada', segura: 1.6, mira: (w, l, x) => x.alvo, andar: 'perto' }] },
+      { nome: 'Embalo e ACT 4', valor: 0.85, nivel: 1, quando: (w, l, x) => !!x.alvo && l.stand.nivel >= 1 && l.stand.d.carga > 0.35 && l.stand.d.carga < CHEIA && x.pronto('patins') && x.alvo.dist > 5 && prontas(l.stand.d) > 1, aborta: (w, l, x) => !x.alvo || x.alvo.dist < 2.5,
+        passos: [{ botao: 'patins', andar: 'lado', ate: (w, l) => l.stand.d.carga >= CHEIA, max: 2.6 }, { botao: 'infinita', mira: (w, l, x) => x.mirar(x.alvo, 120, 0.2) }, { andar: 'perto', ate: (w, l, x) => x.alvo.dist < 3, max: 2 }, { botao: 'rajada', segura: 1.6, mira: (w, l, x) => x.alvo, andar: 'perto' }] },
       { nome: 'Pelas costas', valor: 0.74, nivel: 1, quando: (w, l, x) => !!x.alvo && x.ve && x.pronto('buraco') && x.alvo.chao && x.alvo.dist > 5 && x.alvo.dist < 15 && prontas(l.stand.d) >= 5 && !x.alvo.costas,
         passos: [{ botao: 'buraco', mira: (w, l, x) => ({ x: x.alvo.x + (x.alvo.x - l.x) / x.alvo.dist * 3.5, y: x.alvo.y - 0.4, z: x.alvo.z + (x.alvo.z - l.z) / x.alvo.dist * 3.5 }) }, { botao: 'dourada', segura: 0.5, mira: (w, l, x) => x.alvo }, { botao: 'leque', mira: (w, l, x) => x.alvo }, { botao: 'dourada', segura: 0.5, mira: (w, l, x) => x.alvo }, { botao: 'buraco', mira: (w, l, x) => x.alvo }] },
     ],

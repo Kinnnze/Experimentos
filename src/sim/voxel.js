@@ -37,8 +37,8 @@ export function criarEstrutura(w, { x, y, z, nx, ny, nz, tipo = 'predio', mat, i
   w.est.set(e.id, e); w.diario.push([4, e.id, 0, 0, 0]); if (!solta) indexar(w, e); return e;
 }
 export function removerEstrutura(w, e) { w.diario.push([5, e, 0, 0, 0]); w.est.delete(e.id); if (!e.solta) desindexar(w, e); }
-function desindexar(w, e) { for (const k of chaves(e)) { const l = w.grade.get(k), i = l ? l.indexOf(e.id) : -1; if (i >= 0) l.splice(i, 1); } }
-export function indexar(w, e) { for (const k of chaves(e)) { let l = w.grade.get(k); if (!l) w.grade.set(k, l = []); l.push(e.id); } }
+function desindexar(w, e) { for (const k of chaves(e)) { const l = w.grade.get(k), i = l ? l.indexOf(e) : -1; if (i >= 0) l.splice(i, 1); } }
+export function indexar(w, e) { for (const k of chaves(e)) { let l = w.grade.get(k); if (!l) w.grade.set(k, l = []); l.push(e); } }
 export const ind = (e, ix, iy, iz) => (iy * e.nz + iz) * e.nx + ix;
 export function perto(w, x, z, r, f) { // estruturas fixas que podem tocar o círculo
   if (AQUI) return;
@@ -46,7 +46,7 @@ export function perto(w, x, z, r, f) { // estruturas fixas que podem tocar o cí
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const l = w.grade.get(j * 4096 + i); if (!l) continue;
     for (let k = 0; k < l.length; k++) {
-      const e = w.est.get(l[k]); if (!e || x + r <= e.x || x - r >= e.x + e.nx * VOX || z + r <= e.z || z - r >= e.z + e.nz * VOX) continue;
+      const e = l[k]; if (x + r <= e.x || x - r >= e.x + e.nx * VOX || z + r <= e.z || z - r >= e.z + e.nz * VOX) continue;
       // cada uma aparece em várias células: só vale na primeira que a busca encontra
       if (i !== Math.max(i0, Math.floor(e.x / PEDACO)) || j !== Math.max(j0, Math.floor(e.z / PEDACO))) continue;
       f(e);
@@ -91,7 +91,11 @@ const blocoEm = (e, x, y, z) => { const i = Math.floor((x - e.x) / VOX), j = Mat
 export function solidoEm(w, x, y, z) {
   if (AQUI) return 0;
   const l = w.grade.get(Math.floor(z / PEDACO) * 4096 + Math.floor(x / PEDACO)); if (!l) return 0;
-  for (let k = 0; k < l.length; k++) { const e = w.est.get(l[k]), m = e ? blocoEm(e, x, y, z) : 0; if (m) return m; } return 0;
+  for (let k = 0; k < l.length; k++) {
+    const e = l[k], u = (x - e.x) / VOX; if (!(u >= 0 && u < e.nx)) continue; const t = (z - e.z) / VOX; if (!(t >= 0 && t < e.nz)) continue; const v = (y - e.y) / VOX; if (!(v >= 0 && v < e.ny)) continue;
+    const m = e.mat[((v | 0) * e.nz + (t | 0)) * e.nx + (u | 0)]; if (m) return m;
+  }
+  return 0;
 }
 // Raio dentro de uma grade, bloquinho por bloquinho. A origem é relativa ao canto dela. { d, i, nx, ny, nz } ou null.
 export function raioGrade(e, ox, oy, oz, dx, dy, dz, max) {
@@ -125,7 +129,7 @@ export function raio(w, ox, oy, oz, dx, dy, dz, max) {
   for (let d = 0; d <= lim;) {
     const l = w.grade.get(cj * 4096 + ci);
     if (l) for (let k = 0; k < l.length; k++) {
-      const id = l[k]; if (vistos.includes(id)) continue; vistos.push(id); const e = w.est.get(id); if (!e) continue;
+      const e = l[k]; if (vistos.includes(e)) continue; vistos.push(e);
       const b = raioGrade(e, ox - e.x, oy - e.y, oz - e.z, dx, dy, dz, lim); if (b && (!r || b.d < r.d)) { r = b; r.e = e; lim = b.d; }
     }
     if (ti < tj) { d = ti; ti += pi; ci += si; } else { d = tj; tj += pj; cj += sj; }

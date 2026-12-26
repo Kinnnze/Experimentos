@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { DT } from './sim/base.js';
 import { porId, avancarPara, fotografar, restaurar, criarLutador } from './sim/mundo.js';
-import { alturaEm } from './sim/voxel.js';
+import { alturaEm, lugarDe } from './sim/voxel.js';
 import { enxerga } from './sim/leis.js';
 import './sim/fisica.js';
 import * as C from './stands/index.js';
@@ -94,7 +94,7 @@ function quadro(agora) {
   const visto = tela.observado() === euId ? eu : porId(w, tela.observado()) || eu;
   luz.atualizar({ foco: visto, tu: w.tempo.relogio ?? w.t, dt: dn, apagado: U.uApaga.value });
   cidade.atualizar(w, cam, dn, opCidade());
-  itens.atualizar(w, cam, w.tempo.relogio ?? w.t, agora / 1000);
+  itens.atualizar(w, cam, w.tempo.relogio ?? w.t, agora / 1000); itens.mostrar(!lugarDe(w, visto));
   bonecos.atualizar(w, { eu: visto, camera: cam, dt: dn, enxerga, soltos: id => { const l = porId(w, id); return l && l.cmd ? ef.livre(l) : 0; }, oculto: tela.camera.esconderCorpo ? visto : null });
   ef.atualizar(w, { eu: visto, camera: cam, dt: dn, fatos, pulados });
   ef.desenhar(cena, cam); medirQuadro(dt * 1000);

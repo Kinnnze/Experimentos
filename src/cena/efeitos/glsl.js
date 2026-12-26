@@ -60,15 +60,29 @@ vec3 infinitoV(vec3 d, float t) {
   vec3 dd = normalize(d - (f > 0. ? .10 * (x * p.x + y * p.y) / max(r * r * r * 6., .06) * smoothstep(1.6, .3, r) : vec3(0.)));
   float n = rv3(dd * 2.6 + 4.), m = rv3(dd * 5.5 + n * 2.); vec3 c = mix(vec3(.004, .004, .02), vec3(.05, .03, .20), n * n) + vec3(.02, .16, .30) * pow(m, 4.) * 1.6 + vec3(.24, .03, .30) * pow(rv3(dd * 3.7 + 9.), 4.);
   c += vec3(.85, .95, 1.) * (estrelas(dd, 22., .16) + .8 * estrelas(dd + 2., 39., .16) + .5 * estrelas(dd + 8., 67., .14));
-  if (f > 0.) { float fio = rv2(vec2(ang * 1.6 + 4. * log(dq + .05) - t * .5, dq * 9.)), faixa = smoothstep(R * 1.05, R * 1.5, dq) * smoothstep(R * 4.4, R * 1.7, dq);
+  if (f > 0.) { float vt = ang + 4. * log(dq + .05) - t * .5, fio = rv2(vec2(cos(vt), sin(vt)) * 1.5 + vec2(dq * 6., dq * 3.) + 3.), faixa = smoothstep(R * 1.05, R * 1.5, dq) * smoothstep(R * 4.4, R * 1.7, dq);
     vec3 disco = mix(vec3(1.7, .95, .30), vec3(.25, .95, 1.5), smoothstep(R * 1.6, R * 3.8, dq)) * (.35 + 1.1 * fio * fio); float sombra = smoothstep(R * .93, R * .97, r);
-    c = c * sombra + vec3(1.8, 1.25, .6) * exp(-abs(r - R) * 42.) + vec3(.35, .8, 1.) * exp(-abs(r - R * 1.18) * 30.) * .5; c += disco * faixa * (q.y < 0. ? 1. : sombra) * .8; }
+    c = c * sombra + vec3(1.5, 1.0, .45) * exp(-abs(r - R) * 52.) + vec3(.35, .8, 1.) * exp(-abs(r - R * 1.18) * 30.) * .5; c += disco * faixa * (q.y < 0. ? 1. : sombra) * .8 * smoothstep(.0, .4, f); }
   return c; }
+// Estrelas de verdade no espaço: três cascas em volta do olho. Quem anda passa por elas, as de perto mais depressa.
+vec3 poeiraV(vec3 o, vec3 d) { vec3 s = vec3(0.); float L = 9.; for (int i = 0; i < 3; i++) { vec3 q = (o + d * L) / (L * .13), k = floor(q), f = fract(q) - .5; float h = h31(k + float(i) * 17.); vec3 e = (vec3(h31(k + 7.), h31(k + 13.), h31(k + 29.)) - .5) * .5; float b = step(.80, h) * smoothstep(.115 * (.3 + .7 * fract(h * 57.)), .0, length(f - e)); s += mix(vec3(.55, .75, 1.), vec3(1., .70, .95), fract(h * 91.)) * b * b; L *= 3.3; } return s; }
+// Galáxias longe demais para chegar perto
+vec3 galaxia(vec3 d, vec3 g, float tam, vec3 c1, vec3 c2) { float f = dot(d, g); if (f < .7) return vec3(0.); vec3 x = normalize(cross(g, vec3(.3, 1., .1))), y = cross(x, g); vec2 p = vec2(dot(d, x), dot(d, y) * 2.3) / tam; float r = length(p); if (r > 1.) return vec3(0.); float a = atan(p.y, p.x), b = pow(.5 + .5 * cos(a * 2. - log(r + .02) * 5. + uT * .05), 2.); return (mix(c1, c2, r) * b * (1. - r) + vec3(1.3, 1.1, .9) * exp(-r * 11.)) * (1. - r); }
+// O lado de dentro: chão de espelho d'água que não acaba, espaço com fundo e anéis debaixo de cada um.
+vec3 semFim(vec3 d, float t) {
+  vec3 o = cameraPosition, add = vec3(0.); float k = 1.;
+  if (d.y < -.0015) { float s = (uPiso - o.y) / d.y; if (s > 0.) { vec2 q = o.xz + d.xz * s, g = vec2(0.);
+    for (int i = 0; i < 4; i++) { vec4 e = uPes[i]; if (e.z <= 0.) continue; vec2 v = q - e.xy; float r = length(v) + 1e-3, on = exp(-r * .34) * (.45 + .55 * e.w), fa = r * 5.2 - t * 5.; g += v / r * cos(fa) * on * .10; add += (vec3(.25, .62, 1.) * pow(.5 + .5 * sin(fa), 14.) * .75 + vec3(.55, .25, 1.) * pow(.5 + .5 * sin(fa * .5 + 1.), 20.) * .4) * on; k *= mix(1., smoothstep(e.z * .5, e.z * 1.7, r), .85); }
+    float lon = exp(-s * .035); g += (vec2(rv2(q * .8 + t * .25), rv2(q * .8 + 9. - t * .2)) - .5) * .05 * lon; k *= mix(1., .50, lon); d = normalize(vec3(d.x + g.x * lon, -d.y, d.z + g.y * lon)); o.y = 2. * uPiso - o.y; add *= lon; } }
+  vec3 c = infinitoV(d, t) + poeiraV(o, d) * 1.5 + galaxia(d, normalize(vec3(-uFuro.z, .42, uFuro.x)), .30, vec3(.45, .55, 1.2), vec3(.9, .2, .8)) + galaxia(d, normalize(vec3(uFuro.z * .8 - uFuro.x, .62, -uFuro.x * .8 - uFuro.z)), .20, vec3(1.1, .6, .4), vec3(.3, .3, 1.));
+  float buraco = smoothstep(.20, .27, length(d - uFuro * dot(d, uFuro) / dot(uFuro, uFuro)) / max(.05, dot(d, normalize(uFuro)))) ; if (dot(d, uFuro) < 0.) buraco = 1.;
+  if (d.y > .02) { vec2 q = (o.xz + d.xz * (34. / d.y)) * .012; float f = rv2(vec2(q.x * .7 + q.y * .5, q.y * 3.1 - q.x * 2.2) + rv2(q * 2.3) * .8); c += mix(vec3(.05, .30, .75), vec3(.60, .10, .65), rv2(q * .9 + 5.)) * pow(smoothstep(.52, .92, f), 1.5) * smoothstep(.02, .22, d.y) * .55 * buraco; } // véus altos, que passam por cima de quem corre
+  c += vec3(.10, .22, .55) * exp(-abs(d.y) * 26.) * .7; return c * k + add; }
 // Entrar no Vazio: branco, túnel de riscos, e só então o espaço.
-vec3 dominioV(vec3 d, vec3 olha) { vec3 c = infinitoV(d, uT); if (uAbre > 1.25) return c;
+vec3 dominioV(vec3 d, vec3 olha) { vec3 c = uDominio.w > 1e3 ? semFim(d, uT) : infinitoV(d, uT); if (uAbre > 1.25) return c;
   vec3 x = normalize(cross(olha, vec3(0., 1., 0.))), y = cross(x, olha); float f = dot(d, olha), an = atan(dot(d, y), dot(d, x)), fu = 1. / max(.05, acos(clamp(f, -1., 1.))); float i = floor(an * 26.), h = h21(vec2(i, 3.)), g = fract(fu * (.12 + .25 * h) + uAbre * (1.6 + h * 2.) + h * 9.);
   float risco = step(.35, h21(vec2(i, 8.))) * smoothstep(.0, .5, g) * smoothstep(1., .9, g) * smoothstep(.5, .1, abs(fract(an * 26.) - .5)); vec3 cr = h < .45 ? vec3(1.) : h < .75 ? vec3(.55, .30, 1.) : vec3(1., .22, .75);
-  vec3 tu = vec3(.02, .01, .06) + cr * risco * 1.4 + vec3(1.) * smoothstep(5., 14., fu); c = mix(tu, c, smoothstep(.75, 1.2, uAbre)); return mix(vec3(1.), c, uCalmo > .5 ? 1. : smoothstep(.10, .32, uAbre)); }
+  vec3 tu = vec3(.02, .01, .06) + cr * risco * 1.4 + vec3(1.) * smoothstep(5., 14., fu); c = mix(tu, c, smoothstep(.75, 1.2, uAbre)); return mix(vec3(1.), c, uCalmo > .5 ? 1. : smoothstep(.0, .14, uAbre)); }
 vec3 dirDe(vec3 p) { return normalize(p - cameraPosition); }
 // Quanto uma cor escapa do cinza: olha só o matiz, com borda macia. Creme, pele e reboco claro não contam.
 float vivo(vec3 s) { float M = max(s.r, max(s.g, s.b)), m = min(s.r, min(s.g, s.b)), C = M - m; if (C < .02) return 0.; float h = M == s.r ? (s.g - s.b) / C : M == s.g ? 2. + (s.b - s.r) / C : 4. + (s.r - s.g) / C; float ve = abs(h);
@@ -76,7 +90,7 @@ float vivo(vec3 s) { float M = max(s.r, max(s.g, s.b)), m = min(s.r, min(s.g, s.
 vec3 tons2(vec3 c) { float l = dot(sqrt(max(c, 0.)), vec3(.3, .55, .15)); vec3 k = mix(vec3(.055, .010, .12), vec3(.54, .010, .12), smoothstep(.22, .62, l)); return mix(k, vec3(1., .32, .42), smoothstep(.72, .98, l)); }
 vec3 leis2(vec3 c, vec3 p, float livre, float corpo) { // corpo: gente e coisas soltas continuam nítidas no tempo apagado
   if (uTinge.w > .001) { float D = distance(p, uTinge.xyz), l = dot(c, vec3(.3, .55, .15)), k = uTinge.w * (1. - smoothstep(6., 46., D) * .75); c = mix(c, vec3(l) * uTingeC * (1. - .75 * uTinge.w * (1. - corpo)) + uTingeC * .015, k * (corpo > .5 ? .72 : 1.)); }
-  if (uEscuro > 0.) c *= 1. - uEscuro * (corpo > .5 ? .72 : 1.);
+  if (uEscuro > 0.) c *= 1. - uEscuro * (corpo > .5 ? .72 : 1.) * (1. - livre);
   float preso = 1. - livre, some_ = preso * (1. - corpo * .8); vec3 d = dirDe(p);
   if (uCosmo > 0.) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, mix(vec3(l), c, 1.25) * vec3(1.10, .92, 1.16), uCosmo * .7 * preso); }
   if (uCamada > .001) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, mix(vec3(l), c.gbr * .35 + c * .65, .75) * vec3(.80, .92, 1.12), uCamada * preso); }
@@ -93,7 +107,7 @@ vec3 leis2(vec3 c, vec3 p, float livre, float corpo) { // corpo: gente e coisas 
   return c; }
 vec3 leis(vec3 c, vec3 p, float livre) { return leis2(c, p, livre, 0.); }
 vec3 luzes(vec3 base, vec3 p, vec3 n) { vec3 s = vec3(0.); for (int i = 0; i < ${NLUZ}; i++) { vec4 q = uLuzP[i]; if (q.w <= 0.) continue; vec3 r = q.xyz - p; float d2 = dot(r, r), a = max(0., 1. - d2 / (q.w * q.w)); s += uLuzC[i] * a * a / (1. + d2 * .06) * (.45 + .55 * max(0., dot(n, r) / sqrt(d2 + .01))); } float M = max(s.r, max(s.g, s.b)); s *= 1. / (1. + M * .42) * (1. - .55 * dot(base, vec3(.3, .55, .15))); return base * s; } // a soma tem teto: cor clara não estoura em branco
-vec3 valas(vec3 p) { vec3 s = vec3(0.); for (int i = 0; i < 2; i++) { vec4 A = uValaA[i], B = uValaB[i]; if (B.w <= 0.) continue; vec3 ab = B.xyz - A.xyz; float h = clamp(dot(p - A.xyz, ab) / max(.01, dot(ab, ab)), 0., 1.), d = distance(p, A.xyz + ab * h) - A.w, x = 1. - smoothstep(0., .75, abs(d)); s += (vec3(.34, .05, 1.1) * x * x + vec3(1.5, .7, 1.6) * pow(x, 9.)) * B.w; } return s; }
+vec3 valas(vec3 p) { vec3 s = vec3(0.); for (int i = 0; i < 2; i++) { vec4 A = uValaA[i], B = uValaB[i]; if (B.w <= 0.) continue; vec3 ab = B.xyz - A.xyz; float h = clamp(dot(p - A.xyz, ab) / max(.01, dot(ab, ab)), 0., 1.), d = distance(p, A.xyz + ab * h) - A.w, x = 1. - smoothstep(0., .75, abs(d)); s += (vec3(.10, .012, .42) * x * x + vec3(.75, .28, 1.05) * smoothstep(.16, .02, abs(d)) * .34) * B.w; } return s; }
 // Cor do ar longe: serve de névoa e de base do céu.
 vec3 ar(vec3 d) { float h = max(d.y, 0.), s = max(0., dot(d, uSolDir)); vec3 c = mix(uHorizonte, uZenite, 1. - pow(1. - h, 2.6)); return c + uSolCor * (pow(s, 6.) * .16 + pow(s, 48.) * .25) * (1. - uNoite) * (1. - uFaixa); }
 vec3 nevoa(vec3 c, vec3 p) { float D = distance(p, cameraPosition), f = 1. - exp(-pow(D * uNevoa, 1.5)); vec3 d = dirDe(p); d.y = abs(d.y) * .4; return mix(c, ar(normalize(d)), f * (1. - uApaga)); }`;

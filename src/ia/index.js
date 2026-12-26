@@ -73,7 +73,7 @@ function reagirAoSalto(w, l) { // varrer em volta, começando pelas costas, e sa
 // O mundo voltou e a memória ficou: os relógios dela são acertados, e o que se tentou por último perde a graça.
 function rebobinar(w, l) {
   const ia = l.ia, d = ia.ultT - w.t; ia.prox = w.t + sorteio(w) * 0.1; for (const k of ['pT', 'ladoT', 'ferido', 'pegando', 'espreitou', 'salto']) if (ia[k] !== undefined) ia[k] -= d; for (const id in ia.mem) { const m = ia.mem[id]; m.t = Math.min(m.t - d, w.t); m.visto = false; m.nota = w.t + reacao(w, l) * 1.6; m.foco = 0; m.prep = null; m.luta -= d; }
-  for (const id in ia.sei) for (const b in ia.sei[id].usos) if (ia.sei[id].usos[b] > w.t) delete ia.sei[id].usos[b]; for (const id in ia.amigos) ia.amigos[id] -= d; for (const s of ia.sons) s.t -= d; ia.fila = []; ia.vi = {}; ia.esq = ia.virar = ia.combo = ia.ap = ia.rota = ia.andar = ia.emb = ia.abrigo = ia.fora = ia.desconfia = null; ia.pular = 0; ia.pegar = 0; ia.embT = 0; ia.obj = null; ia.usei = {}; ia.comboT = {}; ia.naoDa = {}; ia.larga = {}; ia.jaEsq = {}; ia.tabu = {}; if (ia.ultimoBotao && nivelDe(l).leitura > 0.4) ia.tabu[ia.ultimoBotao] = w.t + 5;
+  for (const id in ia.sei) for (const b in ia.sei[id].usos) if (ia.sei[id].usos[b] > w.t) delete ia.sei[id].usos[b]; for (const id in ia.amigos) ia.amigos[id] -= d; for (const s of ia.sons) s.t -= d; ia.fila = []; ia.vi = {}; ia.esq = ia.virar = ia.combo = ia.ap = ia.rota = ia.andar = ia.abrigo = ia.fora = ia.desconfia = null; ia.pular = 0; ia.pegar = 0; ia.obj = null; ia.usei = {}; ia.comboT = {}; ia.naoDa = {}; ia.larga = {}; ia.jaEsq = {}; ia.tabu = {}; if (ia.ultimoBotao && nivelDe(l).leitura > 0.4) ia.tabu[ia.ultimoBotao] = w.t + 5;
 }
 
 export function pensar(w, dt) {

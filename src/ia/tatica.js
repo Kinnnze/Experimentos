@@ -60,7 +60,7 @@ export function objetivo(w, l, a, ameacas, ctx) {
   if (l.stand && p.paciente > 0.55 && !a && ia.sons.length && w.t > (ia.espreitou ?? -99) + 40) põe('espreitar', 0.24 + p.paciente * 0.2, { ate: w.t + 9 });
   if (vida < 0.55 && ferido > 3 && (!a || a.idade > 3)) põe('descansar', 0.62 - vida * 0.5, {}); põe('vagar', l.stand ? 0.2 : 0.42, {});
   let m = L[0]; for (const o of L) if (o.v > m.v) m = o; const velho = ia.obj;
-  if (velho && velho.k === m.k && (velho.id ?? null) === (m.id ?? null)) { Object.assign(velho, m, { ate: velho.ate ?? m.ate, p: m.p || velho.p }); if (velho.ate && w.t > velho.ate) { if (velho.k === 'espreitar') ia.espreitou = w.t; ia.obj = null; } } else { ia.obj = m; ia.obj.desde = w.t; if (m.k !== 'luta' || velho?.k !== 'cacar') ia.rota = null; ia.emb = null; }
+  if (velho && velho.k === m.k && (velho.id ?? null) === (m.id ?? null)) { Object.assign(velho, m, { ate: velho.ate ?? m.ate, p: m.p || velho.p }); if (velho.ate && w.t > velho.ate) { if (velho.k === 'espreitar') ia.espreitou = w.t; ia.obj = null; } } else { ia.obj = m; ia.obj.desde = w.t; if (m.k !== 'luta' || velho?.k !== 'cacar') ia.rota = null; }
   return ia.obj || (ia.obj = { k: 'vagar', v: 0.1, desde: w.t });
 }
 
@@ -134,9 +134,6 @@ export function esquivar(w, l, ameacas) {
 export function planejar(w, l, ctx) {
   const ia = l.ia, o = ia.obj, a = ctx.alvo; ia.quer = null; ia.corre = !!o.corre; ia.parado = false;
   if (o.k === 'luta' && a) {
-    // braço curto contra quem atira de longe, em campo aberto: sumir atrás de algo e esperar a esquina
-    const N = nivelDe(l), [oi, oa] = distanciaDoOutro(a.stand); if (!ia.emb && N.leitura > 0.4 && a.visto && a.dist > 10 && (oa > 6 && oi > 3 || a.arma === 'revolver') && !(a.tonto > 0) && !(w.t < ia.embT) && !ia.combo && distanciaDe(w, l, ctx)[1] < 2.6) { ia.embT = w.t + 3; const q = cobertura(w, l, a); if (q) { ia.emb = { ...q, ate: w.t + 6.5 }; ia.embT = w.t + 13; } }
-    if (ia.emb) { if (w.t > ia.emb.ate || a.dist < 6.5 || ctx.dist > 40) ia.emb = null; else { if (distXZ(l, ia.emb) < 0.9) { ia.parado = true; ia.virar ||= { x: a.x, z: a.z, ate: w.t + 0.5 }; } else { irPara(w, l, ia.emb); ia.corre = true; } if (a.idade > 4) ia.mem[a.id].t = w.t - 4; return; } }
     if (a.visto || a.idade < 0.5 && a.dist < 6) { const q = moverNaLuta(w, l, ctx); ia.rota = null; if (q.parado) ia.parado = true; else { ia.quer = q; ia.corre = q.corre; } if (Math.abs(a.y - l.y) > 2.6 && a.dist > distanciaDe(w, l, ctx)[1]) { ia.quer = null; irPara(w, l, a); } }
     else { const [, ma] = distanciaDe(w, l, ctx); if (ia.persona.paciente > 0.7 && a.idade > 1.5 && a.idade < 4 && ma < 4) ia.parado = true; else { irPara(w, l, a); ia.corre = a.dist > 6; } } // atrás da parede: ir até a última posição
     if (a.idade > 4.5 || !a.visto && a.dist < 2) { ia.mem[a.id].t -= 3; } return;

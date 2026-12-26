@@ -21,3 +21,26 @@ export function clonar(o) {
   if (Array.isArray(o)) { const r = new Array(o.length); for (let i = 0; i < o.length; i++) r[i] = clonar(o[i]); return r; }
   const r = { ...o }; for (const k in r) { const v = r[k]; if (v !== null && typeof v === 'object') r[k] = clonar(v); } return r;
 }
+// Cópia que reaproveita uma cópia anterior: todo galho que não mudou desde `v` volta sendo o próprio `v`, sem gastar memória.
+// `v` nunca é alterado. Só vale para guardar: quem recebe também não pode mexer no resultado (clone antes de usar).
+const mesmo = (a, b) => a === b && (a !== 0 || 1 / a === 1 / b);
+export function clonarSobre(o, v) {
+  if (o === null || typeof o !== 'object' || Object.isFrozen(o)) return o; if (v === null || typeof v !== 'object') return clonar(o);
+  if (Array.isArray(o)) {
+    if (!Array.isArray(v)) return clonar(o); const n = o.length, nv = v.length, r = new Array(n); let igual = n === nv, j = 0;
+    for (let i = 0; i < n; i++) {
+      const a = o[i]; if (a === null || typeof a !== 'object') { r[i] = a; if (igual && !mesmo(a, v[i])) igual = false; continue; }
+      let b = v[i]; // listas de coisas com id: acha a mesma coisa, mesmo que outras tenham saído do meio
+      if (a.id !== undefined) { let k = j; while (k < nv && v[k]?.id !== a.id) k++; if (k < nv) { b = v[k]; j = k + 1; } else b = null; }
+      const c = r[i] = clonarSobre(a, b); if (igual && c !== v[i]) igual = false;
+    }
+    return igual ? v : r;
+  }
+  if (Array.isArray(v)) return clonar(o); const K = Object.keys(o), V = Object.keys(v), n = K.length; let r = n === V.length ? null : { ...o }; // a ordem das chaves também conta
+  for (let i = 0; i < n; i++) {
+    const k = K[i], a = o[k], b = v[k], c = a !== null && typeof a === 'object' ? clonarSobre(a, b) : a;
+    if (r === null && (k !== V[i] || !mesmo(c, b))) { r = { ...o }; for (let q = 0; q < i; q++) { const x = v[K[q]]; if (x !== null && typeof x === 'object') r[K[q]] = x; } }
+    if (r !== null && c !== a) r[k] = c;
+  }
+  return r === null ? v : r;
+}

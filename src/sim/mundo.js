@@ -1,5 +1,5 @@
 // O estado inteiro da partida, o histórico e o avanço de um instante.
-import { DT, RAIO, MASSA, VIDA, clonar, sorteio } from './base.js';
+import { DT, RAIO, MASSA, VIDA, clonar, clonarSobre, sorteio } from './base.js';
 import { leis, ritmoDe, consciente } from './leis.js';
 import { criarTerreno, mexerBloco, desfazerAte, marcaAgora, esquecerDiario, aqui } from './voxel.js';
 import { moverTudo } from './fisica.js';
@@ -46,7 +46,8 @@ export const vivos = w => w.lutadores.filter(l => !l.morto);
 export const porId = (w, id) => w.lutadores.find(l => l.id === id) || w.corpos.find(c => c.id === id);
 
 // ---------- histórico ----------
-export function fotografar(w) { const f = {}; for (const k of PUROS) f[k] = clonar(w[k]); f.marca = marcaAgora(w); return f; }
+// Uma foto é só de leitura: o que não mudou desde a anterior é o mesmo objeto nas duas. Para voltar a ela, `restaurar` copia.
+export function fotografar(w) { const f = {}, v = w.fotos[w.fotos.length - 1]; for (const k of PUROS) f[k] = v ? clonarSobre(w[k], v[k]) : clonar(w[k]); f.marca = marcaAgora(w); return f; }
 // Volta o mundo inteiro a uma foto. O que as pessoas lembram e o que está fora do tempo é decisão de quem chama.
 export function restaurar(w, f) { desfazerAte(w, f.marca); for (const k of PUROS) w[k] = clonar(f[k]); w.eventos = []; w.linha++; if (w.fotos.length && w.fotos[w.fotos.length - 1].tick > f.tick) w.fotos = w.fotos.filter(q => q.tick <= f.tick); } // fotos do futuro desfeito não valem mais
 // Volta de verdade (não é imaginação): também esquece as fotos e âncoras de um futuro que deixou de existir.

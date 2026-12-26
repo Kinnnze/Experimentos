@@ -1,7 +1,7 @@
 // Câmera livre em terceira pessoa. Não usa three: guarda a pose e `aplicar(cam)` a copia para a câmera da cena.
 // giro: 0 olha para +z (igual a `olhar`); inclina: + para cima, − para baixo.
 import { limitar, mistura, girarPara } from '../sim/base.js';
-import { raio, solidoEm, alturaEm } from '../sim/voxel.js';
+import { raio, solidoEm, alturaEm, noLugar } from '../sim/voxel.js';
 import { enxerga } from '../sim/leis.js';
 const CIMA = .92, BAIXO = -1.45, FOLGA = .2, MIN = .75, ALTURA = .55;
 const cheio = (w, x, y, z) => y <= alturaEm(w, x, z) || solidoEm(w, x, y, z);
@@ -27,7 +27,8 @@ export function criarCamera({ ajustes }) {
   c.tremer = v => { trauma = Math.min(1, trauma + v * ajustes.v.tremor / 100); };
   c.saltar = () => { tem = false; };
   // `e`: quem é seguido. ajuda: { toque, olhando } liga a leve ajuda de mira.
-  c.atualizar = (w, e, dt, { correndo = false, ajuda = null, livre = false } = {}) => {
+  c.atualizar = (w, e, dt, op) => noLugar(w, e, () => seguir(w, e, dt, op)); // quem está num lugar sem cidade não bate a câmera em prédios
+  const seguir = (w, e, dt, { correndo = false, ajuda = null, livre = false } = {}) => {
     if (!e) { eixos(); return c; } dt = Math.min(dt, .1);
     if (!tem || Math.hypot(e.x - px, e.y + ALTURA - py, e.z - pz) > 9) { px = e.x; py = e.y + ALTURA; pz = e.z; tem = true; c.dist = Math.min(c.dist, 3); }
     if (c.seguindo !== e.id) { c.seguindo = e.id; rumo = null; }

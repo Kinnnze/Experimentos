@@ -86,6 +86,8 @@ registrar({
 - `combos: [{ nome, valor: 0..1, quando(w,l,ctx) => bool, passos: [{ botao?, segura?: s, mira?(w,l,ctx) => ponto, espera?: s, ate?(w,l,ctx) => bool, max?: s, andar?: 'perto'|'longe'|'lado'|'parado'|'tras'|ponto, pulo? }], aborta?(w,l,ctx) => bool }]`. Cada passo aperta `botao` por `segura` s, depois espera `espera` s ou até `ate` (no máximo `max`).
 - `ia.distancia` pode ser função `(w,l,ctx) => [min,max]`. `ia.passiva(w,l,ctx)` opcional: ponto aonde o Stand quer ir (ex.: lugar do C-MOON).
 
+**Partida na tela**: botões `arma`, `pegar`, `trocar` em `cmd.b`. `l.oferta` é o item ao alcance que pede confirmação (a flecha normal só troca o Stand com `trocar`), `l.arma` a arma na mão, `l.colocacao` o lugar final. `w.partida.pendente`: venceu, mas um Mandom vivo ainda pode desfazer a última morte (6 s).
+
 `l.stand = { id, nivel, rec, d }`, tudo dado puro. `l.s` é o corpo do Stand, levado por força (mola com amortecimento) até a pose desejada; `l.s.pose` ('guarda','rajada','golpe','apontar','proteger','flutuar', ou própria) e `l.s.alvo` dizem à animação o que fazer.
 
 ## Orçamento
@@ -114,6 +116,10 @@ Um `passo` com 30 lutadores: até 1,5 ms no node desta máquina (celular é ~4×
 | bandeira / atravessou / semSuperficie (soDe) / trouxe / voltou / desfazendo / aniquilou / desviou / trocouCorpo / loveTrain | campos no topo de `src/stands/d4c.js` | D4C |
 | calamidade (soDe) / acidente / tropecou / aparou / tocou / projetou (soDe) / refletiu / fluxo (soDe) | campos no topo de `src/stands/wonderofu.js` | Wonder of U |
 | feridaAnda / arrancou | feridas que andam em `l.feridas` | comum.js |
+| pegou / trocou / curou | quem, item, tipo, acao, dados / quem, de, para / alvo, n | Partida |
+| zonaAviso / zonaPerto / zonaFecha | x, z, r, fase, falta / falta / fase, r | Partida |
+| entrega / caiu / fim | item, tipo / quem, autor, lugar, restam / vencedor | Partida |
+| gesto | quem, para, gesto (trégua entre bots) | IA |
 
 ## Contrato acrescentado pelos poderes de espaço
 - `leis.morte: (w, l, d) => bool`. `false`: a queda não acontece e a lei já deixou `l` vivo. O D4C usa para a troca de corpo; o id do lutador não muda.
@@ -150,3 +156,13 @@ Todos levam `x,y,z`. `soDe` = só esse lutador vê e ouve. O estado contínuo es
 - `w.tempo`: `apagado`, `parado`, `acelerado` (por id do dono), `destino` (fatos a cumprir), `cosmico` (s de céu ganhos).
 - `pedirVolta(w, { foto, lembra(l), antes(w), depois(w) })`: pede a volta; ela acontece no fim do `passo`. Nunca chamar `restaurar` no meio de um passo. `lembra` diz quem guarda a memória (`l.ia`), que pode então ter horários no futuro.
 - `w.ancoras[id] = { foto, host, voltas, fatos }`: fotos que precisam durar mais que o histórico; ficam fora das fotos e seguram o diário do cenário.
+
+## Camadas sem cenário (Vazio Ilimitado, e o que mais precisar)
+- `w.camadas = { [id]: { id, chao, semCenario: true, porFora: { x, y, z, r } } }`: dado puro, vai nas fotos. Quem tem `camada` igual ao id vive num lugar sem prédios, objetos nem terreno, só um chão plano em `y = chao`, sem fim.
+- `noLugar(w, coisa, f)` (voxel.js) roda `f` no lugar da coisa: `alturaEm`, `superficieEm`, `solidoEm`, `perto`, `raio` e `propsPerto` passam a ver só o chão plano, e corpos, tiros e fatos criados ali nascem nessa camada. Física, botões e IA já usam. **Câmera e tela precisam chamar com o próprio lutador**, senão a câmera bate em prédios que não existem lá dentro.
+- `lugarDe(w, o)`: a camada sem cenário de `o`, ou null. `posFora(w, o)`: onde ele está para quem ficou fora, `R·tanh(d/R)` do centro (área segura e minimapa usam esta).
+- `enxerga`: de dentro não se vê a cidade, de fora não se vê quem está dentro. Coisa com `casca` se vê dos dois lados. Fatos de dentro trazem `camada`; os efeitos devem filtrar por `enxerga(w, eu, fato)`.
+- Campo do Gojo: `{ tipo: 'vazio', x, y, z, r (de fora, 9), camada, desde, ate, casca: 0..1 }`. Está dentro quem tem `l.camada === campo.camada` (não medir distância: lá dentro ela passa de r).
+- Fato `casca` { quem, E, k (o que resta, 0..1), nx, ny, nz }: batida por fora. `dominio` { fase: abre, fecha, quebra }.
+- `leis.ideia: (w, l, ctx, r) => void`: sugestões de botão para bots que valem com qualquer Stand (arrancar a parte ferida, atacar ou fugir da casca).
+

@@ -1,6 +1,7 @@
 // O que aparece por cima do jogo. DOM + CSS; só o mini-mapa e a bússola são telas de pintura. Nada é reescrito sem mudar.
 import { limitar } from '../sim/base.js';
 import { enxerga } from '../sim/leis.js';
+import { posFora } from '../sim/voxel.js';
 import { icone } from './icones.js';
 import { criarMapa, bairroEm, bairrosDe } from './mapa.js';
 import { horaDe, formatar } from './relogio.js';
@@ -167,8 +168,8 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
       const q = !eu.morto && cam.alvo && w.lutadores.find(z => z.id === cam.alvo), on = !!q; some(R.alvo, !on); classe(R.cruz, 'alvo', on); if (on) { texto(R.alvoN, q.nome + (q.stand && enxerga(w, eu, { deStand: true, quem: q.id }) === true ? ' · ' + nomeDe(q) : '')); varr(R.alvoV, '--v', Math.round(q.vida / q.vidaMax * 50) / 50); }
       // área segura
       { const f = !eu.morto && (w.tempo.destino || []).find(q => q.tipo === 'explode' && q.quem === eu.id && q.t > w.t), D = h.querySelector('.destino'); some(D, !f); if (f) texto(D, `Destino: explodir em ${Math.ceil(f.t - w.t)} s. Derrube a Killer Queen antes`); } // só quem joga lembra do que ainda vai acontecer
-      const z = w.zona, d = z?.r ? Math.hypot(observa.x - z.x, observa.z - z.z) - z.r : -1, fora = d > 0 && !observa.morto, resta = z.falta; let zt = ''; if (fora) zt = `Volte para a área: ${Math.round(d)} m`; else if (z.fecha) zt = 'A área está fechando'; else if (resta > 0 && resta < 46) zt = `Área fecha em ${Math.ceil(resta)} s`; if (!zt) zt = lugarIdeal(w, eu); texto(R.zona, zt); some(R.zona, !zt); classe(R.zona, 'fora', fora); classe(R.vinheta, 'fora', fora);
-      if ((tMini -= dt) <= 0) { tMini = .07; mapa.desenhar(cMini, observa, cam, { m: 120 }); texto(R.bairro, bairroEm(w, observa.x, observa.z)); if (!R.mapao.hidden) mapa.desenhar(cMao, observa, cam, { grande: true, giro: 0, m: w.lado, cx: w.lado / 2, cz: w.lado / 2, nomes: bairrosDe(w) }); }
+      const p0 = posFora(w, observa), aqui = p0 === observa ? observa : { ...observa, ...p0 }, z = w.zona, d = z?.r ? Math.hypot(aqui.x - z.x, aqui.z - z.z) - z.r : -1, fora = d > 0 && !observa.morto, resta = z.falta; let zt = ''; if (fora) zt = `Volte para a área: ${Math.round(d)} m`; else if (z.fecha) zt = 'A área está fechando'; else if (resta > 0 && resta < 46) zt = `Área fecha em ${Math.ceil(resta)} s`; if (!zt) zt = lugarIdeal(w, eu); texto(R.zona, zt); some(R.zona, !zt); classe(R.zona, 'fora', fora); classe(R.vinheta, 'fora', fora);
+      if ((tMini -= dt) <= 0) { tMini = .07; mapa.desenhar(cMini, aqui, cam, { m: 120 }); texto(R.bairro, bairroEm(w, aqui.x, aqui.z)); if (!R.mapao.hidden) mapa.desenhar(cMao, aqui, cam, { grande: true, giro: 0, m: w.lado, cx: w.lado / 2, cz: w.lado / 2, nomes: bairrosDe(w) }); }
       if ((tBus -= dt) <= 0) { tBus = .032; bussola(w, observa, cam); }
       if (avisoT > 0 && (avisoT -= dt) <= 0) R.aviso.hidden = true; if (cartaoT > 0) { cartaoT -= dt; classe(R.cartao, 'sai', cartaoT < .35); if (cartaoT <= 0) R.cartao.hidden = true; }
     },

@@ -41,7 +41,7 @@ void main() {
     a = vD.a * smoothstep(R, R - .16, r) * smoothstep(0., .06, u) * (1. - .45 * u); soma = 0.;
   } else if (tipo == 1) { // fogo: amarelo no miolo, laranja, vermelho, e vira fumaça escura
     float n = rv2(p * 2.6 + s * 40. + vec2(0., -u * 2.)) * .6 + rv2(p * 6. + s * 80.) * .3, R = .6 + n * .5; if (r > R || rv2(p * 3. + s * 33.) < u * 1.5 - .55) discard; float q = r / R + u * 1.15 + (n - .4) * .7;
-    c = q < .55 ? vec3(1., .93, .55) : q < .95 ? vec3(1., .58, .06) : q < 1.35 ? vec3(.86, .16, .015) : vec3(.10, .035, .04); a = vD.a; soma = q < 1.35 ? .35 : 0.; c *= q < .95 ? 1.25 : 1.;
+    c = q < .55 ? vec3(1., .93, .55) : q < .95 ? vec3(1., .58, .06) : q < 1.35 ? vec3(.86, .16, .015) : mix(vec3(.46, .30, .28), vec3(.70, .60, .58), smoothstep(1.35, 1.8, q)); a = vD.a * (q < 1.35 ? 1. : .72); soma = q < 1.35 ? .35 : 0.; c *= q < .95 ? 1.25 : 1.;
   } else if (tipo == 2) { a = smoothstep(1., .1, abs(p.x)) * smoothstep(1., .55, abs(p.y)) * (1. - u * u); c = mix(c, vec3(1., .97, .85), smoothstep(.55, 0., abs(p.x)) * .8); }
   else if (tipo == 3) { float R = ponta(p, 13., s, .30); if (R > 0.) discard; float w = fwidth(R); c = mix(vC.rgb, vD.rgb, step(-.1, R)); a = step(u * 1.3 - .3, rv2(p * 5. + s * 9.)); soma = 0.; }
   else if (tipo == 4) { a = pow(max(0., 1. - r), 2.2) * (1. - u); }
@@ -68,7 +68,7 @@ class Reserva { // linhas fixas, reescritas em roda
   linha() { const i = this.i; this.i = (i + 1) % this.n; this.a++; return i; }
   // O futuro foi desfeito: some tudo que nasceu depois de `t`. nasce, real, vida: [atributo, posição]
   esquecer(t, nasce, real, vida) { const N = this.at[nasce[0]].array, V = this.at[vida[0]], R = real && this.at[real[0]].array; let n = 0; for (let i = 0; i < this.n * 4; i += 4) if (N[i + nasce[1]] > t && !(R && R[i + real[1]] > .5) && V.array[i + vida[1]]) { V.array[i + vida[1]] = 0; n++; } if (n) { V.clearUpdateRanges(); V.needsUpdate = true; } if (n) this.a = this.n; }
-  enviar() { if (!this.a) return; const m = Math.min(this.a, this.n), ini = (this.i - m + this.n) % this.n; for (const b of this.at) { b.clearUpdateRanges(); if (ini + m <= this.n) b.addUpdateRange(ini * 4, m * 4); else { b.addUpdateRange(ini * 4, (this.n - ini) * 4); b.addUpdateRange(0, (ini + m - this.n) * 4); } b.needsUpdate = true; } this.a = 0; }
+  enviar() { if (!this.a) return; const m = Math.min(this.a, this.n), ini = (this.i - m + this.n) % this.n; for (const b of this.at) { if (b.updateRanges.length > 12) { b.clearUpdateRanges(); b.addUpdateRange(0, this.n * 4); } else if (ini + m <= this.n) b.addUpdateRange(ini * 4, m * 4); else { b.addUpdateRange(ini * 4, (this.n - ini) * 4); b.addUpdateRange(0, (ini + m - this.n) * 4); } b.needsUpdate = true; } this.a = 0; }
 }
 const NADA = [0, 0, 0];
 export function criarParticulas(cena, n = 1400) {
@@ -129,7 +129,7 @@ export function criarMarcas(cena, n = 160) {
   return {
     por(tipo, x, y, z, nx, ny, nz, tam, { vida = 40, cor = '#140a12', op = .9 } = {}) { const i = r.linha(), j = i * 4, [a, b, c, d] = r.at.map(q => q.array), k = rgb(cor); a[j] = x; a[j + 1] = y; a[j + 2] = z; a[j + 3] = U.uTp.value; b[j] = nx; b[j + 1] = ny; b[j + 2] = nz; c[j] = tam; c[j + 1] = vida; c[j + 2] = tipo; c[j + 3] = acaso(); d[j] = k[0]; d[j + 1] = k[1]; d[j + 2] = k[2]; d[j + 3] = op; donos[i] = ny > .7 ? null : [x - nx * .2, y - ny * .2, z - nz * .2]; },
     // A parede atrás sumiu? A marca some junto.
-    conferir(solido) { for (let q = 0; q < 6; q++) { const i = ronda = (ronda + 1) % n, d = donos[i]; if (d && !solido(d[0], d[1], d[2])) { donos[i] = null; r.at[2].array[i * 4 + 1] = 0; r.at[2].clearUpdateRanges(); r.at[2].needsUpdate = true; } } },
-    esquecer(t) { r.esquecer(t, [0, 3], null, [2, 1]); }, enviar() { r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
+    conferir(solido) { for (let q = 0; q < 6; q++) { const i = ronda = (ronda + 1) % n, d = donos[i]; if (d && !solido(d[0], d[1], d[2])) { donos[i] = null; r.at[2].array[i * 4 + 1] = 0; r.at[2].addUpdateRange(i * 4, 4); r.at[2].needsUpdate = true; } } },
+    ver(v) { m.visible = v; }, esquecer(t) { r.esquecer(t, [0, 3], null, [2, 1]); }, enviar() { r.enviar(); }, descartar() { cena.remove(m); g.dispose(); mat.dispose(); },
   };
 }

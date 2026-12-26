@@ -18,7 +18,7 @@
 import { DT, limitar, sorteio, TAU } from '../sim/base.js';
 import { fato, novoId, vivos } from '../sim/mundo.js';
 import { leis, lei, distReal, mesmaCamada, podeTocar } from '../sim/leis.js';
-import { raio, solidoEm, alturaEm, posFora, noLugar, perto } from '../sim/voxel.js';
+import { raio, solidoEm, alturaEm, posFora, noLugar, lugarDe, perto } from '../sim/voxel.js';
 import { MAT } from '../sim/materiais.js';
 import * as F from '../sim/fisica.js';
 import { registrar, rumo, miraDe, moduloDe } from './comum.js';
@@ -132,7 +132,7 @@ function nascerRoxo(w, x, y, z, vx, vy, vz, k, dono) {
   w.campos.push(c); fato(w, 'roxoNasceu', { x, y, z, r: c.r, k, autor: dono }); return c;
 }
 function passoRoxo(w, c, dt) {
-  const v = Math.hypot(c.vx, c.vy, c.vz); if ((c.vida -= dt) <= 0 || c.E <= 0 || c.x < -5 || c.z < -5 || c.x > w.lado + 5 || c.z > w.lado + 5) return tirar(w, c);
+  const v = Math.hypot(c.vx, c.vy, c.vz); if ((c.vida -= dt) <= 0 || c.E <= 0 || !lugarDe(w, c) && (c.x < -5 || c.z < -5 || c.x > w.lado + 5 || c.z > w.lado + 5)) return tirar(w, c);
   if (v < 8) { tirar(w, c); F.apagarEsfera?.(w, c.x, c.y, c.z, c.r * 2, { autor: c.dono }); F.explodir(w, c.x, c.y, c.z, Math.min(3e5, c.E * 0.15), { autor: c.dono, tipo: 'roxo', stand: true }); return; }
   const n = Math.max(1, Math.ceil(v * dt / (c.r * 0.7)));
   for (let i = 0; i < n && c.E > 0; i++) {
@@ -182,6 +182,7 @@ lei('espaco', (w, e, d) => { // a casca, para quem está do lado de fora
     let t = 0; if (n > R) { const D = b * b - u2 * (n * n - R * R); if (D < 0) continue; t = (-b - Math.sqrt(D)) / u2; if (t > 1) continue; }
     const nx = (rx + d.x * t) / Math.max(n, R), ny = (ry + d.y * t) / Math.max(n, R), nz = (rz + d.z * t) / Math.max(n, R), v = e.vx * nx + e.vy * ny + e.vz * nz, E = v < 0 ? 0.5 * (e.m || 1) * v * v * (e.ritmo || 1) ** 2 : 0;
     if (E > 100) { c.casca -= (E + giroE(e)) * 10 / CASCA; fato(w, 'casca', { x: c.x + nx * c.r, y: c.y + ny * c.r, z: c.z + nz * c.r, E, nx, ny, nz, quem: e.dono ?? e.id, k: Math.max(0, c.casca) }); }
+    if (e.explode) { const J = e.explode; e.explode = 0; e.vida = 0; F.explodir(w, c.x + nx * (R + 0.1), c.y + ny * (R + 0.1), c.z + nz * (R + 0.1), J, { autor: e.dono, tipo: e.tipo, stand: e.deStand, camada: 0 }); d.x = d.y = d.z = 0; return; } // granada estoura na casca
     if (E >= PASSA && e.id) { const k = Math.sqrt(1 - PASSA / E * 0.8); e.vx *= k; e.vy *= k; e.vz *= k; e.entraEm = c.camada; d.x *= t; d.y *= t; d.z *= t; return; } // entra no fim do instante
     const fora = Math.max(0, R - Math.hypot(rx + d.x * t, ry + d.y * t, rz + d.z * t)), resto = 1 - t, s = (d.x * nx + d.y * ny + d.z * nz) * resto; d.x += nx * (fora - s); d.y += ny * (fora - s); d.z += nz * (fora - s); if (v < 0) { const q = 1 + (e.tipo === 'lutador' ? 0 : 0.2); e.vx -= nx * v * q; e.vy -= ny * v * q; e.vz -= nz * v * q; }
   }
@@ -206,10 +207,11 @@ function passoVazio(w, c, dt) {
 }
 // Quem vê a esfera de fora: quebrá-la deixa o Gojo 8 s sem técnica, mas é preciso ser forte; fraco, longe dela.
 lei('ideia', (w, l, x, r) => {
-  if (l.camada) return; for (const c of w.campos) {
+  if (l.camada) return; const ir = (gx, gz) => { if (!x.ve && l.ia && !(l.ia.esq?.ate > w.t)) l.ia.esq = { x: gx, z: gz, ate: w.t + 0.5, pulo: false }; }; // sem alvo à vista, o corpo vai direto
+  for (const c of w.campos) {
     if (c.tipo !== 'vazio') continue; const dx = c.x - l.x, dy = c.y - l.y, dz = c.z - l.z, D = Math.hypot(dx, dy, dz) || 1, falta = D - c.r; if (falta > 25) continue; const S = moduloDe(l), p = { x: l.x + dx / D * Math.max(0.5, falta), y: l.y + dy / D * Math.max(0.5, falta), z: l.z + dz / D * Math.max(0.5, falta) }, forca = S?.forca || 0;
-    if (forca >= 1500 && l.folego > 0.3 && x.vida > 0.45) { if (falta < S.alcance + 0.5) r.push({ botao: S.botoes[0].id, valor: 0.82, segura: 0.8, mira: p, firme: false, mover: { x: c.x, y: l.y, z: c.z }, motivo: 'quebrar a casca' }); else if (falta < 14) r.push({ botao: 'nada', valor: 0.6, segura: 0.3, mira: p, firme: false, mover: { x: c.x, y: l.y, z: c.z }, motivo: 'ir até a casca' }); }
-    else if (falta < 10) r.push({ botao: 'nada', valor: 0.62, segura: 0.3, mover: { x: l.x - dx / D * 12, y: l.y, z: l.z - dz / D * 12 }, motivo: 'fugir da casca' });
+    if (forca >= 1500 && l.folego > 0.3 && x.vida > 0.45) { if (falta < S.alcance + 0.5) r.push({ botao: S.botoes[0].id, valor: 0.82, segura: 0.8, mira: p, firme: false, mover: { x: c.x, y: l.y, z: c.z }, motivo: 'quebrar a casca' }); else if (falta < 14) ir(dx / D, dz / D); }
+    else if (falta < 10) ir(-dx / D, -dz / D);
   }
 });
 

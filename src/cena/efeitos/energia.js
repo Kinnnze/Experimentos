@@ -33,7 +33,7 @@ export function criarFitas(cena, n = 3000) {
   };
 }
 
-export const ESF = { rastro: 0, aura: 1, casca: 2, nucleo: 3, dominio: 4 };
+export const ESF = { rastro: 0, aura: 1, casca: 2, nucleo: 3, dominio: 4, bolha: 5 };
 export function criarEsferas(cena, n = 64) {
   const g = new T.InstancedBufferGeometry(), b0 = new T.IcosahedronGeometry(1, 5); g.setAttribute('position', b0.attributes.position); g.setAttribute('normal', b0.attributes.position); const L = [];
   const at = ['a0', 'a1', 'a2'].map(k => { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b; });
@@ -48,7 +48,12 @@ export function criarEsferas(cena, n = 64) {
         else if (t == 1) { float h = vP.y * .5 + .5, m = rv3(vec3(vP.x * 4., vP.y * 3. - uT * 4., vP.z * 4.) + vD.y * 9.); a *= pow(f, 1.4) * smoothstep(1.05, .2, h * .75 + m * .5) * 1.5; c = mix(c, c * 1.6 + .12, smoothstep(.45, .8, m)); }
         else if (t == 2) a *= pow(f, 3.);
         else if (t == 4) { // o Vazio visto de fora: uma esfera preta que não devolve luz
-          float bo = pow(f, 5.); c = vec3(.002, .002, .006) + vec3(.30, .55, 1.) * bo * (.5 + .8 * rv3(vP * 5. + vec3(0., uT * .6, 0.))); soma = 0.; }
+          vec3 co = vP * 2.4 + vec3(uT * .10, -uT * .34, uT * .07); float es = rv3(co + rv3(co * 1.7) * 1.3), bo = pow(f, 4.); vec3 r = normalize(reflect(-v, n) + (es - .5) * .55); // a galáxia de dentro escorre pela casca como óleo
+          c = infinitoV(r, uT * .6) * 1.1 + mix(vec3(.05, .24, .95), vec3(.80, .14, 1.0), rv3(co * 1.3 + 5.)) * pow(smoothstep(.38, .74, es), 2.) * 1.1; c = c * (1. - bo * .6) + vec3(.35, .62, 1.3) * bo * (.45 + .8 * es);
+          float dn = vD.y, t1 = abs(rv3(vP * 3.1 + 7.) - .5), t2 = abs(rv3(vP * 6.7 + 2.) - .5) * 1.5, z = smoothstep(1.08 - dn * 1.15, 1.22 - dn * 1.15, rv3(vP * 1.7 + 3.) * .8 + .2), ra = smoothstep(.020, .005, min(t1, t2)) * z * step(.01, dn); // rachaduras tomam a casca conforme ela perde força
+          c = mix(c, vec3(1.1, 1.6, 2.4), ra) + vec3(.15, .35, .9) * smoothstep(.09, .0, min(t1, t2)) * z * .6; soma = 0.; }
+        else if (t == 5) { // bolha: película fina, a cor muda com o ângulo
+          vec3 ir = .5 + .5 * cos(6.283 * (f * 1.6 + rv3(vP * 1.8 + uT * .4) * .7 + vec3(0., .33, .67))); vec3 h = normalize(v + normalize(uSolDir)); float br = pow(max(0., dot(n, h)), 90.) + pow(max(0., dot(n, normalize(v + vec3(-.5, .6, .2)))), 60.) * .6; c = mix(ir, vC.rgb, .35); a *= .10 + .75 * pow(f, 2.2) + br; c += br * 2.; soma = .75; }
         else { a *= smoothstep(1., .75, f); c = mix(vec3(1.), c, smoothstep(.0, .55, f)); soma = .3; }
         if (a < .004) discard; c = leis(c, vMundo, vD.w); gl_FragColor = vec4(c * a, a * (1. - soma));
         #include <colorspace_fragment>
@@ -66,7 +71,7 @@ export function criarEsferas(cena, n = 64) {
 }
 
 // Placas: um quadrado por coisa, virado para a câmera ou deitado numa superfície, com o desenho todo no shader.
-export const PL = { halo: 0, azul: 1, vermelho: 2, roxo: 3, aurea: 4, buraco: 5, unha: 6, anel: 7, clarao: 8 };
+export const PL = { halo: 0, azul: 1, vermelho: 2, roxo: 3, aurea: 4, buraco: 5, unha: 6, anel: 7, clarao: 8, caveira: 9, poca: 10, moldura: 11, relogio: 12 };
 export function criarPlacas(cena, n = 72) {
   const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const L = [];
   const at = ['a0', 'a1', 'a2', 'a3'].map(k => { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b; });
@@ -102,6 +107,18 @@ export function criarPlacas(cena, n = 72) {
         else if (t == 6) { // unha girando: disco fino, com o borrão da ponta
           float b = pow(.5 + .5 * cos(A * 1. - q), 6.) + pow(.5 + .5 * cos(A * 1. - q + 3.14), 6.) * .4, an = smoothstep(.10, .03, abs(r - .82)); a = max(an, smoothstep(.85, .8, r) * (.25 + .75 * b)); c = mix(c, vec3(1.3), max(an * .7, b * .6)); a *= vC.a; soma = .5; }
         else if (t == 7) { float w = .02 + .05 * q; a = smoothstep(w, w * .3, abs(r - .92 + w)) * vC.a * (.55 + .45 * rv2(vec2(A * 3. + s * 9., uT * 2.))); soma = 1.; }
+        else if (t == 9) { // a caveira de gato da Killer Queen
+          vec2 k = vec2(abs(p.x), p.y + .06); float he = length(k * vec2(1., 1.12)) - .50, or = max(max(dot(k - vec2(.40, .34), normalize(vec2(1., .28))), dot(k - vec2(.40, .34), normalize(vec2(-1., .42))) - .10), k.y - .74 + k.x * .2); or = max(or, -k.y + .1); float ca = max(abs(k.x) - .24, abs(k.y + .50) - .16), f = min(min(he, or), ca);
+          float ol = length((k - vec2(.20, .02)) * vec2(1., 1.15)) - .145, na = max(abs(k.x) * 1.4 + k.y + .24, -k.y - .34), de = max(abs(fract(k.x * 8. + .5) - .5) / 8. - .014, abs(k.y + .54) - .09); float dentro = max(f, -min(min(ol, na), de)); a = smoothstep(.09, .06, f); c = mix(vec3(.10, .01, .07), c, smoothstep(.015, -.01, dentro)); soma = .1; }
+        else if (t == 10) { // poça: borda viva, bolhas que sobem e estouram
+          float bo = .80 + .16 * rv2(vec2(cos(A), sin(A)) * 2.2 + s * 9. + tm * .25) - .05; if (r > bo) discard; vec2 g = p * 6. + s * 7., i = floor(g), f = fract(g) - .5; float h = h21(i), b = fract(tm * (.6 + h) + h * 7.), R = b * .42, an = smoothstep(.09, .02, abs(length(f - (h - .5) * .3) - R)) * step(.45, h) * (1. - b);
+          c = mix(c * .55, c, smoothstep(.2, .8, rv2(p * 5. + tm * .5))); c = mix(c, vec3(.95, 1., .8), max(an, smoothstep(bo - .10, bo - .02, r) * .8)); a = .92; soma = 0.; }
+        else if (t == 11) { // imagem do Epitaph: moldura rosa, riscos, e o tempo que falta correndo na borda
+          vec2 k = abs(p); float m = max(k.x, k.y * 1.25); if (m > .98) discard; float mo = smoothstep(.70, .73, m), li = .75 + .25 * sin(p.y * 90. - uT * 6.), an = fract(atan(p.x, p.y) / 6.28318 + 1.); vec3 ro = vec3(1., .42, .62);
+          c = mix(vec3(.10, .0, .02) + vec3(.35, .02, .06) * rv2(p * 3. + vec2(uT * .7, 0.)) * li, mix(vec3(.22, .01, .06), ro, step(an, q)), mo); c = mix(c, vec3(.05, .0, .02), smoothstep(.015, .0, min(abs(m - .71), abs(m - .95)))); a = mix(.5 * li, 1., mo) * smoothstep(.98, .96, m); soma = 0.; }
+        else if (t == 12) { // mostrador de relógio: q = ângulo do ponteiro dos segundos
+          float d = abs(r - .90), an = A / 6.28318, tq = abs(fract(an * 60. + .5) - .5) / 60. * 6.283 * r, tg = abs(fract(an * 12. + .5) - .5) / 12. * 6.283 * r; float x = max(smoothstep(.05, .02, d), max(smoothstep(.012, .004, tq) * step(.80, r) * step(r, .86), smoothstep(.026, .012, tg) * step(.68, r) * step(r, .86)));
+          vec2 u = vec2(sin(q), cos(q)); float al = dot(p, u), la = abs(dot(p, vec2(u.y, -u.x))); x = max(x, smoothstep(.034, .016, la * (1. + max(0., al))) * step(-.18, al) * step(al, .78)); x = max(x, smoothstep(.07, .05, r)); a = x + .16 * smoothstep(1., .2, r); c = mix(c * .5, c * 1.25, x); soma = .55; }
         else { float k = pow(.5 + .5 * cos(A * 4. + s * 6.), 40.) * .8 + pow(.5 + .5 * cos(A * 6. - s * 9.), 60.) * .5; a = min(1., pow(1. - r, 3.) * 2.2 + k * pow(1. - r, 1.5)); c = mix(c, vec3(2.), smoothstep(.5, .1, r)); }
         a = min(a, 1.) * (t >= 4 && t <= 7 ? 1. : vC.a); if (a < .004) discard; c = leis(c, vMundo, vD.w); gl_FragColor = vec4(c * a, a * (1. - soma));
         #include <colorspace_fragment>

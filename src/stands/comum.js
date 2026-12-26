@@ -95,6 +95,11 @@ export function arrancar(w, l, mira = miraDe(l)) {
   const culpa = g?.autor ?? l.feridas?.[0]?.autor; delete l.giroInf; l.feridas = []; if (l.giro3) l.giro3.x = l.giro3.y = l.giro3.z = 0;
   F.ferir(w, l, { dano: ARRANCAR, autor: culpa, tipo: 'arrancar', proprio: true }); fato(w, 'arrancou', { x: l.x, y: l.y, z: l.z, quem: l.id, corpo: c?.id }); return c;
 }
+// Bots: vale perder 25 quando o que está no corpo vai custar mais. Quem é novato demora a perceber.
+lei('ideia', (w, l, x, r) => {
+  if (!podeArrancar(l) || x.leitura < 0.3) return; const g = l.giroInf, fim = (l.feridas || []).reduce((n, f) => n + Math.max(0, (f.E - 200) / 100), 0), junto = g ? 40 : fim; if (junto < ARRANCAR + 3 && !(fim >= l.vida && l.vida > ARRANCAR + 3)) return;
+  r.push({ botao: 'arrancar', valor: 0.97, segura: 0.1, firme: false, mira: x.alvo?.visto ? x.alvo : undefined, motivo: 'perder a parte, salvar o resto' });
+});
 lei('comando', (w, l, cmd) => { if (cmd.b.arrancar && !l.antes.arrancar && l.ritmo > 0) arrancar(w, l); });
 lei('passo', (w, dt) => {
   for (const l of w.lutadores) {

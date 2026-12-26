@@ -24,8 +24,8 @@ export function criarLuz(THREE, cena, renderer) {
     sol, amb, ceu, inicio: .30, // fração do dia em que a partida começa (0,25 = nascer, 0,5 = meio-dia)
     // foco: ponto que a sombra acompanha. tu: segundos do universo. dt: real.
     atualizar({ foco, tu = 0, dt = 1 / 60, apagado = 0 }) {
-      if (tAnt !== null) { const v = Math.abs(tu - tAnt) / DIA / Math.max(dt, 1e-3); taxa += (Math.min(v, 9) - taxa) * Math.min(1, dt * 5); } tAnt = tu; U.uTu.value = tu;
-      const faixa = lisa(.12, .5, taxa), h = ((tu / DIA + luz.inicio) % 1 + 1) % 1, a = (h - .25) * 6.28318, alt = Math.sin(a), incl = .42; U.uFaixa.value = faixa;
+      if (tAnt !== null) { const v = Math.abs(tu - tAnt) / DIA / Math.max(dt, 1e-3); taxa += (Math.min(v, 9) - taxa) * Math.min(1, dt * 5); } U.uTu.value = tAnt === null ? tu % 1e5 : U.uTu.value + Math.max(-9, Math.min(9, tu - tAnt)); tAnt = tu; // nuvens: o número do céu pode ficar enorme, o do desenho não
+      const faixa = lisa(.05, .35, taxa), h = ((tu / DIA + luz.inicio) % 1 + 1) % 1, a = (h - .25) * 6.28318, alt = Math.sin(a), incl = .42; U.uFaixa.value = faixa;
       const D = U.uSolDir.value.set(Math.cos(a), alt * Math.cos(incl), alt * Math.sin(incl)).normalize(); U.uEixo.value.set(0, -Math.sin(incl), Math.cos(incl)); mat.uniforms.uLua.value.copy(D).negate();
       const noite = lisa(.06, -.16, alt) * (1 - faixa) + faixa * .25, tarde = lisa(.42, .05, alt) * lisa(-.2, .02, alt) * (1 - faixa); U.uNoite.value = noite;
       U.uZenite.value.copy(DIAZ).lerp(TARDZ, tarde * .8).lerp(NOIZ, noite); U.uHorizonte.value.copy(DIAH).lerp(TARDH, tarde).lerp(NOIH, noite); U.uSolCor.value.copy(SOL).lerp(SOLT, tarde).multiplyScalar(1 - noite * .8);
