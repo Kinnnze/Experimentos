@@ -21,7 +21,9 @@ import { criarTela } from './tela/index.js';
 lei('passo', (w, dt) => { if (w.cidade) passarTransito(w, dt); }, -80);
 
 const palco = document.getElementById('palco');
-const R = new T.WebGLRenderer({ canvas: palco, antialias: false, powerPreference: 'high-performance', stencil: false });
+// Alguns aparelhos recusam o pedido de alto desempenho: tenta o comum antes de desistir.
+const ligar = () => { let e; for (const op of [{ powerPreference: 'high-performance' }, {}, { precision: 'mediump' }]) try { return new T.WebGLRenderer({ canvas: palco, antialias: false, stencil: false, ...op }); } catch (x) { e = x; } throw e; };
+const R = ligar();
 R.outputColorSpace = T.SRGBColorSpace; R.debug.checkShaderErrors = false; // perguntar por erro obriga a página a esperar a placa, um desenho por vez
 const cam = new T.PerspectiveCamera(62, 1, 0.08, 900), cena = new T.Scene();
 const luz = criarLuz(T, cena, R), ef = criarEfeitos(T, cena, R);
@@ -87,8 +89,8 @@ function medirQuadro(ms) {
     else if (media < 17.4 && folga > 1800 && escala >= 1 && qual < 1 && !tentou) { tentou = true; folga = 0; tela.ajustes.guardar({ autoQ: [1, .85] }); } } // sobrando muito, a próxima partida começa um degrau acima
 }
 
-let est = null; // o boneco de verdade na capa e na tela de criação
-const retrato = (cv, visual, t, dt, op) => { try { return (est ||= estudioAoVivo())(cv, visual, t, dt, op); } catch (e) { console.warn(e); return false; } };
+let est = null, menuEm = Infinity; // o boneco de verdade na capa e na tela de criação
+const retrato = (cv, visual, t, dt, op) => { if (est === false || performance.now() < menuEm) return false; try { return (est ||= estudioAoVivo())(cv, visual, t, dt, op); } catch (e) { console.warn(e); est = false; return false; } }; // falhou uma vez, fica o desenho em 2D
 const tela = criarTela({ retrato, aoComecar: comecar, aoReiniciar: comecar, aoSair: desmontar, aoAjustar: ajustar });
 if (tela.ajustes.v.qualidade === 'auto') { const g = tela.ajustes.v.autoQ; if (g?.length === 2 && [0, 1, 2].includes(g[0]) && g[1] >= .5 && g[1] <= 1) [qual, escala] = g; else if (movel) { qual = 1; escala = .85; } } ajustar(); addEventListener('resize', () => tamanho());
 
@@ -118,5 +120,6 @@ function quadro(agora) {
 }
 requestAnimationFrame(quadro);
 // As letras vêm depois do menu: enquanto não chegam, vale a do aparelho.
-requestAnimationFrame(() => setTimeout(() => { window.__abriu?.(); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800&display=swap'; document.head.append(l); }, 0));
+let aberta = false; const abertura = () => { if (aberta) return; aberta = true; window.__abriu?.(); menuEm = performance.now() + 500; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800&display=swap'; document.head.append(l); };
+requestAnimationFrame(() => setTimeout(abertura, 0)); setTimeout(abertura, 1200);
 Object.defineProperty(window, '__jogo', { value: { get w() { return w; }, get eu() { return porId(w, euId); }, adiantar(n, cada) { const fs = []; for (let i = 0; i < n && w; i++) { const e = porId(w, euId); cada?.(e, i); const r = avancarPara(w, e, 1e9); fs.push(...r.fatos); } extra = fs; }, get media() { return media; }, get qual() { return [qual, escala]; }, tela, R, U, ef, cam, cena, C, F: { fotografar, restaurar, ferir }, alt: alturaEm, lut: criarLutador, retrato } });
