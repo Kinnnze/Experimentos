@@ -12,7 +12,7 @@ import * as F from '../sim/fisica.js';
 import { registrar, lei, chamar, estocada, rajada, rumo, lutador, mirado, ameaca, pronto } from './comum.js';
 import { destinar } from './kingcrimson.js';
 
-const ID = 'killerqueen', OBJETO = 240000, AR = 170000, TANQUE = 200000, PRAZO = 25, VOLTAS = 2, DESCANSO = 45; // na obra volta cerca de 1 h; aqui, só até a hora em que a bomba foi plantada, para ninguém perder a partida
+const ID = 'killerqueen', OBJETO = 240000, AR = 170000, TANQUE = 200000, PRAZO = 25, VOLTAS = 2, DESCANSO = 45, CHANCE = 10; // na obra volta cerca de 1 h; aqui, só até a hora em que a bomba foi plantada, para ninguém perder a partida
 const ondeMarca = (w, m) => { if (!m) return null; if (m.tipo === 'lutador') { const a = lutador(w, m.id); return a && !a.morto ? a : null; } if (m.tipo === 'corpo') return w.corpos.find(c => c.id === m.id) || null; if (m.tipo === 'item') return w.itens.find(i => i.id === m.id) || null; if (m.tipo === 'bloco') { const e = w.est.get(m.est); return e && e.mat[m.i] ? m : null; } return m; };
 lei('sabe', (w, l, assunto, alvo) => assunto === 'marca' ? !!l.stand && l.stand.id === ID && (!alvo || l.stand.d.marca?.id === alvo.id) : undefined);
 
@@ -74,7 +74,7 @@ function plantar(w, l) {
 function desfazer(w, l) { if (l.stand?.d) { l.stand.d.poeira = null; l.stand.rec.poeira = DESCANSO; } if (w.ancoras) delete w.ancoras[l.id]; if (w.tempo.destino) w.tempo.destino = w.tempo.destino.filter(f => !(f.tipo === 'explode' && f.por === l.id)); }
 function morder(w, l, a) { // a miniatura entra no olho de quem descobriu; o que foi explodido vira destino
   const A = w.ancoras?.[l.id], host = l.stand.d.poeira?.host; if (!A || a.morto) return; vaporizar(w, a, l.id, 'poeira'); F.explodir(w, a.x, a.y + 0.2, a.z, 40000, { autor: l.id, tipo: 'poeira' }); if (!a.morto) return;
-  A.fatos.push({ quem: a.id, por: l.id, t: w.t, x: a.x, y: a.y, z: a.z, tipo: 'explode', visto: 'poeira' + l.id }); if (++A.voltas > VOLTAS || w.simulando) { if (!w.simulando) desfazer(w, l); else w.fimDoSonho = true; return; }
+  A.fatos.push({ quem: a.id, por: l.id, t: Math.max(w.t, A.foto.t + CHANCE), x: a.x, y: a.y, z: a.z, tipo: 'explode', visto: 'poeira' + l.id }); if (++A.voltas > VOLTAS || w.simulando) { if (!w.simulando) desfazer(w, l); else w.fimDoSonho = true; return; }
   const s = w.t - A.foto.t, id = l.id, aid = a.id, B = A; pedirVolta(w, { foto: A.foto, lembra: o => o.id === host, depois: q => { q.ancoras[id] = B; for (const f of B.fatos) destinar(q, f); const e = lutador(q, id); if (e?.stand) { e.stand.d.poeira.voltas = B.voltas; e.stand.d.poeira.fatos = B.fatos.map(f => ({ quem: f.quem, t: f.t })); e.stand.rec.poeira = 3; } fato(q, 'poeira', { x: e?.x ?? 0, y: e?.y ?? 0, z: e?.z ?? 0, quem: id, host, alvo: aid, s }); } });
 }
 lei('dano', (w, l, d) => { // protege a hospedeira de tudo, até de quem a escolheu
@@ -112,7 +112,7 @@ registrar({
     const d = l.stand.d; if (d.poeira) { if (!w.ancoras?.[l.id] && !w.simulando) d.poeira = null; if (l.s) l.s.chamado = 0; return; }
     if (d.marca && !ondeMarca(w, d.marca)) d.marca = null; if (d.sheer && !w.corpos.some(c => c.id === d.sheer)) { d.sheer = null; l.stand.rec.sheer = Math.max(l.stand.rec.sheer || 0, 14); }
     if (d.gesto > 0) { if (l.tonto > 0) d.gesto = 0; else if ((d.gesto -= h) <= 0) { d.gesto = 0; detonar(w, l); if (l.morto) return; } } // sem o gesto, não há detonação
-    if (l.cmd.b.guarda && l.folego > 0.03) { l.folego -= h * 0.14; chamar(l, 'proteger', l.cmd.mira || null, 0.25); return; } const k = d.sheer ? 0.6 : 1; rajada(w, l, h, { E: 1150 * (d.sheer ? 0.85 : 1), cadencia: 9 * k }); // sem a mão esquerda, meia rajada
+    if (l.cmd.b.guarda && l.folego > 0.03) { l.folego -= h * 0.14; chamar(l, 'proteger', l.cmd.mira || null, 0.25); return; } const k = d.sheer ? 0.6 : 1; rajada(w, l, h, { E: (l.stand.nivel ? 1450 : 1150) * (d.sheer ? 0.85 : 1), cadencia: 9 * k }); // sem a mão esquerda, meia rajada
   },
   acabar(w, l) { const d = l.stand.d, c = d.sheer && w.corpos.find(q => q.id === d.sheer); if (c) F.tirarCorpo(w, c); if (!w.simulando) desfazer(w, l); },
   situacao(w, l) { const d = l.stand.d, m = ondeMarca(w, d.marca), A = d.poeira && w.t - d.poeira.desde; return [{ botao: 'bomba', ligado: !!m, texto: m ? 'detonar' : '' }, { botao: 'sheer', ligado: !!d.sheer, texto: d.sheer ? 'recolher' : '' }, { botao: 'poeira', ligado: !!d.poeira, progresso: d.poeira ? 1 - A / PRAZO : undefined, texto: d.poeira ? 'recolher' : '' }]; },
@@ -124,7 +124,7 @@ registrar({
         const eu = d.marca.tipo === 'lutador' ? dist(m, l) : dist(m, l), alcance = d.marca.tipo === 'lutador' ? 9 : 1.35; let v = 0; if (d.marca.tipo === 'lutador') v = eu > 1.7 || l.vida > 55 ? 0.99 : 0.7; else for (const o of ctx.perto || (a ? [a] : [])) if (dist(o, m) < alcance + 0.4 && eu > 2.8) v = Math.max(v, 0.97); else if (dist(o, m) < alcance + 1 && eu > 3 && o.vida < 35) v = Math.max(v, 0.85); if (v) r.push({ botao: 'bomba', valor: v, motivo: 'polegar' }); else if (w.t - (d.marca.em || 0) > 14 && eu > 4) r.push({ botao: 'bomba', valor: 0.55, motivo: 'liberar a marca' });
       }
       if (p && p.chegaEm < 0.45 && l.folego > 0.15) r.push({ botao: 'guarda', valor: limitar(0.55 + p.E / 7000, 0, 0.9), segura: p.chegaEm + 0.25, mira: p.origem, motivo: 'defender' });
-      if (l.stand.nivel && a && D < 3.2 && ctx.vis && pronto(l, 'poeira') && (l.vida < 45 || (ctx.perto?.length || 0) > 1)) r.push({ botao: 'poeira', valor: 0.93, mira: a, motivo: 'morder o pó', mover: 'longe' });
+      if (l.stand.nivel && a && D < 3.2 && ctx.vis && pronto(l, 'poeira') && (ctx.perto?.length || 0) > 1 && (l.vida < 60 || ctx.perto.length > 2)) r.push({ botao: 'poeira', valor: 0.93, mira: a, motivo: 'morder o pó', mover: 'longe' });
       if (!a) { if (!d.marca) { const i = w.itens.find(i => i.tipo !== 'cura' && dist(i, l) < 2.6); if (i) r.push({ botao: 'bomba', valor: 0.3, mira: i, motivo: 'armadilha' }); } return r; }
       if (!d.sheer && pronto(l, 'sheer') && D < 32 && D > 3.5) r.push({ botao: 'sheer', valor: 0.8 - (l.vida < 30 ? -0.1 : 0), mira: a, motivo: 'pressionar de longe' }); if (!ctx.vis) return r;
       if (!d.marca) {

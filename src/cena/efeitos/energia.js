@@ -33,7 +33,7 @@ export function criarFitas(cena, n = 3000) {
   };
 }
 
-export const ESF = { rastro: 0, aura: 1, casca: 2, nucleo: 3, dominio: 4, bolha: 5 };
+export const ESF = { rastro: 0, aura: 1, casca: 2, nucleo: 3, dominio: 4, bolha: 5, vao: 6 };
 export function criarEsferas(cena, n = 64) {
   const g = new T.InstancedBufferGeometry(), b0 = new T.IcosahedronGeometry(1, 5); g.setAttribute('position', b0.attributes.position); g.setAttribute('normal', b0.attributes.position); const L = [];
   const at = ['a0', 'a1', 'a2'].map(k => { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b; });
@@ -42,7 +42,10 @@ export function criarEsferas(cena, n = 64) {
       void main() { vec3 p = position; int t = int(a2.x + .5); if (t == 1) { float h = max(0., p.y + .35), l = rv3(vec3(p.x * 3.2, p.y * 2. - uT * 3.2, p.z * 3.2) + a2.y * 9.); p *= 1. + h * h * l * .75; p.y += h * l * l * .9; } vP = position; vN = normal; vMundo = a0.xyz + p * a0.w; vC = a1; vD = a2; gl_Position = projectionMatrix * viewMatrix * vec4(vMundo, 1.); }`,
     fragmentShader: `varying vec3 vN, vMundo, vP; varying vec4 vC, vD; ${UNI}${LEIS}
       void main() { int t = int(vD.x + .5); vec3 v = normalize(cameraPosition - vMundo), n = normalize(vN), c = vC.rgb; float f = 1. - abs(dot(n, v)), a = vC.a, soma = 1.;
-        if (t == 0) { // vulto translúcido de onde alguém vai estar, com o olhar virado para onde vai
+        if (t == 6) { // Love Train: camadas de luz em pé, com vãos pretos entre elas nas beiradas
+          float A = atan(n.z, n.x) / 6.28318, y = vP.y; a = 0.; c = vec3(0.); for (int i = 0; i < 2; i++) { float fi = float(i), k = 22. + 13. * fi, g = A * k + uTp * (.35 - .8 * fi), id = floor(g), h = h21(vec2(mod(id, k), fi + 3.)), d = abs(fract(g) - .5) * 2.; float l = smoothstep(.28 + .75 * h * h, .0, d) * step(.3, h) * smoothstep(-1., -.5, y) * smoothstep(1., .1 + .6 * h, y); c += mix(vC.rgb, h > .8 ? vec3(1., .55, .78) : vec3(1.), .35) * l; a += l; }
+          a = min(1., a) * (.16 + .75 * f * f) + pow(f, 5.) * .5; c = mix(vC.rgb, c, .6) * 1.25; a *= vC.a; soma = .85; }
+        else if (t == 0) { // vulto translúcido de onde alguém vai estar, com o olhar virado para onde vai
           float ol = 0.; vec3 fr = vec3(sin(vD.z), 0., cos(vD.z)), ld = vec3(fr.z, 0., -fr.x); vec3 q = vec3(dot(n, ld), n.y, dot(n, fr)); if (q.z > 0.) { vec2 e = vec2(abs(q.x) - .32, q.y - .12) / vec2(.11, .19); ol = smoothstep(1.05, .85, length(e)); }
           float faixas = .75 + .25 * sin(vMundo.y * 60. - uT * 5.); a *= (.35 + 1.1 * pow(f, 1.8)) * faixas + ol; c = mix(c, vec3(1., .85, .7), ol); soma = .85; }
         else if (t == 1) { float h = vP.y * .5 + .5, m = rv3(vec3(vP.x * 4., vP.y * 3. - uT * 4., vP.z * 4.) + vD.y * 9.); a *= pow(f, 1.4) * smoothstep(1.05, .2, h * .75 + m * .5) * 1.5; c = mix(c, c * 1.6 + .12, smoothstep(.45, .8, m)); }
@@ -71,7 +74,7 @@ export function criarEsferas(cena, n = 64) {
 }
 
 // Placas: um quadrado por coisa, virado para a câmera ou deitado numa superfície, com o desenho todo no shader.
-export const PL = { halo: 0, azul: 1, vermelho: 2, roxo: 3, aurea: 4, buraco: 5, unha: 6, anel: 7, clarao: 8, caveira: 9, poca: 10, moldura: 11, relogio: 12 };
+export const PL = { halo: 0, azul: 1, vermelho: 2, roxo: 3, aurea: 4, buraco: 5, unha: 6, anel: 7, clarao: 8, caveira: 9, poca: 10, moldura: 11, relogio: 12, azar: 13 };
 export function criarPlacas(cena, n = 72) {
   const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const L = [];
   const at = ['a0', 'a1', 'a2', 'a3'].map(k => { const b = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b; });
@@ -119,6 +122,9 @@ export function criarPlacas(cena, n = 72) {
         else if (t == 12) { // mostrador de relógio: q = ângulo do ponteiro dos segundos
           float d = abs(r - .90), an = A / 6.28318, tq = abs(fract(an * 60. + .5) - .5) / 60. * 6.283 * r, tg = abs(fract(an * 12. + .5) - .5) / 12. * 6.283 * r; float x = max(smoothstep(.05, .02, d), max(smoothstep(.012, .004, tq) * step(.80, r) * step(r, .86), smoothstep(.026, .012, tg) * step(.68, r) * step(r, .86)));
           vec2 u = vec2(sin(q), cos(q)); float al = dot(p, u), la = abs(dot(p, vec2(u.y, -u.x))); x = max(x, smoothstep(.034, .016, la * (1. + max(0., al))) * step(-.18, al) * step(al, .78)); x = max(x, smoothstep(.07, .05, r)); a = x + .16 * smoothstep(1., .2, r); c = mix(c * .5, c * 1.25, x); soma = .55; }
+        else if (t == 13) { // azar juntando: três espinhos que se enchem, um por ponto
+          float an = fract(A / 6.28318 + .75 + 1.) * 3., i = 2. - floor(an), f = abs(fract(an) - .5) * 2., R = mix(.93, .60, pow(f, .7)), cheio = clamp(q * 3. - i, 0., 1.), d = r - R; float corpo = smoothstep(.03, .0, d) * smoothstep(.30, .33, r), nivel = step((r - .33) / .6, cheio);
+          c = mix(vec3(.05, .025, .01), c, nivel * step(d, -.07) * step(.38, r)); a = corpo; float mi = smoothstep(.24, .21, r); c = mix(c, vC.rgb * (.35 + .65 * q), mi * step(r, .17)); c = mix(c, vec3(.05, .025, .01), mi * step(.17, r)); a = max(a, mi); soma = 0.; }
         else { float k = pow(.5 + .5 * cos(A * 4. + s * 6.), 40.) * .8 + pow(.5 + .5 * cos(A * 6. - s * 9.), 60.) * .5; a = min(1., pow(1. - r, 3.) * 2.2 + k * pow(1. - r, 1.5)); c = mix(c, vec3(2.), smoothstep(.5, .1, r)); }
         a = min(a, 1.) * (t >= 4 && t <= 7 ? 1. : vC.a); if (a < .004) discard; c = leis(c, vMundo, vD.w); gl_FragColor = vec4(c * a, a * (1. - soma));
         #include <colorspace_fragment>

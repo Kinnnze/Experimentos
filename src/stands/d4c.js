@@ -124,7 +124,7 @@ lei('passo', (w, dt) => {
   for (const c of w.corpos.slice()) if (c.origem !== undefined && c.trazido !== undefined && !c.fim) { if (w.t - c.trazido > 0.8 && !c.parado && espremido(w, c)) { devolver(w, c); continue; } par(w, c, dt); }
   for (const c of w.campos.slice()) if (c.tipo === 'lovetrain') {
     const l = achar(w, c.dono); if (!l || l.morto || l.stand?.id !== 'd4c' || (c.vida -= dt) <= 0) { w.campos = w.campos.filter(q => q !== c); fato(w, 'loveTrain', { x: c.x, y: c.y, z: c.z, quem: c.dono, ligado: false }); continue; }
-    c.dentro = Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) < c.R && !l.camada; c.px = l.x; c.py = l.y; c.pz = l.z; if (c.dentro) for (const e of w.eventos) if (e.t === 'dano' && e.autor === l.id && e.tipo === 'cutilada') { const a = achar(w, e.alvo); if (a && !a.morto && (c.feriu[a.id] || -9) < w.t - 0.8) { c.feriu[a.id] = w.t; ferirAndando(w, a, { s: 0.45, v: 0.15, E: 2800, autor: l.id, tipo: 'feridaLuz' }); } } // a ferida anda até um ponto vital
+    c.dentro = Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) < c.R && !l.camada; c.px = l.x; c.py = l.y; c.pz = l.z; if (c.dentro) for (const e of w.eventos) if (e.t === 'dano' && e.autor === l.id && e.tipo === 'cutilada') { const a = achar(w, e.alvo); if (a && !a.morto && (c.feriu[a.id] || -9) < w.t - 0.8) { c.feriu[a.id] = w.t; ferirAndando(w, a, { s: 0.45, v: 0.15, E: 2000, autor: l.id, tipo: 'feridaLuz' }); } } // a ferida anda até um ponto vital
   }
 });
 
@@ -134,9 +134,9 @@ registrar({
     { id: 'rajada', nome: 'Cutiladas', icone: 'soco', modo: 'segurar' },
     { id: 'revolver', nome: 'Revólver', icone: 'revolver', modo: 'mira', recarga: 0.38 },
     { id: 'bandeira', nome: 'Bandeira', icone: 'bandeira', modo: 'toque', folego: 0.05, tonto: true },
-    { id: 'outroeu', nome: 'Outro eu', icone: 'copia', modo: 'toque', recarga: 16, folego: 0.35, preparo: 0.5 },
+    { id: 'outroeu', nome: 'Outro eu', icone: 'copia', modo: 'toque', recarga: 24, folego: 0.35, preparo: 0.5 },
     { id: 'vizinho', nome: 'Vizinho', icone: 'espelho', modo: 'mira', recarga: 18, folego: 0.45, preparo: 0.35 },
-    { id: 'lovetrain', nome: 'Love Train', icone: 'luz', modo: 'toque', recarga: 45, folego: 0.4, nivel: 1, preparo: 0.6 },
+    { id: 'lovetrain', nome: 'Love Train', icone: 'luz', modo: 'toque', recarga: 60, folego: 0.4, nivel: 1, preparo: 0.6 },
   ],
   iniciar(w, l) { l.stand.d = { fora: null, dobra: null, balas: 6, carregando: 0, achatar: null, desvio: {}, passou: -1 }; l.entreMundos = true; },
   impedido(w, l, b) { const d = l.stand.d; if (d.fora) return b !== 'bandeira'; if (b === 'bandeira') return !!d.dobra || !!l.camada; if (b === 'revolver') return d.balas <= 0; if (b === 'outroeu') return w.lutadores.filter(o => !o.morto && o.copia?.papel === 'outroEu' && o.copia.dono === l.id).length >= 2; return false; },
@@ -144,19 +144,19 @@ registrar({
     const d = l.stand.d, q = rumo(l, l, mira);
     if (b === 'bandeira') { if (d.fora) { if (d.fora.t < FORA_MAX - 0.2 && apoiado(w, l)) voltarDoMundo(w, l); return false; } const n = espremido(w, l); if (n) { atravessar(w, l, n); return; } return estender(w, l) ? undefined : false; }
     if (b === 'revolver') { d.balas--; if (!d.balas) d.carregando = 3; atirarRevolver(w, l, q); const c = noVao(w, l); if (c) c.exposto = { x: l.x + q.x * 0.7, y: l.y + q.y * 0.7, z: l.z + q.z * 0.7, ate: w.t + 0.25 }; return; }
-    if (b === 'outroeu') { const x = Math.sin(l.olhar), z = Math.cos(l.olhar); trazerPessoa(w, l, l, 'outroEu', l.x - x * 1.6 + z, l.z - z * 1.6 - x, 40); return; }
+    if (b === 'outroeu') { const x = Math.sin(l.olhar), z = Math.cos(l.olhar); trazerPessoa(w, l, l, 'outroEu', l.x - x * 1.6 + z, l.z - z * 1.6 - x, 25); return; }
     if (b === 'vizinho') {
       let a = null, m = 3; for (const o of vivos(w)) { if (o === l || o.copia || !mesmaCamada(o, l)) continue; const n = Math.hypot(o.x - l.x, o.y - l.y, o.z - l.z), k = Math.hypot(o.x - l.x - q.x * n, o.y - l.y - q.y * n, o.z - l.z - q.z * n); if (n < 15 && k < m) { m = k; a = o; } }
       if (a) { for (const o of w.lutadores.slice()) if (o.copia?.papel === 'vizinho' && o.copia.dono === l.id) devolver(w, o); const p = rumo(l, l, a), h = Math.hypot(p.x, p.z) || 1; let k = 3.4; const r = raio(w, a.x, a.y, a.z, p.x / h, 0, p.z / h, 4); if (r) k = Math.max(1.5, r.d - 0.6); trazerPessoa(w, l, a, 'vizinho', a.x + p.x / h * k, a.z + p.z / h * k, Math.max(20, a.vida)); return; }
       m = 1.6; for (const o of w.corpos) { if (o.tipo === 'bandeira' || o.fim || o.origem !== undefined || o.m < 3) continue; const n = Math.hypot(o.x - l.x, o.y - l.y, o.z - l.z), k = Math.hypot(o.x - l.x - q.x * n, o.y - l.y - q.y * n, o.z - l.z - q.z * n) - (o.rb || o.r) * 0.6; if (n < 15 && k < m) { m = k; a = o; } } return a && trazerCoisa(w, l, a) ? undefined : false;
     }
-    if (b === 'lovetrain') { w.campos.push({ id: novoId(w, 'k'), tipo: 'lovetrain', dono: l.id, quem: l.id, x: l.x, y: l.y, z: l.z, px: l.x, py: l.y, pz: l.z, R: VAO_R, r: 1.4, vida: 12, total: 12, dentro: true, exposto: null, ecos: [], feriu: {}, deStand: true }); fato(w, 'loveTrain', { x: l.x, y: l.y, z: l.z, quem: l.id, ligado: true }); }
+    if (b === 'lovetrain') { w.campos.push({ id: novoId(w, 'k'), tipo: 'lovetrain', dono: l.id, quem: l.id, x: l.x, y: l.y, z: l.z, px: l.x, py: l.y, pz: l.z, R: VAO_R, r: 1.4, vida: 7, total: 7, dentro: true, exposto: null, ecos: [], feriu: {}, deStand: true }); fato(w, 'loveTrain', { x: l.x, y: l.y, z: l.z, quem: l.id, ligado: true }); }
   },
   passo(w, l, h) {
     const d = l.stand.d; if (d.carregando > 0 && (d.carregando -= h) <= 0) { d.carregando = 0; d.balas = 6; }
     if (d.dobra) { const f = w.corpos.find(c => c.id === d.dobra.id); d.dobra.t += h; if (!f || d.dobra.t > 0.7) { d.dobra = null; if (f) F.tirarCorpo(w, f); } else { const n = espremido(w, l); if (n) atravessar(w, l, n); } } // se levarem o pano embora, não há sanduíche
     if (d.fora) { const o = d.fora; o.t -= h; const x = l.x - o.x, z = l.z - o.z, n = Math.hypot(x, z); if (n > FORA_ALCANCE) { l.x = o.x + x / n * FORA_ALCANCE; l.z = o.z + z / n * FORA_ALCANCE; } if (l.camada !== 'mundo:' + l.id) { d.fora = null; l.stand.rec.bandeira = 5; } else if (o.t <= 0 && apoiado(w, l) || o.t < FORA_MAX - 0.25 && l.cmd.b.rajada && apoiado(w, l)) voltarDoMundo(w, l); else return; }
-    const c = noVao(w, l); if (rajada(w, l, h, c ? { E: 620, cadencia: 7, custo: 0.2, tipo: 'cutilada' } : { E: 920, cadencia: 9, custo: 0.28, tipo: 'cutilada' }) && c && l.s) c.exposto = { x: l.s.x, y: l.s.y, z: l.s.z, ate: w.t + 0.25 };
+    const c = noVao(w, l); if (rajada(w, l, h, c ? { E: 520, cadencia: 7, custo: 0.2, tipo: 'cutilada' } : { E: 920, cadencia: 9, custo: 0.28, tipo: 'cutilada' }) && c && l.s) c.exposto = { x: l.s.x, y: l.s.y, z: l.s.z, ate: w.t + 0.25 };
     for (const k in d.desvio) if (w.t - d.desvio[k] > 1) delete d.desvio[k];
   },
   acabar(w, l) { const d = l.stand.d; delete l.entreMundos; if (d.fora && l.camada === 'mundo:' + l.id) delete l.camada; w.campos = w.campos.filter(c => !(c.tipo === 'lovetrain' && c.dono === l.id)); for (const o of w.lutadores.slice()) if (o.copia?.dono === l.id && !o.morto) { w.lutadores = w.lutadores.filter(q => q !== o); fato(w, 'voltou', { x: o.x, y: o.y, z: o.z, id: o.id, de: o.identidade }); } },

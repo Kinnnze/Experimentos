@@ -37,7 +37,7 @@ function atirar(w, l, mira) {
   const d = l.stand.d; if (d.balas < 1) { fato(w, 'vazio', { x: l.x, y: l.y, z: l.z, quem: l.id }); d.carrega = Math.max(d.carrega || 0, 0.01); return false; }
   d.balas--; d.carrega = 0; const s = desvio(l), o = { x: l.x, y: l.y + 0.08, z: l.z }, m = rumo(l, o, mira), a = (sorteio(w) + sorteio(w) - 1) * s, b = (sorteio(w) + sorteio(w) - 1) * s, v = 280; // Colt Single Action: 16,5 g a 280 m/s
   const x = m.x + m.z * a, y = m.y + b + 4.9 * m.d / v / v, z = m.z - m.x * a, q = Math.hypot(x, y, z);
-  F.atirar(w, l, { tipo: 'bala', x: o.x + m.x * 0.62, y: o.y + m.y * 0.62, z: o.z + m.z * 0.62, vx: x / q * v, vy: y / q * v, vz: z / q * v, r: 0.03, m: 0.0165, vida: 1.5, fura: 420, dano: 35, corta: true }); F.empurrar(w, l, -m.x * 14, 0, -m.z * 14); d.mirou = 0; return true;
+  F.atirar(w, l, { tipo: 'bala', x: o.x + m.x * 0.62, y: o.y + m.y * 0.62, z: o.z + m.z * 0.62, vx: x / q * v, vy: y / q * v, vz: z / q * v, r: 0.03, m: 0.0165, vida: 1.5, fura: 420, dano: 30, corta: true }); F.empurrar(w, l, -m.x * 14, 0, -m.z * 14); d.mirou = 0; return true;
 }
 function rolar(w, l, mira) {
   const c = l.cmd, n = Math.hypot(c.mx, c.mz); let x = c.mx / n, z = c.mz / n; if (n < 0.2) { const m = rumo(l, l, mira), s = sorteio(w) < 0.5 ? -1 : 1; x = m.z * s; z = -m.x * s; }

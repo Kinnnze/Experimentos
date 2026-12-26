@@ -38,7 +38,7 @@ test('Roxo nasce da soma de Azul e Vermelho e apaga uma vala', () => {
 });
 test('Vazio: ninguém age, menos quem toca o Gojo; depois a técnica queima', () => {
   const w = mundo(3), [g, a, b] = w.lutadores; a.x = 44; b.x = g.x + 0.95; darStand(w, g, 'gojo', 1); toque(w, g.id, 'vazio', a, 0.1); assert.ok(w.campos.some(c => c.tipo === 'vazio')); a.cmd.b.rajada = true; a.cmd.mx = -1; const x = a.x; andar(w, 1, () => { b.x = g.x + 0.95; b.vx = 0; a.cmd.b = { rajada: true }; a.cmd.mx = -1; }); assert.ok(Math.abs(a.x - x) < 1.6 && a.tonto > 1); assert.ok(!(b.inundado > 0) && b.tonto <= 0);
-  assert.equal(enxerga(w, criarLutador(w, { x: 80, y: 0.45, z: 40 }), a), false); andar(w, 2); assert.ok(g.stand.d.queimado > 0 && !w.campos.some(c => c.tipo === 'infinito'));
+  assert.equal(enxerga(w, criarLutador(w, { x: 80, y: 0.45, z: 40 }), a), false); andar(w, 4.5); assert.ok(g.stand.d.queimado > 0 && !w.campos.some(c => c.tipo === 'infinito'));
 });
 test('Vazio por dentro não acaba: corre 60 m, fecha e reaparece a menos de 9 m; voltar no tempo no meio dá igual', () => {
   const w = mundo(3), [g, a, f] = w.lutadores; parede(w, 45, 30, 2, 40, 6); a.x = 43; f.x = 52; f.z = 41; darStand(w, g, 'gojo', 1); F.criarCorpo(w, { tipo: 'pedra', x: 41.5, y: 0.35, z: 44, r: 0.3, m: 20 }); toque(w, g.id, 'vazio', a, 0.05); let c = w.campos.find(q => q.tipo === 'vazio');

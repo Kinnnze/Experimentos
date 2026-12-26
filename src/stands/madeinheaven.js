@@ -55,7 +55,7 @@ lei('forca', (w, e, a) => {
   }
 }, 10);
 function virarDoAvesso(w, l, mira) {
-  const m = rumo(l, l, mira), r = estocada(w, l, 1500, { alcance: 2.8, tipo: 'avesso', impulso: 0.6 });
+  const m = rumo(l, l, mira), r = estocada(w, l, 2300, { alcance: 2.8, tipo: 'avesso', impulso: 0.6 });
   for (const q of r?.alvos || []) { const a = lutador(w, q.id); if (a) { a.avesso = 3.2; a.avessoDe = l.id; fato(w, 'inverteu', { x: a.x, y: a.y, z: a.z, quem: l.id, alvo: a.id }); } else { const c = w.corpos.find(o => o.id === q.id); if (c) c.baixo = { x: -m.x, y: 0.4 - m.y, z: -m.z, resta: 1.2 }; } }
   // a superfície atingida passa a cair para fora: os bloquinhos saltam contra o próprio golpe
   const b = raio(w, l.x, l.y + 0.1, l.z, m.x, m.y, m.z, 3), D = b ? b.d : 2.4, x = l.x + m.x * D, y = l.y + 0.1 + m.y * D, z = l.z + m.z * D; perto(w, x, z, 1.3, e => { const L = FQ.blocosPerto(e, x - e.x, y - e.y, z - e.z, 1.25, v => (v & 15) !== 7).slice(0, 26).map(b => b[1]); if (L.length) { FQ.quebrarLista(w, e, L, { autor: l.id, vx: -m.x * 9, vy: 2 - m.y * 9, vz: -m.z * 9, cacos: 12 }); fato(w, 'avesso', { x, y, z, n: L.length, quem: l.id }); } });
@@ -151,7 +151,7 @@ registrar({
     const d = l.stand.d, n = l.stand.nivel; if (d.passa > 0) d.passa -= h; if (n === 0 && d.tiros < 6 && !l.cmd.b.revolver) { d.carrega = (d.carrega || 0) + h; if (d.carrega > 1.1) { d.carrega = 0; d.tiros++; } }
     if (n === 1) subir(w, l, h);
     if (n === 2) { const a = w.tempo.acelerado?.[l.id]; if (a?.ligado) { l.folego = Math.max(0, l.folego - h * 0.17 / (l.ritmo || 1)); if (l.folego < 0.02) { a.ligado = false; l.stand.rec.acelerar = 5; fato(w, 'acelerou', { x: l.x, y: l.y, z: l.z, quem: l.id, liga: false }); } } rajada(w, l, h, { E: 1250 * danoRitmo(l), cadencia: 4.5, custo: 0.2, tipo: 'corte', impulso: 0.5 }); }
-    else rajada(w, l, h, n ? { E: 820, cadencia: 9 } : { E: 900, cadencia: 10 });
+    else rajada(w, l, h, n ? { E: 1250, cadencia: 9 } : { E: 900, cadencia: 10 });
   },
   acabar(w, l) { const d = l.stand.d; (d.discos || []).forEach((q, i) => soltarDisco(w, q, l.x + Math.sin(i * 2) * 1.6, l.y, l.z + Math.cos(i * 2) * 1.6)); if (l.stand.nivel) delete l.percebeParado; const a = w.tempo.acelerado?.[l.id]; if (a) a.ligado = false; for (const c of w.campos) if (c.dono === l.id && ['ilusao', 'gravidade', 'lugar'].includes(c.tipo)) c.vida = 0; },
   situacao(w, l) {

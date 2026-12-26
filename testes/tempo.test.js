@@ -54,7 +54,7 @@ test('Mandom: seis segundos exatos, todos lembram, os mortos voltam', () => {
   assert.ok(!L(w, b).morto); assert.deepEqual(L(w, a).ia.memoria, ['vi']); assert.ok(solidoEm(w, 72.2, 0.7, 60.2)); assert.ok(L(w, m).stand.rec.voltar > 7.5); assert.ok(consciente(w, L(w, a)));
 });
 test('Mandom: revólver fere, esvazia e recarrega; pancada no pulso gira o ponteiro; a poeira esconde', () => {
-  const { w, L: [m, a] } = arena(['mandom', null], 8); mirar(w, m, a); L(w, m).cmd.b.atirar = true; andar(w, 0.5); L(w, m).cmd.b.atirar = false; andar(w, 0.1); assert.ok(L(w, a).vida < 70); assert.equal(L(w, m).stand.d.balas, 5); andar(w, 0.7); assert.equal(L(w, m).stand.d.balas, 6);
+  const { w, L: [m, a] } = arena(['mandom', null], 8); mirar(w, m, a); L(w, m).cmd.b.atirar = true; andar(w, 0.5); L(w, m).cmd.b.atirar = false; andar(w, 0.1); assert.ok(L(w, a).vida < 75); assert.equal(L(w, m).stand.d.balas, 5); andar(w, 0.7); assert.equal(L(w, m).stand.d.balas, 6);
   tocar(w, m, 'capa'); andar(w, 0.5); assert.equal(enxerga(w, L(w, a), L(w, m)), false); assert.equal(sabe(w, L(w, a), 'mira', L(w, m)), false); andar(w, 5); const l = L(w, m), t = w.t; F.ferir(w, l, { E: 900, x: l.x - Math.cos(l.olhar) * 0.42, y: l.y, z: l.z + Math.sin(l.olhar) * 0.42 }); passo(w); assert.ok(w.t < t - 5);
 });
 test('Whitesnake tira o disco, e quem não tem Stand pega; memória apagada deixa o corpo sem vontade', () => {

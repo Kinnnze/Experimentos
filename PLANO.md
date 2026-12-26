@@ -147,6 +147,7 @@ Todos levam `x,y,z`. `soDe` = só esse lutador vê e ouve. O estado contínuo es
 | acelerou / arranque / mola | quem, liga / quem, dx, dz / quem, E | Made in Heaven |
 | vida / reflexo / consciencia / curou | quem, especie, de / alvo, autor, E / quem, alvo / alvo, n | Gold Experience |
 | zero / zerado | quem, alvo, dur / alvo | Requiem |
+| prendeu | quem, alvo, de 'arvore' ou 'cobra' (estado em `l.raizes`) | Gold Experience |
 | marcou / polegar / detonou / vaporizou | quem, soDe, tipo / quem / quem / alvo, autor | Killer Queen |
 | sheer / sheerMira / sheerVoltou / bolha | quem, corpo / corpo, alvo, dono / quem / quem, corpo | Killer Queen |
 | plantou / poeira / destino | quem, host, soDe / quem, host, alvo, s (já no passado) / alvo | Bites the Dust |

@@ -25,6 +25,7 @@ void main() {
   if (tipo < 2) { // fumaça e fogo abrem caminho para o olho: somem junto da câmera e na linha até quem se controla
     float z = distance(p, cameraPosition), f = smoothstep(tam * .8 + .5, tam * 2.2 + 1.8, z); vec3 ca = uAlvo - cameraPosition; float h = dot(p - cameraPosition, ca) / max(.01, dot(ca, ca)), l = distance(p, cameraPosition + ca * min(h, 1.));
     if (uFura > 0. && h < 1.06) f *= mix(.12, 1., smoothstep(tam * .5 + .2, tam * 1.3 + .8, l)); vD.a *= f; } gl_Position = projectionMatrix * q;
+  if (tipo < 2) { vec4 m = projectionMatrix * viewMatrix * vec4(p, 1.); vec2 d = m.xy / max(m.w, .01) * vec2(projectionMatrix[1][1] / projectionMatrix[0][0], 1.); float R = tam * projectionMatrix[1][1] / max(m.w, .5); vD.a *= mix(tipo == 0 ? .22 : .6, 1., smoothstep(R * .35 + .05, R * .9 + .22, length(d))); } // a mira nunca fica tapada
 }`;
 const FRAG = `
 varying vec2 vU; varying vec4 vC, vD, vI; varying vec3 vMundo;
@@ -71,14 +72,16 @@ class Reserva { // linhas fixas, reescritas em roda
   enviar() { if (!this.a) return; const m = Math.min(this.a, this.n), ini = (this.i - m + this.n) % this.n; for (const b of this.at) { if (b.updateRanges.length > 12) { b.clearUpdateRanges(); b.addUpdateRange(0, this.n * 4); } else if (ini + m <= this.n) b.addUpdateRange(ini * 4, m * 4); else { b.addUpdateRange(ini * 4, (this.n - ini) * 4); b.addUpdateRange(0, (ini + m - this.n) * 4); } b.needsUpdate = true; } this.a = 0; }
 }
 const NADA = [0, 0, 0];
+export const FARTURA = { n: 1 }; // qualidade: quanto da fumaça existe. A que fica cresce um pouco para o volume não murchar
 export function criarParticulas(cena, n = 1400) {
   const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, ...PREMULT }), camadas = [];
   for (const [ordem, q] of [[20, n * .45 | 0], [30, n * .55 | 0]]) { const g = quadro(), m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ordem; cena.add(m); camadas.push({ m, r: new Reserva(g, q, ['a0', 'a1', 'a2', 'a3', 'a4', 'a5']) }); }
   // o: { v:[x,y,z], vida, tam, fim, freio, peso, cor, cor2, op, soma, chao, real, semente, t }
   function por(tipo, x, y, z, o) {
+    const poupa = tipo === P.fumaca && FARTURA.n < 1; if (poupa && acaso() > FARTURA.n) return;
     const { r } = camadas[tipo === P.fumaca || tipo === P.folha ? 0 : 1], i = r.linha() * 4, v = o.v || NADA, c = rgb(o.cor || '#ffffff'), d = rgb(o.cor2 || o.cor || '#ffffff'), [a, b, e, f, g, h] = r.at.map(q => q.array);
     a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = o.t ?? (o.real ? U.uT.value : U.uTp.value); b[i] = v[0]; b[i + 1] = v[1]; b[i + 2] = v[2]; b[i + 3] = o.vida || 1;
-    e[i] = o.tam || .2; e[i + 1] = o.fim ?? e[i]; e[i + 2] = o.freio || 0; e[i + 3] = o.peso || 0; f[i] = tipo; f[i + 1] = o.semente ?? acaso(); f[i + 2] = o.chao ?? -1e4; f[i + 3] = o.real ? 1 : 0;
+    e[i] = o.tam || .2; e[i + 1] = (o.fim ?? e[i]) * (poupa ? 1.18 : 1); e[i + 2] = o.freio || 0; e[i + 3] = o.peso || 0; f[i] = tipo; f[i + 1] = o.semente ?? acaso(); f[i + 2] = o.chao ?? -1e4; f[i + 3] = o.real ? 1 : 0;
     g[i] = c[0]; g[i + 1] = c[1]; g[i + 2] = c[2]; g[i + 3] = o.soma ?? 1; h[i] = d[0]; h[i + 1] = d[1]; h[i + 2] = d[2]; h[i + 3] = o.op ?? 1;
   }
   return { por, enviar() { for (const c of camadas) c.r.enviar(); }, esquecer(t) { for (const c of camadas) c.r.esquecer(t, [0, 3], [3, 3], [1, 3]); }, limpar() { for (const c of camadas) { for (const b of c.r.at) { b.array.fill(0); b.clearUpdateRanges(); b.needsUpdate = true; } } }, descartar() { for (const c of camadas) { cena.remove(c.m); c.m.geometry.dispose(); } mat.dispose(); } };

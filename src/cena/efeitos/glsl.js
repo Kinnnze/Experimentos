@@ -11,7 +11,7 @@ export const U = {
   uOnda: { value: v3() }, uRaio: { value: 0 }, uGrosso: { value: 8 }, // tempo parado: frente esférica que sai de quem parou
   uApaga: { value: 0 }, uApagaC: { value: v3() }, // tempo apagado, visto por quem apagou: a frente também é uma esfera
   uRebobina: { value: 0 },       // Mandom: tudo em dois tons
-  uZero: { value: 0 },           // Requiem: o mundo de quem volta ao zero vira nebulosa
+  uZero: { value: 0 },           // Requiem: quem volta ao zero vê nuvens douradas
   uDominio: { value: v4() },     // Vazio Ilimitado visto de dentro: centro e raio
   uCosmo: { value: 0 },          // Made in Heaven: 0 a 1, quanto o tempo já disparou
   uCamada: { value: 0 },         // olhando de outra dimensão
@@ -88,13 +88,22 @@ vec3 dirDe(vec3 p) { return normalize(p - cameraPosition); }
 float vivo(vec3 s) { float M = max(s.r, max(s.g, s.b)), m = min(s.r, min(s.g, s.b)), C = M - m; if (C < .02) return 0.; float h = M == s.r ? (s.g - s.b) / C : M == s.g ? 2. + (s.b - s.r) / C : 4. + (s.r - s.g) / C; float ve = abs(h);
   return smoothstep(.42, .64, C / M) * smoothstep(.10, .22, M) * clamp(uVivo.x * smoothstep(.42, .16, abs(h - .82)) + uVivo.y * smoothstep(.40, .16, abs(h + .06)) + uVivo.z * smoothstep(.5, .2, abs(h - 3.5)), 0., 1.); }
 vec3 tons2(vec3 c) { float l = dot(sqrt(max(c, 0.)), vec3(.3, .55, .15)); vec3 k = mix(vec3(.055, .010, .12), vec3(.54, .010, .12), smoothstep(.22, .62, l)); return mix(k, vec3(1., .32, .42), smoothstep(.72, .98, l)); }
+// Requiem: nuvens de ouro e creme fechando pelos lados, luz descendo de cima. No meio da vista ainda se enxerga a rua.
+vec3 sagrado(vec3 d, vec3 c, float corpo) {
+  vec3 fr = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); float meio = smoothstep(.70, .95, dot(d, fr)), t = uT * .05; vec3 q = d * 2.6 + vec3(t, -t * 1.6, 0.);
+  float a = rv3(q), n = a * .55 + rv3(q * 2.3 + a * 1.4) * .30 + rv3(q * 5.1 - t * 2.) * .15, na = rv3(q + vec3(.10, .30, .05)) * .55 + rv3((q + vec3(.10, .30, .05)) * 2.3 + a * 1.4) * .30, lu = clamp((n - .15 * .5 - na) * 3.2 + .50, 0., 1.);
+  float cobre = smoothstep(.40, .56, n + .10 * abs(d.y)) , borda = cobre * (1. - smoothstep(.56, .66, n));
+  vec3 nu = mix(vec3(.30, .115, .022), vec3(.90, .50, .10), smoothstep(.12, .45, lu)); nu = mix(nu, vec3(1.02, .84, .50), smoothstep(.42, .72, lu)); nu += vec3(1., .85, .5) * borda * .30;
+  float az = atan(d.x, d.z), ra = smoothstep(.50, .78, rv2(vec2(az * 7. + d.y * 1.5, uT * .12))) * smoothstep(-.35, .75, d.y);
+  float l = dot(c, vec3(.3, .55, .15)); vec3 rua = mix(vec3(l) * vec3(1.18, .86, .46) + vec3(.05, .028, .006), c, .30); vec3 fundo = mix(rua, vec3(1., .74, .34), .30 * (1. - meio));
+  vec3 r = mix(fundo, nu, cobre * mix(.94, .13, meio) * (1. - .75 * corpo)); return r + vec3(1., .80, .42) * ra * mix(.42, .10, meio) * (1. - .6 * corpo); }
 vec3 leis2(vec3 c, vec3 p, float livre, float corpo) { // corpo: gente e coisas soltas continuam nítidas no tempo apagado
   if (uTinge.w > .001) { float D = distance(p, uTinge.xyz), l = dot(c, vec3(.3, .55, .15)), k = uTinge.w * (1. - smoothstep(6., 46., D) * .75); c = mix(c, vec3(l) * uTingeC * (1. - .75 * uTinge.w * (1. - corpo)) + uTingeC * .015, k * (corpo > .5 ? .72 : 1.)); }
   if (uEscuro > 0.) c *= 1. - uEscuro * (corpo > .5 ? .72 : 1.) * (1. - livre);
   float preso = 1. - livre, some_ = preso * (1. - corpo * .8); vec3 d = dirDe(p);
   if (uCosmo > 0.) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, mix(vec3(l), c, 1.25) * vec3(1.10, .92, 1.16), uCosmo * .7 * preso); }
   if (uCamada > .001) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, mix(vec3(l), c.gbr * .35 + c * .65, .75) * vec3(.80, .92, 1.12), uCamada * preso); }
-  if (uZero > .001) { float k = smoothstep(0., .25, uZero * 1.3 - rv3(p * .8) * .3), b = 1. - abs(k * 2. - 1.); c = mix(c, nebulosa(d, -uT) + c * .10 + vec3(1., .8, .3) * b * .25, k * preso); }
+  if (uZero > .001) { float k = smoothstep(0., .25, uZero * 1.3 - rv3(p * .8) * .3); c = mix(c, sagrado(d, c, corpo), k * preso); }
   if (uApaga > .001) { // o cenário se desfaz em cubos a partir de quem apagou
     float D = distance(p, uApagaC), n = h31(floor(p * 2.002 + .01)), q = (uApaga * uApaga * 640. - D) * .16 - n * 1.4, l = dot(c, vec3(.3, .55, .15));
     vec3 v = vazioKC(d) + vec3(.85, .03, .06) * smoothstep(.02, .55, l) * uVultoC * (.25 + 2.2 * exp(-D * .13)); // sobra o vulto do que existia

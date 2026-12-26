@@ -118,6 +118,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
         else if (f.autor === eu.id) { numero(f); pisca(R.cruz, 'acerto'); }
       }
       if (f.t === 'entrega') { mapa.marcar({ id: f.item, tipo: f.tipo, x: f.x, y: f.y, z: f.z }); avisar('Flecha dourada no mapa', 'ouro', 2.6); }
+      if (f.t === 'prendeu' && f.alvo === eu.id) avisar(f.de === 'cobra' ? 'Pés presos pela cobra' : 'Pés presos pelas raízes', 'tempo', 1.4);
       if (f.t === 'zonaPerto') avisar('Área fecha em 15 s', 'tempo', 2.4);
       if (f.t === 'morreu') { const a = w.lutadores.find(l => l.id === f.autor), b = w.lutadores.find(l => l.id === f.alvo); if (b) { const li = el('li', b.id === eu.id || a?.id === eu.id ? 'meu' : '', a && a !== b ? `${nomeCor(a)}<span>derrubou</span>${nomeCor(b)}` : `${nomeCor(b)}<span>caiu ${CAUSA[f.tipo] || ''}</span>`); R.feed.prepend(li); setTimeout(() => li.remove(), 5000); while (R.feed.children.length > 4) R.feed.lastChild.remove(); if (a?.id === eu.id && b.id !== eu.id) avisar(`${limpo(b.nome)} fora!`, 'abate', 1.8); } }
     }

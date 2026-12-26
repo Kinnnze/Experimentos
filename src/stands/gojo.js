@@ -146,11 +146,11 @@ function passoRoxo(w, c, dt) {
 }
 
 // ---------- Vazio Ilimitado ----------
-const PASSA = 1500; // J para furar a casca com o corpo
+const T_VAZIO = 5, PASSA = 1500; // J para furar a casca com o corpo
 const dentro = (c, o) => o.camada === c.camada;
 function inundado(w, c, l) { if (l.id === c.dono || l.ritmo === 0 || !dentro(c, l)) return false; const g = achar(w, c.dono); return !(g && !g.morto && Math.hypot(g.x - l.x, g.y - l.y, g.z - l.z) < g.r + l.r + 0.14); }
 lei('comando', (w, l, cmd) => { // saber tudo ao mesmo tempo é não conseguir escolher nada
-  for (const c of w.campos) if (c.tipo === 'vazio' && inundado(w, c, l)) { cmd.mx = cmd.mz = 0; cmd.pulo = cmd.corre = false; cmd.b = {}; const e = c.exp[l.id] = (c.exp[l.id] || 0) + DT; l.inundado = w.t; l.tonto = Math.max(l.tonto, 0.1 + e * 1.5); }
+  for (const c of w.campos) if (c.tipo === 'vazio' && inundado(w, c, l)) { cmd.mx = cmd.mz = 0; cmd.pulo = cmd.corre = false; cmd.b = {}; const e = c.exp[l.id] = (c.exp[l.id] || 0) + DT; l.inundado = w.t; l.tonto = Math.max(l.tonto, Math.min(4, 0.1 + e * 1.5)); }
 }, 50);
 // Muda uma coisa de lugar com tudo que é preso a ela.
 function mudar(w, o, camada, p) {
@@ -160,7 +160,7 @@ function mudar(w, o, camada, p) {
 const entrar = (w, c, o) => mudar(w, o, c.camada, { x: o.x, y: Math.max(o.y, w.camadas[c.camada].chao + Math.min(3, o.rb || o.r)), z: o.z });
 const solto = o => !(o.m > 30000) && o.tipo !== 'bandeira';
 function abrirVazio(w, l) {
-  const c = { id: novoId(w, 'k'), tipo: 'vazio', dono: l.id, quem: l.id, x: l.x, y: l.y, z: l.z, r: R_VAZIO, desde: w.t, ate: w.t + 2.5, vida: 2.5, total: 2.5, casca: 1, exp: {} }; c.camada = 'vazio:' + c.id; w.campos.push(c);
+  const c = { id: novoId(w, 'k'), tipo: 'vazio', dono: l.id, quem: l.id, x: l.x, y: l.y, z: l.z, r: R_VAZIO, desde: w.t, ate: w.t + T_VAZIO, vida: T_VAZIO, total: T_VAZIO, casca: 1, exp: {} }; c.camada = 'vazio:' + c.id; w.campos.push(c);
   (w.camadas ||= {})[c.camada] = { id: c.camada, chao: c.y - l.r, semCenario: true, porFora: { x: c.x, y: c.y, z: c.z, r: c.r } };
   for (const o of [...vivos(w), ...w.corpos.filter(solto), ...w.tiros]) if (mesmaCamada(o, { camada: 0 }) && Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z) < c.r) entrar(w, c, o);
   fato(w, 'dominio', { x: c.x, y: c.y, z: c.z, r: c.r, quem: l.id, fase: 'abre', camada: 0 });
@@ -271,7 +271,7 @@ registrar({
     { id: 'passo', nome: 'Passo', icone: 'passo', modo: 'toque', recarga: 2.5, folego: 0.15 },
     { id: 'vermelho', nome: 'Vermelho', icone: 'vermelho', modo: 'mira', recarga: 8, folego: 0.25, preparo: 0.35 },
     { id: 'roxo', nome: 'Roxo', icone: 'roxo', modo: 'segurar', recarga: 28, folego: 0.4, nivel: 1 },
-    { id: 'vazio', nome: 'Vazio Ilimitado', icone: 'dominio', modo: 'toque', recarga: 60, folego: 0.5, nivel: 1, preparo: 1.1 },
+    { id: 'vazio', nome: 'Vazio Ilimitado', icone: 'dominio', modo: 'toque', recarga: 120, folego: 0.5, nivel: 1, preparo: 1.1 },
   ],
   iniciar(w, l) { l.stand.d = { soco: 0, seq: 0, mao: 1, passo: null, carga: 0, queimado: 0, zona: 0, olhos: [] }; },
   impedido: (w, l, b) => l.stand.d.queimado > 0 && b !== 'rajada' || l.stand.d.carga > 0,
@@ -330,7 +330,7 @@ registrar({
       if (desperto(l)) {
         const fila = ini.filter(i => i.visto && ((i.x - l.x) * (a.x - l.x) + (i.z - l.z) * (a.z - l.z)) / ((i.dist || 1) * (a.dist || 1)) > 0.985).length;
         if (pr('roxo') && a.dist > 6 && a.dist < 70 && l.folego > 0.45 && !logo.length) r.push({ botao: 'roxo', valor: Math.min(0.93, 0.45 + 0.15 * fila + (a.tonto > 1 ? 0.3 : 0) + (a.preparo ? 0.12 : 0) + (perto.length ? -0.25 : 0)), mira: ctx.prever ? ctx.prever(a, 0.15) : a, segura: a.tonto > 1 || a.dist < 18 ? 1.15 : 2.1, motivo: 'apagar a linha inteira' });
-        const noRaio = ini.filter(i => i.dist < 7.5), fora = ini.filter(i => i.dist >= 9 && i.dist < 25 && i.visto).length; if (pr('vazio') && l.folego > 0.5 && noRaio.length && !fora && !logo.length) r.push({ botao: 'vazio', valor: noRaio.length > 1 ? 0.9 : a.vida < 55 || ctx.vida < 0.35 ? 0.78 : 0.4, motivo: 'ninguém age lá dentro' });
+        const noRaio = ini.filter(i => i.dist < 7.5), fora = ini.filter(i => i.dist >= 9 && i.dist < 25 && i.visto).length; if (pr('vazio') && l.folego > 0.5 && noRaio.length && !fora && !logo.length) r.push({ botao: 'vazio', valor: noRaio.length > 1 ? 0.9 : a.vida < 85 || ctx.vida < 0.45 ? 0.85 : 0.5, motivo: 'ninguém age lá dentro' });
         const vz = campoDe(w, l, 'vazio'); if (vz && a.dist < 10) r.push(a.dist > 2.2 && pr('passo') ? { botao: 'passo', valor: 0.95, mira: a, motivo: 'chegar no indefeso' } : { botao: 'rajada', valor: 0.97, segura: 1, motivo: 'aproveitar o Vazio' });
       }
       return r;
@@ -342,8 +342,8 @@ registrar({
       // Sem o botão do Roxo: basta pôr o Vermelho dentro do Azul.
       { nome: 'Roxo pela soma', valor: 0.86, quando: (w, l, x) => !!x.alvo && x.ve && x.pronto('azul') && x.pronto('vermelho') && l.folego > 0.7 && x.alvo.dist > 8 && x.alvo.dist < 45, aborta: (w, l, x) => !x.alvo || l.tonto > 0 || x.alvo.dist < 4,
         passos: [{ botao: 'azul', segura: 0.05, mira: (w, l, x) => noCaminho(l, x.alvo, 4.5), andar: 'parado' }, { botao: 'vermelho', mira: (w, l, x) => { const c = campoDe(w, l, 'azul'); return c ? { x: c.x, y: c.y, z: c.z } : x.alvo; }, andar: 'parado' }] },
-      { nome: 'Vazio e fim', valor: 0.9, quando: (w, l, x) => !!x.alvo && desperto(l) && x.pronto('vazio') && l.folego > 0.6 && x.alvo.dist < 6 && x.alvo.vida < 70 && !(x.inimigos || []).some(i => i.dist > 9 && i.dist < 25 && i.visto), aborta: (w, l) => l.tonto > 0,
-        passos: [{ botao: 'vazio', andar: 'perto', ate: (w, l) => !!campoDe(w, l, 'vazio'), max: 1.5 }, { botao: 'passo', mira: (w, l, x) => x.alvo }, { botao: 'rajada', espera: 0.15, segura: 2.2, mira: (w, l, x) => x.alvo, andar: 'perto' }, { andar: 'longe', espera: 1.5 }] },
+      { nome: 'Vazio e fim', valor: 0.9, quando: (w, l, x) => !!x.alvo && desperto(l) && x.pronto('vazio') && l.folego > 0.6 && x.alvo.dist < 7 && x.alvo.vida < 90 && !(x.inimigos || []).some(i => i.dist > 9 && i.dist < 25 && i.visto), aborta: (w, l) => l.tonto > 0,
+        passos: [{ botao: 'vazio', andar: 'perto', ate: (w, l) => !!campoDe(w, l, 'vazio'), max: 1.5 }, { botao: 'passo', mira: (w, l, x) => x.alvo }, { botao: 'rajada', espera: 0.15, segura: 4, mira: (w, l, x) => x.alvo, andar: 'perto' }, { andar: 'longe', espera: 1.5 }] },
       { nome: 'Azul alto e Roxo', valor: 0.84, quando: (w, l, x) => !!x.alvo && desperto(l) && x.ve && x.pronto('roxo') && x.pronto('azul') && l.folego > 0.75 && x.alvo.dist > 7 && x.alvo.dist < 14, aborta: (w, l) => l.tonto > 0, passos: [{ botao: 'azul', segura: 0.8, mira: (w, l, x) => ({ x: x.alvo.x, y: x.alvo.y + 1.5, z: x.alvo.z }) }, { botao: 'roxo', segura: 1.15, mira: (w, l, x) => { const c = campoDe(w, l, 'azul'); return c || x.alvo; }, andar: 'parado' }] },
     ],
   },

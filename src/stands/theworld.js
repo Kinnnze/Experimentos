@@ -59,7 +59,7 @@ registrar({
   id: ID, nome: 'The World', grito: '無駄', cor: '#D2D64D', alcance: 10, forca: 5200,
   botoes: [
     { id: 'rajada', nome: 'Muda', icone: 'soco', modo: 'segurar' },
-    { id: 'parar', nome: 'Parar', icone: 'pausa', modo: 'toque', recarga: 24, preparo: 0.8, folego: 0.1 },
+    { id: 'parar', nome: 'Parar', icone: 'pausa', modo: 'toque', recarga: 28, preparo: 0.8, folego: 0.1 },
     { id: 'facas', nome: 'Facas', icone: 'faca', modo: 'mira', recarga: 0.7 },
     { id: 'golpe', nome: 'Soco', icone: 'golpe', modo: 'toque', recarga: 2.6, preparo: 0.25 },
     { id: 'carregar', nome: 'Carregar', icone: 'erguer', modo: 'mira', recarga: 0.6 },
@@ -69,7 +69,7 @@ registrar({
   impedido(w, l, b) { return b === 'parar' && l.livreNoTempo > 0 || b === 'facas' && l.stand.d.facas < 1; },
   usar(w, l, b, mira) {
     if (b === 'parar') parar(w, l); else if (b === 'facas') return facas(w, l, mira); else if (b === 'rolo') return rolo(w, l, mira);
-    else if (b === 'golpe') { podeSangue(w, l, estocada(w, l, l.stand.nivel ? 7000 : 5200, { alcance: 5 })); }
+    else if (b === 'golpe') { podeSangue(w, l, estocada(w, l, l.stand.nivel ? 7000 : 4600, { alcance: 5 })); }
     else if (b === 'carregar') { if (cargaDe(w, l)) lancar(w, l, mira); else return erguer(w, l); }
   },
   passo(w, l, h) {

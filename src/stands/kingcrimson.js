@@ -41,7 +41,7 @@ function comecar(w, l) {
 function terminar(w, l) {
   const a = w.tempo.apagado?.[l.id]; if (!a) return; delete w.tempo.apagado[l.id]; delete l.foraDoTempo; const d = l.stand?.d;
   fato(w, 'tempoApagado', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: 'fim', dur: a.dur }); if (!d) return;
-  d.apagando = false; l.stand.rec.apagar = 3 + a.dur * 2; if (d.armado) { d.armado = false; if (d.sangueT) d.sangueT = 0; cortar(w, l); }
+  d.apagando = false; l.stand.rec.apagar = l.stand.nivel ? 2.5 + a.dur * 1.3 : 3 + a.dur * 2; if (d.armado) { d.armado = false; if (d.sangueT) d.sangueT = 0; cortar(w, l); }
 }
 function cortar(w, l) { estocada(w, l, l.stand.nivel ? 11000 : 8200, { alcance: 3, tipo: 'corte' }); }
 
@@ -106,7 +106,7 @@ function fatiar(w, S, id, n) {
 }
 const campoDe = (w, l) => w.campos.find(c => c.tipo === 'epitaph' && c.dono === l.id);
 function epitaph(w, l, h) {
-  const d = l.stand.d; if (!d.epitaph) return; l.folego -= h * 0.27; if (l.folego <= 0.02) { apagarVisao(w, l); return; }
+  const d = l.stand.d; if (!d.epitaph) return; l.folego -= h * (l.stand.nivel ? 0.1 : 0.27); if (l.folego <= 0.02) { apagarVisao(w, l); return; }
   if (l.bot) { d.perigo = estimar(w, l); return; } if (w.simulando) return; // para bots, só uma conta barata do que já está no ar
   let c = campoDe(w, l); if (!c) w.campos.push(c = { id: novoId(w, 'k'), tipo: 'epitaph', dono: l.id, soDe: l.id, deStand: true, x: l.x, y: l.y, z: l.z, r: PERTO, vida: 1, imagens: [], trilhas: {}, horizonte: 0 }); c.x = l.x; c.y = l.y; c.z = l.z; c.imagens = c.imagens.filter(i => i.t > w.t - 0.2);
   const T = w.sonhos ||= {}; let S = T[l.id]; if (S && S.linha !== w.linha) S = null; if (!S) { if ((d.pausa = (d.pausa || 0) - h) > 0) return; S = T[l.id] = sonhar(w, l); }
@@ -133,7 +133,7 @@ registrar({
   usar(w, l, b, mira) {
     const d = l.stand.d;
     if (b === 'golpe') { if (d.apagando) { d.armado = true; chamar(l, 'armar', mira, 12); return true; } cortar(w, l); }
-    else if (b === 'apagar') { if (d.apagando) d.solto = true; else { l.folego -= 0.12; comecar(w, l); } }
+    else if (b === 'apagar') { if (d.apagando) { const a = w.tempo.apagado?.[l.id]; if (!a) { d.apagando = d.armado = false; return false; } if (l.ia?.ap?.b === 'apagar' && d.armado && a.dur < a.max - 0.4 && l.folego > 0.12 && !w.lutadores.some(o => o !== l && !o.morto && dist(o, l) < 2.7)) return false; d.solto = true; } /* o bot não solta o corte no vazio */ else { l.folego -= 0.12; comecar(w, l); } }
     else if (b === 'epitaph') { if (d.epitaph) apagarVisao(w, l); else { d.epitaph = true; d.pausa = 0; } }
     else if (b === 'sangue') {
       l.vida = Math.max(1, l.vida - 4); const m = rumo(l, l, mira), v = 17; for (let i = -2; i <= 2; i++) { const a = i * 0.07, x = m.x * Math.cos(a) + m.z * Math.sin(a), z = m.z * Math.cos(a) - m.x * Math.sin(a); F.atirar(w, l, { tipo: 'sangue', x: l.x + x * 0.6, y: l.y + 0.25, z: l.z + z * 0.6, vx: x * v, vy: m.y * v + 9.8 * Math.min(0.5, (m.d - 1) / v / 2), vz: z * v, r: 0.09, m: 0.02, vida: 1.5, cega: 1.5, atravessaApagado: true }); }
@@ -145,7 +145,7 @@ registrar({
     if (a) { a.dur += h; l.folego = Math.max(0, l.folego - h * 0.26); if (d.armado) chamar(l, 'armar', miraDe(l), 0.3); if (a.dur >= a.max || l.folego <= 0.01 || (d.solto || d.reflexo > 0) && a.dur >= (d.reflexo || 0.5)) { d.reflexo = 0; terminar(w, l); } return; }
     epitaph(w, l, h);
     // nível 1: o reflexo apaga sozinho o instante em que a visão mostra a própria queda
-    if (l.stand.nivel && d.epitaph && d.perigo !== null && d.perigo !== undefined && d.perigo < 0.3 && (d.fatal || l.bot) && pronto(l, 'apagar') && l.folego > 0.25 && !l.stand.preparo && !(l.tonto > 0)) { comecar(w, l); d.reflexo = Math.min(1, d.perigo + 0.45); return; }
+    if (l.stand.nivel && d.epitaph && d.perigo !== null && d.perigo !== undefined && d.perigo < 0.3 && (d.fatal || l.bot) && pronto(l, 'apagar') && l.folego > 0.25 && !l.stand.preparo && !(l.tonto > 0)) { comecar(w, l); d.reflexo = l.bot ? 0 : Math.min(1, d.perigo + 0.45); return; }
     if (l.cmd.b.aparar && l.folego > 0.03) { l.folego -= h * 0.12; chamar(l, 'proteger', miraDe(l), 0.25); aparar(w, l); d.socoA = 0; return; }
     if (!l.cmd.b.rajada || l.tonto > 0 || l.stand.preparo || l.folego < 0.05) { d.socoA = 0; return; }
     chamar(l, 'golpe', miraDe(l), 0.6); d.socoA = (d.socoA || 0) + h; if (d.socoA > 0.14 && !(d.socoFim > w.t)) { d.socoFim = w.t + 0.42; l.folego -= 0.07; estocada(w, l, 2300, { alcance: 2.6, tipo: 'stand' }); }
@@ -176,7 +176,7 @@ registrar({
       if (ctx.vis && apaga && dist0 > 3 && dist0 < 15 && l.folego > 0.5 && pronto(l, 'golpe')) r.push({ botao: 'apagar', valor: a.stand ? 0.74 : 0.6, motivo: 'encurtar sem existir', mover: atras(a) });
       if (ctx.vis && dist0 < 2.7) { r.push({ botao: 'golpe', valor: a.tonto > 0 || a.cego > 0 ? 0.92 : 0.66, mira: a }); r.push({ botao: 'rajada', valor: 0.6, mira: a, segura: 0.7 }); }
       if (ctx.vis && dist0 > 2 && dist0 < 7 && l.vida > 35 && !(a.cego > 0)) r.push({ botao: 'sangue', valor: 0.4, mira: { x: a.x + a.vx * dist0 / 17, y: a.y + 0.2, z: a.z + a.vz * dist0 / 17 } });
-      const briga = dist0 < 14; if (!d.epitaph && briga && l.folego > 0.75 && l.stand.nivel) r.push({ botao: 'epitaph', valor: 0.5, motivo: 'vigiar' }); else if (d.epitaph && (!briga || l.folego < 0.4)) r.push({ botao: 'epitaph', valor: 0.55, motivo: 'poupar' });
+      const briga = dist0 < 14; if (!d.epitaph && briga && dist0 > 5 && l.folego > 0.75 && l.stand.nivel) r.push({ botao: 'epitaph', valor: 0.5, motivo: 'vigiar' }); else if (d.epitaph && (dist0 > 20 || l.folego < 0.4)) r.push({ botao: 'epitaph', valor: 0.55, motivo: 'poupar' });
       return r;
     },
     combos: [
