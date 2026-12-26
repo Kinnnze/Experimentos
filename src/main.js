@@ -57,7 +57,7 @@ const vazio = () => U.uRaio.value > 1 || U.uApaga.value > .5;
 const opCidade = () => ({ tratar: ef.tratar, noite: U.uNoite.value, tempo: w.tempo.relogio ?? w.t, hora: luz.hora(), brilho: vazio() ? 0 : 1, qualidade: qual, orcamento: qual ? 4 : 2.5 });
 
 // ---------- qualidade ----------
-let mudar = false, lento = 0, folga = 0, media = 16;
+let tentou = false, mudar = false, lento = 0, folga = 0, media = 16;
 function ajustar() {
   const q = tela?.ajustes.v.qualidade ?? 'auto', fixo = { baixa: 0, media: 1, alta: 2, 0: 0, 1: 1, 2: 2 }[q];
   if (fixo !== undefined) { qual = fixo; escala = [.75, 1, 1][qual]; } luz.ajustar(qual); tamanho(true);
@@ -67,14 +67,18 @@ function tamanho(forca) {
   R.setPixelRatio(Math.min(devicePixelRatio || 1, [1.25, 1.6, 2][qual]) * escala); R.setSize(l, a, false); cam.aspect = l / a; cam.updateProjectionMatrix(); ef.ajustar(l, a, qual);
 }
 // No automático, desce rápido quando engasga e sobe devagar quando sobra.
+const guardarQual = () => { media = 20; tela.ajustes.guardar({ autoQ: [qual, escala] }); }; // a próxima partida já começa no ponto certo
 function medirQuadro(ms) {
   media += (Math.min(ms, 120) - media) * .04; if (tela.ajustes.v.qualidade !== 'auto') return;
-  if (media > 24) { folga = 0; if (++lento > 90) { lento = 0; if (escala > .7) escala -= .15; else if (qual > 0) { qual--; escala = 1; } else return; mudar = true; } }
-  else { lento = 0; if (media < 17.4 && ++folga > 900 && escala < 1) { folga = 0; escala = Math.min(1, escala + .15); mudar = true; } }
+  if (media > 24) { // conta em tempo, não em quadros: quanto mais lento o aparelho, mais cedo desce
+    folga = 0; lento += ms; if (lento < (media > 45 ? 900 : 1600)) return; lento = 0;
+    if (escala > .72 && media < 45) escala -= .15; else if (qual > 0) { qual--; escala = media > 45 ? .85 : 1; } else if (escala > .72) escala -= .15; else return; mudar = true; guardarQual();
+  } else { lento = 0; if (media < 17.4 && ++folga > 900 && escala < 1) { folga = 0; escala = Math.min(1, escala + .15); mudar = true; guardarQual(); }
+    else if (media < 17.4 && folga > 1800 && escala >= 1 && qual < 1 && !tentou) { tentou = true; folga = 0; qual++; escala = .85; mudar = true; guardarQual(); } } // sobrando muito, tenta subir uma vez por visita
 }
 
 const tela = criarTela({ aoComecar: comecar, aoReiniciar: comecar, aoSair: desmontar, aoAjustar: ajustar });
-if (movel && tela.ajustes.v.qualidade === 'auto') { qual = 1; escala = .85; } ajustar(); addEventListener('resize', () => tamanho());
+if (tela.ajustes.v.qualidade === 'auto') { const g = tela.ajustes.v.autoQ; if (g?.length === 2 && [0, 1, 2].includes(g[0]) && g[1] >= .5 && g[1] <= 1) [qual, escala] = g; else if (movel) { qual = 1; escala = .85; } } ajustar(); addEventListener('resize', () => tamanho());
 
 // ---------- laço ----------
 let antes = performance.now(), sobra = 0, extra = [];

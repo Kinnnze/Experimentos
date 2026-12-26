@@ -1,7 +1,7 @@
 // Preferências salvas no aparelho. Dentro de um quadro restrito o armazenamento pode falhar: aí valem só na sessão.
 const CHAVE = 'bolinhas.ajustes';
 export const PADRAO = {
-  volume: 80, musica: 55, sens: 100, sensMira: 80, inverterY: false, ajudaMira: true, tremor: 100, qualidade: 'auto',
+  volume: 80, musica: 55, sens: 100, sensMira: 80, inverterY: false, ajudaMira: true, tremor: 100, qualidade: 'auto', autoQ: [],
   canhoto: false, tamanho: 100, opacidade: 90, campo: 62, zoom: 5.5, ombro: true,
   pos: { deitado: {}, empe: {} }, // botões mexidos: { slot: { x, y, k } } a partir do canto do polegar
   nome: '', visual: null, dificuldade: 'dificil', viuGirar: false, viuToque: false,
@@ -25,6 +25,7 @@ export function criarAjustes(caixa) {
   return {
     get v() { return v; },
     mudar(o) { v = arrumar({ ...v, ...o }); salvar(); for (const f of ouvintes) f(v, o); },
+    guardar(o) { v = arrumar({ ...v, ...o }); salvar(); }, // sem avisar ninguém
     aoMudar(f) { ouvintes.add(f); return () => ouvintes.delete(f); },
   };
 }

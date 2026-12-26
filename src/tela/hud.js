@@ -118,9 +118,10 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
         else if (f.autor === eu.id) { numero(f); pisca(R.cruz, 'acerto'); }
       }
       if (f.t === 'entrega') { mapa.marcar({ id: f.item, tipo: f.tipo, x: f.x, y: f.y, z: f.z }); avisar('Flecha dourada no mapa', 'ouro', 2.6); }
+      if (f.t === 'voltouTempo' || f.t === 'poeira') { for (const li of [...R.feed.children]) { const v = w.lutadores.find(l => l.id === li.dataset.id); if (v && !v.morto) li.remove(); } if (/ fora!$/.test(R.aviso.textContent)) { avisoT = 0; R.aviso.hidden = true; } } // quedas desfeitas saem da lista
       if (f.t === 'prendeu' && f.alvo === eu.id) avisar(f.de === 'cobra' ? 'Pés presos pela cobra' : 'Pés presos pelas raízes', 'tempo', 1.4);
       if (f.t === 'zonaPerto') avisar('Área fecha em 15 s', 'tempo', 2.4);
-      if (f.t === 'morreu') { const a = w.lutadores.find(l => l.id === f.autor), b = w.lutadores.find(l => l.id === f.alvo); if (b) { const li = el('li', b.id === eu.id || a?.id === eu.id ? 'meu' : '', a && a !== b ? `${nomeCor(a)}<span>derrubou</span>${nomeCor(b)}` : `${nomeCor(b)}<span>caiu ${CAUSA[f.tipo] || ''}</span>`); R.feed.prepend(li); setTimeout(() => li.remove(), 5000); while (R.feed.children.length > 4) R.feed.lastChild.remove(); if (a?.id === eu.id && b.id !== eu.id) avisar(`${limpo(b.nome)} fora!`, 'abate', 1.8); } }
+      if (f.t === 'morreu') { const a = w.lutadores.find(l => l.id === f.autor), b = w.lutadores.find(l => l.id === f.alvo); if (b?.copia) { if (b.copia.dono === eu.id && b.copia.papel === 'outroEu') avisar('Um outro eu caiu', 'tempo', 1.6); } else if (b) { const li = el('li', b.id === eu.id || a?.id === eu.id ? 'meu' : '', a && a !== b ? `${nomeCor(a)}<span>derrubou</span>${nomeCor(b)}` : `${nomeCor(b)}<span>caiu ${CAUSA[f.tipo] || ''}</span>`); li.dataset.id = b.id; R.feed.prepend(li); setTimeout(() => li.remove(), 5000); while (R.feed.children.length > 4) R.feed.lastChild.remove(); if (a?.id === eu.id && b.id !== eu.id) avisar(`${limpo(b.nome)} fora!`, 'abate', 1.8); } }
     }
   }
   function avisar(html, cls = '', t = 3) { R.aviso.className = 'aviso ' + cls; R.aviso.innerHTML = html; R.aviso.hidden = false; avisoT = t; }
@@ -177,13 +178,15 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   };
   // C-MOON: o lugar onde a gravidade é ideal só aparece para quem o procura
   const meuLugar = (w, eu) => eu.stand && w.campos.find(c => c.tipo === 'lugar' && c.soDe === eu.id);
-  function lugarIdeal(w, eu) { const c = meuLugar(w, eu); if (!c || eu.morto) return ''; const d = Math.hypot(c.x - eu.x, c.z - eu.z), k = eu.stand.d.subida || 0; return d > c.r ? `Lugar ideal a ${Math.round(d)} m` : k > .01 ? `Subida: ${Math.floor(k * 100)}%` : 'Falta a lua subir'; }
+  // Sem Stand, a primeira coisa a fazer é achar uma flecha: a mais perto aparece na bússola e no aviso.
+  const flechaPerto = (w, eu) => { if (eu.stand || eu.morto || eu.camada) return null; let m = null, D = 140; for (const i of w.itens) if (i.tipo === 'flecha') { const d = Math.hypot(i.x - eu.x, i.z - eu.z); if (d < D) { D = d; m = i; } } return m; };
+  function lugarIdeal(w, eu) { const fl = flechaPerto(w, eu); if (fl) { const d = Math.hypot(fl.x - eu.x, fl.z - eu.z), h = fl.y - eu.y; return `Flecha a ${Math.round(d)} m${h > 2.5 ? ', mais acima' : h < -2.5 ? ', mais abaixo' : ''}`; } const c = meuLugar(w, eu); if (!c || eu.morto) return ''; const d = Math.hypot(c.x - eu.x, c.z - eu.z), k = eu.stand.d.subida || 0; return d > c.r ? `Lugar ideal a ${Math.round(d)} m` : k > .01 ? `Subida: ${Math.floor(k * 100)}%` : 'Falta a lua subir'; }
   function bussola(w, eu, cam) {
     const c = cBus.getContext('2d'), W = cBus.width, H = cBus.height, s = H / 25; if (!W) return; c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const vis = 1.15;
     const x = a => { const d = Math.atan2(Math.sin(cam.giro - a), Math.cos(cam.giro - a)); return Math.abs(d) > vis ? null : W / 2 + d / vis * W / 2; };
     for (let i = 0; i < 24; i++) { const q = x(-i * Math.PI / 12); if (q === null) continue; const n = i % 6 === 0 ? ['N', 'L', 'S', 'O'][i / 6] : i % 3 === 0 ? ['NE', 'SE', 'SO', 'NO'][(i - 3) / 6] : null; c.globalAlpha = limitar((1 - Math.abs(q / W * 2 - 1)) * 2.4, 0, 1); if (n) { c.font = `${(i % 6 ? 9 : 13) * s}px "Dela Gothic One",sans-serif`; c.lineWidth = 3.4 * s; c.strokeStyle = '#1b0f33'; c.strokeText(n, q, H * .36); c.fillStyle = i ? '#fff' : '#ff8fbc'; c.fillText(n, q, H * .36); } else { c.fillStyle = '#1b0f33'; c.fillRect(q - 1.8 * s, H * .16, 3.6 * s, H * .4); c.fillStyle = '#fff'; c.fillRect(q - .8 * s, H * .21, 1.6 * s, H * .3); } }
     const ponto = (px, pz, cor, t) => { const q = x(Math.atan2(px - eu.x, pz - eu.z)); if (q === null) return; c.globalAlpha = 1; c.beginPath(); c.moveTo(q, H * .98); c.lineTo(q - t * s, H * .7); c.lineTo(q + t * s, H * .7); c.closePath(); c.lineWidth = 2 * s; c.strokeStyle = '#1b0f33'; c.stroke(); c.fillStyle = cor; c.fill(); };
-    const lu = meuLugar(w, eu); if (lu) ponto(lu.x, lu.z, '#4be38a', 5.5); const z = w.zona; if (z?.r && Math.hypot(eu.x - z.x, eu.z - z.z) > z.r) ponto(z.x, z.z, '#ff2e7e', 5.5); for (const v of mapa.vistas.values()) if (/flecha/.test(v.tipo) && Math.hypot(v.x - eu.x, v.z - eu.z) < 90) ponto(v.x, v.z, v.tipo === 'flecha' ? '#fff' : '#ffd91a', 4); c.globalAlpha = 1;
+    const fl = flechaPerto(w, eu); if (fl) ponto(fl.x, fl.z, '#fff', 5.5); const lu = meuLugar(w, eu); if (lu) ponto(lu.x, lu.z, '#4be38a', 5.5); const z = w.zona; if (z?.r && Math.hypot(eu.x - z.x, eu.z - z.z) > z.r) ponto(z.x, z.z, '#ff2e7e', 5.5); for (const v of mapa.vistas.values()) if (/flecha/.test(v.tipo) && Math.hypot(v.x - eu.x, v.z - eu.z) < 90) ponto(v.x, v.z, v.tipo === 'flecha' ? '#fff' : '#ffd91a', 4); c.globalAlpha = 1;
   }
   return api;
 }

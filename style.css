@@ -19,7 +19,7 @@ svg{display:block;width:1em;height:1em}
 .mapa{position:relative;width:96px;height:96px;border-radius:50%;box-shadow:var(--borda),0 0 0 5px #fff,0 0 0 7.5px var(--tinta);overflow:hidden;margin:7px 0 6px 7px}
 .mapa canvas{width:100%;height:100%;display:block}
 .bairro{font-size:12px;line-height:1.1;padding:3px 9px 3px 10px;background:var(--tinta);clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%);max-width:130px}.bairro:empty{display:none}
-.centro{display:grid;justify-items:center;gap:1px}
+.centro{position:relative;z-index:2;display:grid;justify-items:center;gap:1px}
 .bussola{width:180px;height:25px}
 .relogio{font:400 23px/1 var(--forte);display:flex;color:#fff;background:var(--tinta);padding:4px 13px 5px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
 .relogio b{font-weight:400;min-width:1.42em;text-align:center}.relogio b:last-child{min-width:.74em;color:var(--sol)}.relogio i{font-style:normal;opacity:.7}

@@ -17,7 +17,7 @@ export function ferir(w, alvo, d) {
   return d.dano;
 }
 export function morrer(w, l, d = {}) {
-  if (l.morto) return; l.vida = 0; for (const f of leis.morte) if (f(w, l, d) === false) return; l.morto = true; l.mortoEm = w.t; const a = w.lutadores.find(q => q.id === d.autor); if (a && a !== l) a.abates++;
+  if (l.morto) return; l.vida = 0; for (const f of leis.morte) if (f(w, l, d) === false) return; l.morto = true; l.mortoEm = w.t; const a = w.lutadores.find(q => q.id === d.autor); if (a && a !== l && !l.copia) a.abates++;
   fato(w, 'morreu', { x: l.x, y: l.y, z: l.z, alvo: l.id, autor: d.autor, tipo: d.tipo, m: l.m });
 }
 // Quem mexeu por último com este corpo ou lutador: uma queda ou um esmagamento conta para essa pessoa.
