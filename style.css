@@ -151,11 +151,13 @@ legend,.campoNome span,.escolha>span{font-size:14px;margin-bottom:7px;padding:0}
 @media(max-height:430px) and (orientation:landscape){.capa{min-height:100%}.capa .lado{gap:9px}.capa h1{font-size:34px}.chamada{font-size:14px}.menu .grande{min-height:54px;font-size:24px}.capa nav button{min-height:40px}.capa nav{gap:9px}.caixa{padding:14px 18px;gap:12px}.menu h2{font-size:23px}.fim .lugar b{font-size:48px}}
 @media(orientation:portrait){.t-inicio{background:linear-gradient(170deg,var(--sol) 0 44%,var(--tinta) 44% 44.7%,var(--rosa) 44.7%)}.capa{grid-template-columns:1fr;grid-template-rows:minmax(210px,1fr) auto;min-height:100%;align-items:end}.capa .quadro{width:100%}.capa .lado{gap:15px;justify-self:center;width:100%;padding-bottom:4px}.capa h1{font-size:clamp(38px,12.4vw,60px)}
 .t-criar{background:linear-gradient(172deg,var(--mar) 0 36%,var(--tinta) 36% 36.7%,var(--roxo) 36.7%)}.criar .quadro{justify-items:end}.criar{grid-template-columns:1fr;grid-template-rows:28vh minmax(0,1fr);gap:18px}.tab div{grid-template-columns:96px 1fr}}
+@media(max-height:345px) and (orientation:landscape){.menu.t-inicio{padding-block:8px}.capa h1 span{display:inline}.capa h1 span+span{margin-left:0}.capa .lado{gap:6px}.capa h1{font-size:25px;white-space:nowrap}.chamada{font-size:12.5px;padding-block:2px}.menu .capa .grande{min-height:44px;font-size:21px}.capa .dif button{min-height:38px}.capa nav{gap:7px}}
+@media(max-height:700px) and (orientation:portrait){.capa{grid-template-rows:minmax(150px,1fr) auto}.capa .lado{gap:10px}.capa h1{font-size:clamp(30px,10vw,42px)}.capa .quadro{min-height:0}.menu .capa .grande{min-height:56px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 
 /* Montagem da cidade */
-#carga{position:fixed;inset:0;z-index:60;display:grid;place-content:center;gap:16px;justify-items:center;background:#ffd21f;color:#1b0f33;font:800 clamp(20px,4vw,34px)/1.1 "Dela Gothic One","M PLUS Rounded 1c",sans-serif;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
-#carga.visivel{opacity:1;visibility:visible;transition:none}
+#carga{pointer-events:none;position:fixed;inset:0;z-index:60;display:grid;place-content:center;gap:16px;justify-items:center;background:#ffd21f;color:#1b0f33;font:800 clamp(20px,4vw,34px)/1.1 "Dela Gothic One","M PLUS Rounded 1c",sans-serif;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+#carga.visivel{pointer-events:auto;opacity:1;visibility:visible;transition:none}
 #carga p{margin:0}
 #carga i{display:block;width:min(60vw,320px);height:14px;border:3px solid #1b0f33;border-radius:9px;overflow:hidden;background:#fff}
 #carga b{display:block;height:100%;background:#ff2e7e;transform:scaleX(0);transform-origin:0 50%;transition:transform .15s linear}

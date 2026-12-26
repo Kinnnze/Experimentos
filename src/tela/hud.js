@@ -87,7 +87,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   const px = (a, v, i, f, T, k) => a === 'm' ? T / 2 + v * k : a === 'e' || a === 't' ? i + v * k : T - f - v * k, naTela = (v, m, i, f, T) => Math.max(i + m, Math.min(T - f - m, v));
   // Peça comum: presa pela borda mais perto, para crescer para dentro. O lugar é o dessa borda (ou o do meio).
   function porPeca(id) {
-    const e = PE[id], p = mexida(id), k = escalaH * (p.k ?? 1), [ax, ay, x, y] = lugarDe(id); classe(e, 'fora', p.off); varr(e, 'opacity', (p.o ?? 100) / 100);
+    const e = PE[id], p = mexida(id), k = escalaH * (p.k ?? 1), [ax, ay, x, y] = lugarDe(id); classe(e, 'fora', p.off && PECAS[id].some); varr(e, 'opacity', (p.o ?? 100) / 100);
     const w0 = e.offsetWidth, h0 = e.offsetHeight; if (w0 && h0) medidas[id] = [w0, h0]; const [w, a] = (medidas[id] || [0, 0]).map(v => v * k), fx = ax === 'm' ? 0 : ax === 'e' ? w / 2 : -w / 2, fy = ay === 'm' ? 0 : ay === 't' ? a / 2 : -a / 2;
     const cx = naTela(px(ax, x, borda.e, borda.d, L, escalaH) + fx, Math.min(w, L - borda.e - borda.d) / 2, borda.e, borda.d, L), cy = naTela(px(ay, y, borda.t, borda.b, A, escalaH) + fy, Math.min(a, A - borda.t - borda.b) / 2, borda.t, borda.b, A); caixas[id] = { x: cx, y: cy, w, h: a, k };
     varr(e, 'transform-origin', (ax === 'e' ? '0' : ax === 'd' ? '100%' : '50%') + ' ' + (ay === 't' ? '0' : ay === 'b' ? '100%' : '50%')); varr(e, 'transform', `translate(${Math.round((cx - fx) * 10) / 10}px,${Math.round((cy - fy) * 10) / 10}px) translate(${ax === 'e' ? 0 : ax === 'd' ? -100 : -50}%,${ay === 't' ? 0 : ay === 'b' ? -100 : -50}%) scale(${Math.round(k * 1000) / 1000})`);
@@ -99,8 +99,8 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
     escala = ajustes.v.tamanho / 100 * limitar(Math.min(L, A) / 400, .94, 1.3); cabe = Math.min((A - TOPO - borda.b) / ALTO, L * .62 / LARGO);
     const F = []; for (const id in SLOTS) F.push({ id, ...lugarBt(id) });
     const prende = q => { q.x = naTela(q.x, q.r + 3, borda.e - 6, borda.d - 6, L); q.y = naTela(q.y, q.r + 3, 4, 2, A); }; for (const q of F) prende(q);
-    // Grandes demais para a tela: os que não foram mexidos se afastam até deixarem de se cobrir.
-    if (escala > cabe) for (let n = 0; n < 60; n++) { let bate = false; for (const a of F) for (const b of F) { if (a === b || !b.solto) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, m = a.r + b.r + 5 - d; if (m <= .3) continue; bate = true; const f = m * (a.solto ? .5 : 1) / d; b.x += dx * f; b.y += dy * f; if (a.solto) { a.x -= dx * f; a.y -= dy * f; } } for (const q of F) prende(q); if (!bate) break; }
+    // Grandes demais para a tela, ou pequenos a ponto de baterem no tamanho mínimo de toque: os que não foram mexidos se afastam até deixarem de se cobrir.
+    if (escala > cabe || F.some(q => q.solto && SLOTS[q.id].r * escala < R_MIN)) for (let n = 0; n < 60; n++) { let bate = false; for (const a of F) for (const b of F) { if (a === b || !b.solto) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, m = a.r + b.r + 5 - d; if (m <= .3) continue; bate = true; const f = m * (a.solto ? .5 : 1) / d; b.x += dx * f; b.y += dy * f; if (a.solto) { a.x -= dx * f; a.y -= dy * f; } } for (const q of F) prende(q); if (!bate) break; }
     for (const q of F) { caixas[q.id] = { x: q.x, y: q.y, r: q.r, w: q.r * 2, h: q.r * 2 }; for (const b of bots.values()) if (b.slot === q.id) { b.x = q.x; b.y = q.y; b.r = q.r; varr(b.e, '--r', q.r.toFixed(1)); varr(b.e, 'opacity', (mexida(q.id).o ?? ajustes.v.opacidade) / 100); varr(b.e, 'transform', `translate(${(q.x - q.r).toFixed(1)}px,${(q.y - q.r).toFixed(1)}px)`); } }
     const d = lugarBt('direcional'); d.r = Math.max(32, d.r); d.x = naTela(d.x, d.r + 4, borda.e - 6, borda.d - 6, L); d.y = naTela(d.y, d.r + 4, 0, 0, A); caixas.direcional = { x: d.x, y: d.y, r: d.r, w: d.r * 2, h: d.r * 2 }; varr(R.dir, 'opacity', (mexida('direcional').o ?? 100) / 100);
     controles.definirDirecional({ x: d.x, y: d.y, r: d.r, fixo: ajustes.v.fixo }); zonasAgora();
@@ -219,7 +219,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
     if (!ultEu) { ['01', '24', '5'].forEach((t, i) => texto(R.rel[i], t)); texto(R.vivos, '30'); texto(R.abates, '0'); texto(R.num, '100'); texto(R.stand, 'Sem Stand'); texto(R.bairro, 'Rua das Lojas'); telas(); try { bussola({ campos: [], itens: [] }, { x: 0, z: 0, stand: { d: {} } }, { giro: 0 }); } catch { /* só um exemplo */ } }
   }
   const api = {
-    raiz: h, mapa, avisar, cartao, alternarMapa, arrumar, montar, manter, empe, lado, mexida, registro, get caixas() { return caixas; },
+    raiz: h, mapa, direcional, avisar, cartao, alternarMapa, arrumar, montar, manter, empe, lado, mexida, registro, get caixas() { return caixas; },
     rascunhar(id, rec) { rascunho = id ? { id, rec } : null; if (!id) return arrumar(); if (PE[id]) porPeca(id); else { porBotoes(); descanso(); } },
     destacar(id) { for (const e of h.querySelectorAll('.escolhido')) e.classList.remove('escolhido'); if (!id) return; (PE[id] || (id === 'direcional' ? R.dir : [...bots.values()].find(b => b.slot === id)?.e))?.classList.add('escolhido'); },
     get bots() { return bots; }, get itemPerto() { return itemPerto; }, get solta() { return solta; }, get troca() { return troca; }, get editando() { return editando; }, get arrumando() { return editando === 'editar'; }, get escala() { return escala; },

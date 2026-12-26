@@ -65,7 +65,7 @@ export function criarPos(renderer) {
       cena.traverse(o => { if (o.isLight) luzes.push(o); else if (o.material && o.geometry && !ja.has(o.material)) { ja.add(o.material); L.push(o); } });
       const antes = quente && P.length;
       for (const o of L) { renderer.setRenderTarget(area); renderer.compile(o, camera, cena); renderer.setRenderTarget(null); if (fundo) await vez(); } for (const q of [cheio, so]) { m.material = q; renderer.compile(sc, cam); }
-      if (fundo) { const ini = performance.now(); let n; while ((n = P.filter(p => p.isReady()).length) < P.length && performance.now() - ini < 12000) { anda?.(.5 * n / P.length); await vez(30); } }
+      if (fundo) { const ini = performance.now(); let n; while ((n = P.filter(p => p.isReady()).length) < P.length && performance.now() - ini < 12000) { if (anda?.(.5 * n / P.length) === false) return; await vez(30); } }
       if (antes === P.length) return; quente = true; // segunda partida: nada novo a preparar
       const C = camera.clone(), k0 = fundo ? .5 : 0, sombras = luzes.map(l => l.shadow && [l.shadow, l.shadow.autoUpdate, l.shadow.needsUpdate]).filter(Boolean); C.layers.set(31); for (const l of luzes) l.layers.enable(31); for (const [s] of sombras) s.autoUpdate = s.needsUpdate = false;
       const aparar = v => { area.scissorTest = v; area.scissor.set(0, 0, v ? 8 : area.width, v ? 8 : area.height); };
@@ -74,11 +74,11 @@ export function criarPos(renderer) {
         o.visible = true; o.frustumCulled = false; o.layers.enable(31); if (o.isInstancedMesh && !o.count) o.count = 1; if (G.isInstancedBufferGeometry && !G.instanceCount) G.instanceCount = 1; if (!G.drawRange.count) G.setDrawRange(0, 3);
         aparar(true); try { renderer.setRenderTarget(area); renderer.render(cena, C); } catch { /* o que não der para adiantar fica para a hora */ } renderer.setRenderTarget(null); aparar(false);
         o.visible = at[0]; if (o.isInstancedMesh) o.count = at[1]; if (G.isInstancedBufferGeometry) G.instanceCount = at[2]; G.setDrawRange(at[3], at[4]); o.frustumCulled = at[5]; o.layers.disable(31); for (const q of pais) q.visible = false;
-        anda?.(k0 + (1 - k0) * (i + 1) / L.length); await acabou();
+        if (anda?.(k0 + (1 - k0) * (i + 1) / L.length) === false) return; await acabou(); // `anda` devolve false quando a partida já abriu ou foi abandonada
       }
-        const T1 = []; cena.traverse(o => { if (!o.isLight && !o.layers.isEnabled(31)) { o.layers.enable(31); T1.push(o); } }); for (const [q] of sombras) q.needsUpdate = true; aparar(true); try { renderer.setRenderTarget(area); renderer.render(cena, C); } catch { /* fica para a hora */ } renderer.setRenderTarget(null); aparar(false); for (const o of T1) o.layers.disable(31); await acabou(); // a sombra tem desenhos próprios
+        const T1 = [], T2 = []; cena.traverse(o => { if (!o.isLight && !o.layers.isEnabled(31)) { o.layers.enable(31); T1.push(o); } if (o.castShadow && o.geometry) { T2.push([o, o.visible, o.count, o.frustumCulled]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; } }); for (const [q] of sombras) q.needsUpdate = true; aparar(true); try { renderer.setRenderTarget(area); renderer.render(cena, C); } catch { /* fica para a hora */ } renderer.setRenderTarget(null); aparar(false); for (const o of T1) o.layers.disable(31); for (const [o, v, n, f] of T2) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; } await acabou(); // a sombra tem desenhos próprios, até de quem ainda está escondido ou longe
         renderer.setScissor(0, 0, 8, 8); renderer.setScissorTest(true); const au = renderer.autoClear; renderer.autoClear = false; for (const q of [cheio, so]) { m.material = q; renderer.render(sc, cam); } renderer.autoClear = au; renderer.setScissorTest(false); await acabou();
-      } finally { renderer.setRenderTarget(null); for (const l of luzes) l.layers.disable(31); for (const [s, a, n] of sombras) { s.autoUpdate = a; s.needsUpdate = n; } }
+      } finally { for (const p of P) p.usedTimes++; /* o que ficou pronto não é jogado fora quando o último dono some: refazer no meio da luta engasga */ renderer.setRenderTarget(null); for (const l of luzes) l.layers.disable(31); for (const [s, a, n] of sombras) { s.autoUpdate = a; s.needsUpdate = n; } }
     },
     desenhar(cena, camera) {
       preparar(); const ac = renderer.autoClear; renderer.autoClear = true;
