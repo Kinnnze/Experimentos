@@ -92,7 +92,7 @@ function quadro(agora) {
   const dn = Math.max(n * DT, dt); w.eventos = fatos;
   tela.atualizar(w, eu, { fatos, pulados, falta }, dn); tela.camera.aplicar(cam);
   const visto = tela.observado() === euId ? eu : porId(w, tela.observado()) || eu;
-  luz.atualizar({ foco: visto, tu: w.tempo.relogio ?? w.t, dt: dn, apagado: U.uApaga.value });
+  luz.atualizar({ foco: visto, tu: (w.tempo.relogio ?? w.t) + (w.tempo.cosmico || 0), dt: dn, apagado: U.uApaga.value });
   cidade.atualizar(w, cam, dn, opCidade());
   itens.atualizar(w, cam, w.tempo.relogio ?? w.t, agora / 1000); itens.mostrar(!lugarDe(w, visto));
   bonecos.atualizar(w, { eu: visto, camera: cam, dt: dn, enxerga, soltos: id => { const l = porId(w, id); return l && l.cmd ? ef.livre(l) : 0; }, oculto: tela.camera.esconderCorpo ? visto : null });
