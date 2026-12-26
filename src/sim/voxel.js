@@ -20,38 +20,110 @@ const PEDACO = 16; // a grade de busca tem células de 16 m
 const chaves = e => { const r = []; for (let i = Math.floor(e.x / PEDACO); i <= Math.floor((e.x + e.nx * VOX) / PEDACO); i++) for (let j = Math.floor(e.z / PEDACO); j <= Math.floor((e.z + e.nz * VOX) / PEDACO); j++) r.push(j * 4096 + i); return r; };
 // Estrutura fixa: (x,y,z) é o canto de menor valor. idx = (iy*nz + iz)*nx + ix.
 export function criarEstrutura(w, { x, y, z, nx, ny, nz, tipo = 'predio', mat, info = null, solta = false }) {
-  const e = { id: w.proxEst = (w.proxEst || 0) + 1, x, y, z, nx, ny, nz, tipo, info, mat: mat || new Uint8Array(nx * ny * nz), dano: null, ver: 0, abalo: false, solta };
-  w.est.set(e.id, e); if (!solta) indexar(w, e); return e;
+  // `ver` começa num valor inédito: um id reaproveitado depois de voltar no tempo nunca parece ser a mesma malha.
+  const e = { id: w.proxEst = (w.proxEst || 0) + 1, x, y, z, nx, ny, nz, tipo, info, mat: mat || new Uint8Array(nx * ny * nz), dano: null, ver: (w.serie = (w.serie || 0) + 1) * 1e6, solta };
+  w.est.set(e.id, e); w.diario.push([4, e.id, 0, 0, 0]); if (!solta) indexar(w, e); return e;
 }
+export function removerEstrutura(w, e) { w.diario.push([5, e, 0, 0, 0]); w.est.delete(e.id); if (!e.solta) desindexar(w, e); }
+function desindexar(w, e) { for (const k of chaves(e)) { const l = w.grade.get(k), i = l ? l.indexOf(e.id) : -1; if (i >= 0) l.splice(i, 1); } }
 export function indexar(w, e) { for (const k of chaves(e)) { let l = w.grade.get(k); if (!l) w.grade.set(k, l = []); l.push(e.id); } }
 export const ind = (e, ix, iy, iz) => (iy * e.nz + iz) * e.nx + ix;
 export function perto(w, x, z, r, f) { // estruturas fixas que podem tocar o círculo
-  const visto = new Set();
-  for (let i = Math.floor((x - r) / PEDACO); i <= Math.floor((x + r) / PEDACO); i++) for (let j = Math.floor((z - r) / PEDACO); j <= Math.floor((z + r) / PEDACO); j++) for (const id of w.grade.get(j * 4096 + i) || []) {
-    if (visto.has(id)) continue; visto.add(id); const e = w.est.get(id);
-    if (e && x + r > e.x && x - r < e.x + e.nx * VOX && z + r > e.z && z - r < e.z + e.nz * VOX) f(e);
+  const i0 = Math.floor((x - r) / PEDACO), i1 = Math.floor((x + r) / PEDACO), j0 = Math.floor((z - r) / PEDACO), j1 = Math.floor((z + r) / PEDACO);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const l = w.grade.get(j * 4096 + i); if (!l) continue;
+    for (let k = 0; k < l.length; k++) {
+      const e = w.est.get(l[k]); if (!e || x + r <= e.x || x - r >= e.x + e.nx * VOX || z + r <= e.z || z - r >= e.z + e.nz * VOX) continue;
+      // cada uma aparece em várias células: só vale na primeira que a busca encontra
+      if (i !== Math.max(i0, Math.floor(e.x / PEDACO)) || j !== Math.max(j0, Math.floor(e.z / PEDACO))) continue;
+      f(e);
+    }
   }
 }
-export function mexerBloco(w, e, i, mat, dano = 0) { w.diario.push([0, e.id, i, e.mat[i], e.dano ? e.dano[i] : 0]); if (dano && !e.dano) e.dano = new Uint8Array(e.mat.length); e.mat[i] = mat; if (e.dano) e.dano[i] = dano; e.ver++; }
+// `w.abalados`: estruturas que perderam bloquinhos e ainda não foram conferidas { id: { t: tick, a: autor } }. Dado puro, vai nas fotos.
+export function abalar(w, e, autor) { const A = w.abalados ||= {}, v = A[e.id]; if (!v) A[e.id] = { t: w.tick, a: autor }; else if (autor !== undefined) v.a = autor; }
+// Na primeira mudança guarda como a construção era: é dali que sai a carga que ela foi feita para aguentar.
+const primeira = e => { if (!e.solta && !e.orig && !e.projeto) e.orig = e.mat.slice(); };
+export function mexerBloco(w, e, i, mat, dano = 0, autor) {
+  primeira(e); w.diario.push([0, e.id, i, e.mat[i], e.dano ? e.dano[i] : 0]);
+  if (dano && !e.dano) e.dano = new Uint8Array(e.mat.length); if (!mat && e.mat[i]) abalar(w, e, autor);
+  e.mat[i] = mat; if (e.dano) e.dano[i] = dano; e.ver++;
+}
+// Tira muitos bloquinhos de uma vez (lista de índices), com um único registro no diário.
+export function tirarBlocos(w, e, lista, autor, abala = true) {
+  if (!lista.length) return; primeira(e); const L = Int32Array.from(lista), v = new Uint8Array(L.length), d = e.dano ? new Uint8Array(L.length) : null;
+  for (let k = 0; k < L.length; k++) { v[k] = e.mat[L[k]]; e.mat[L[k]] = 0; if (d) { d[k] = e.dano[L[k]]; e.dano[L[k]] = 0; } }
+  w.diario.push([6, e.id, L, v, d]); e.ver++; if (abala) abalar(w, e, autor);
+}
 export function mexerProp(w, i, vivo) { w.diario.push([3, 0, i, w.props[i].vivo, 0]); w.props[i].vivo = vivo; w.propsVer = (w.propsVer || 0) + 1; }
 export function desfazerAte(w, marca) {
   const D = w.diario, T = w.terreno;
-  while (D.length > marca) {
+  const ate = Math.max(0, marca - (w.diarioBase || 0));
+  while (D.length > ate) {
     const [t, id, i, v, d] = D.pop();
     if (t === 0) { const e = w.est.get(id); if (e) { e.mat[i] = v; if (e.dano) e.dano[i] = d; e.ver++; } }
     else if (t === 1) { T.alt[i] = v; T.sujo.add(((i / T.n | 0) >> 5) * 4096 + ((i % T.n) >> 5)); T.ver++; }
-    else if (t === 2) T.sup[i] = v; else { w.props[i].vivo = v; w.propsVer++; }
+    else if (t === 2) { T.sup[i] = v; T.sujo.add(((i / w.lado | 0) >> 5) * 4096 + ((i % w.lado) >> 5)); T.ver++; }
+    else if (t === 4) { const e = w.est.get(id); if (e) { w.est.delete(id); if (!e.solta) desindexar(w, e); } w.proxEst = id - 1; }
+    else if (t === 5) { w.est.set(id.id, id); if (!id.solta) indexar(w, id); id.ver++; }
+    else if (t === 6) { const e = w.est.get(id); if (e) { for (let k = 0; k < i.length; k++) { e.mat[i[k]] = v[k]; if (e.dano) e.dano[i[k]] = d ? d[k] : 0; } e.ver++; } }
+    else { w.props[i].vivo = v; w.propsVer++; }
   }
 }
-// Material sólido num ponto (0 = livre). Não considera o chão.
-export function solidoEm(w, x, y, z) { let r = 0; perto(w, x, z, 0.01, e => { if (r) return; const i = Math.floor((x - e.x) / VOX), j = Math.floor((y - e.y) / VOX), k = Math.floor((z - e.z) / VOX); if (i >= 0 && j >= 0 && k >= 0 && i < e.nx && j < e.ny && k < e.nz) r = e.mat[ind(e, i, j, k)]; }); return r; }
-// Raio até bater em bloco ou chão: { d, x, y, z, e, i } ou null.
-export function raio(w, ox, oy, oz, dx, dy, dz, max) {
-  const p = 0.2; for (let d = 0; d <= max; d += p) {
-    const x = ox + dx * d, y = oy + dy * d, z = oz + dz * d; if (y <= alturaEm(w, x, z)) return { d, x, y, z, chao: true };
-    let r = null; perto(w, x, z, 0.01, e => { if (r) return; const i = Math.floor((x - e.x) / VOX), j = Math.floor((y - e.y) / VOX), k = Math.floor((z - e.z) / VOX); if (i >= 0 && j >= 0 && k >= 0 && i < e.nx && j < e.ny && k < e.nz) { const q = ind(e, i, j, k); if (e.mat[q]) r = { d, x, y, z, e, i: q }; } }); if (r) return r;
+// Diário só precisa alcançar a foto mais antiga guardada; o resto é esquecido. `marca` é contada desde o começo da partida.
+export const marcaAgora = w => (w.diarioBase || 0) + w.diario.length;
+export function esquecerDiario(w, marca) { const n = marca - (w.diarioBase || 0); if (n < 20000) return; w.diario = w.diario.slice(n); w.diarioBase = marca; }
+const blocoEm = (e, x, y, z) => { const i = Math.floor((x - e.x) / VOX), j = Math.floor((y - e.y) / VOX), k = Math.floor((z - e.z) / VOX); return i >= 0 && j >= 0 && k >= 0 && i < e.nx && j < e.ny && k < e.nz ? e.mat[(j * e.nz + k) * e.nx + i] : 0; };
+// Material sólido num ponto (0 = livre). Não considera o chão nem pedaços soltos.
+export function solidoEm(w, x, y, z) {
+  const l = w.grade.get(Math.floor(z / PEDACO) * 4096 + Math.floor(x / PEDACO)); if (!l) return 0;
+  for (let k = 0; k < l.length; k++) { const e = w.est.get(l[k]), m = e ? blocoEm(e, x, y, z) : 0; if (m) return m; } return 0;
+}
+// Raio dentro de uma grade, bloquinho por bloquinho. A origem é relativa ao canto dela. { d, i, nx, ny, nz } ou null.
+export function raioGrade(e, ox, oy, oz, dx, dy, dz, max) {
+  let t0 = 0, t1 = max, eixo = -1; const O = [ox, oy, oz], D = [dx, dy, dz], L = [e.nx, e.ny, e.nz];
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(D[a]) < 1e-9) { if (O[a] < 0 || O[a] >= L[a] * VOX) return null; continue; }
+    let p = -O[a] / D[a], q = (L[a] * VOX - O[a]) / D[a]; if (p > q) { const x = p; p = q; q = x; }
+    if (p > t0) { t0 = p; eixo = a; } if (q < t1) t1 = q; if (t0 > t1) return null;
+  }
+  const c = [0, 0, 0], s = [0, 0, 0], T = [0, 0, 0], P = [0, 0, 0];
+  for (let a = 0; a < 3; a++) {
+    c[a] = limitar(Math.floor((O[a] + D[a] * t0) / VOX), 0, L[a] - 1); s[a] = D[a] > 0 ? 1 : -1;
+    P[a] = Math.abs(D[a]) < 1e-9 ? Infinity : VOX / Math.abs(D[a]); T[a] = P[a] === Infinity ? Infinity : ((c[a] + (s[a] > 0 ? 1 : 0)) * VOX - O[a]) / D[a];
+  }
+  for (let d = t0; d <= t1;) {
+    const i = (c[1] * e.nz + c[2]) * e.nx + c[0];
+    if (e.mat[i]) return { d, i, nx: eixo === 0 ? -s[0] : 0, ny: eixo === 1 ? -s[1] : eixo < 0 ? 1 : 0, nz: eixo === 2 ? -s[2] : 0 };
+    eixo = T[0] < T[1] ? (T[0] < T[2] ? 0 : 2) : T[1] < T[2] ? 1 : 2;
+    d = T[eixo]; T[eixo] += P[eixo]; c[eixo] += s[eixo]; if (c[eixo] < 0 || c[eixo] >= L[eixo]) return null;
   }
   return null;
+}
+// Raio até bater em bloco fixo ou chão: { d, x, y, z, nx, ny, nz, e, i } ou { ..., chao: true } ou null.
+export function raio(w, ox, oy, oz, dx, dy, dz, max) {
+  let r = null, lim = max; const vistos = [];
+  // anda pelas células de 16 m que o raio cruza
+  let ci = Math.floor(ox / PEDACO), cj = Math.floor(oz / PEDACO); const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1;
+  const pi = Math.abs(dx) < 1e-9 ? Infinity : PEDACO / Math.abs(dx), pj = Math.abs(dz) < 1e-9 ? Infinity : PEDACO / Math.abs(dz);
+  let ti = pi === Infinity ? Infinity : ((ci + (si > 0 ? 1 : 0)) * PEDACO - ox) / dx, tj = pj === Infinity ? Infinity : ((cj + (sj > 0 ? 1 : 0)) * PEDACO - oz) / dz;
+  for (let d = 0; d <= lim;) {
+    const l = w.grade.get(cj * 4096 + ci);
+    if (l) for (let k = 0; k < l.length; k++) {
+      const id = l[k]; if (vistos.includes(id)) continue; vistos.push(id); const e = w.est.get(id); if (!e) continue;
+      const b = raioGrade(e, ox - e.x, oy - e.y, oz - e.z, dx, dy, dz, lim); if (b && (!r || b.d < r.d)) { r = b; r.e = e; lim = b.d; }
+    }
+    if (ti < tj) { d = ti; ti += pi; ci += si; } else { d = tj; tj += pj; cj += sj; }
+  }
+  // chão: de meio em meio metro e depois afina
+  let a = 0; for (let d = 0; ; d = Math.min(lim, d + VOX)) {
+    if (oy + dy * d <= alturaEm(w, ox + dx * d, oz + dz * d)) {
+      let b = d; for (let k = 0; k < 8 && b > a; k++) { const m = (a + b) / 2; if (oy + dy * m <= alturaEm(w, ox + dx * m, oz + dz * m)) b = m; else a = m; }
+      return { d: b, x: ox + dx * b, y: oy + dy * b, z: oz + dz * b, nx: 0, ny: 1, nz: 0, chao: true };
+    }
+    if (d >= lim) break; a = d;
+  }
+  if (r) { r.x = ox + dx * r.d; r.y = oy + dy * r.d; r.z = oz + dz * r.d; } return r;
 }
 export const ve = (w, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1; return !raio(w, a.x, a.y, a.z, dx / d, dy / d, dz / d, d - 0.3); };
 export const aguenta = v => MAT[v & 15].aguenta;

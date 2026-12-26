@@ -15,8 +15,9 @@ export function sorteio(w) {
 export const entre = (w, a, b) => a + sorteio(w) * (b - a);
 export const escolher = (w, l) => l[Math.floor(sorteio(w) * l.length)];
 // Cópia de dado puro. Vetores tipados e funções não entram no estado que é copiado.
+// O que está congelado (Object.freeze) nunca muda, então é compartilhado em vez de copiado.
 export function clonar(o) {
-  if (o === null || typeof o !== 'object') return o;
+  if (o === null || typeof o !== 'object' || Object.isFrozen(o)) return o;
   if (Array.isArray(o)) { const r = new Array(o.length); for (let i = 0; i < o.length; i++) r[i] = clonar(o[i]); return r; }
-  const r = {}; for (const k in o) r[k] = clonar(o[k]); return r;
+  const r = { ...o }; for (const k in r) { const v = r[k]; if (v !== null && typeof v === 'object') r[k] = clonar(v); } return r;
 }

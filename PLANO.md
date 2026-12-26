@@ -12,6 +12,15 @@ Decisões da usuária, que mandam em tudo:
 - IA difícil, que entende as próprias habilidades, a hora certa e combos. Pode misturar estilos na cidade.
 - Textos curtos, em português do Brasil, impessoais, nunca em primeira pessoa. Nada de texto sobre a construção do jogo na tela.
 
+Decisões de 26/12, depois da pesquisa:
+- **Mandom desfaz mortes** dos últimos 6 s. Com um Mandom vivo, a queda só é definitiva após 6 s (a partida só declara vencedor depois disso, e a tela de quem caiu diz que ainda há chance).
+- **Requiem é permanente, com limite:** recarga longa, e o retorno ao zero age sobre um ataque (um agressor) por vez.
+- **Made in Heaven começa como Whitesnake** (nivel 0: discos de Stand e de memória, ilusão, ácido, revólver). A flecha dourada faz o papel do osso do DIO e do bebê verde: vira **C-MOON** (nivel 1: gravidade). O C-MOON evolui para **Made in Heaven** (nivel 2) de um jeito parecido com a obra: precisa ir a um lugar e momento certos (um ponto do mapa que só ele sente, onde a gravidade é ideal, com a lua) e resistir ali. id do módulo: `madeinheaven`.
+- **Sem Stand, os Stands dos outros são um vulto** transparente (`enxerga` devolve `'vulto'`).
+- **D4C, segunda chance:** só para quem trouxe antes outra versão de si, que é um corpo vulnerável no mundo.
+- **Tusk ACT 4:** carrega com qualquer velocidade acumulada (correr, cair, carro, explosão). Sem cavalo.
+- Vermelho é básico do Gojo. O Roxo nasce sempre que Azul e Vermelho ocupam o mesmo ponto; a flecha dourada libera o botão Roxo e o Vazio.
+
 ## Arquitetura
 Módulos ES em `src/`, montados por `npm run montar` em um único `jogo.js` (script comum). three r170. Sem rede, sem arquivo externo: texturas, modelos e sons são gerados ou embutidos.
 `src/sim/**`, `src/stands/**` e `src/ia/**` são **puros**: rodam no node, sem DOM, sem three, sem Math.random/Date (usar `sorteio(w)`), sem estado fora de `w`. Isso mantém previsão e volta no tempo exatas.
@@ -39,12 +48,19 @@ Ler `src/sim/base.js`, `materiais.js`, `leis.js`, `mundo.js`, `voxel.js` antes d
 - `leis.*`: um poder registra leis (ritmo, espaço, força, contato, dano, consciência, comando, visível, passo) que leem `w.tempo`, `w.campos` e `l.stand`. Registrar uma vez, ao carregar o módulo.
 - `consciente(w, l)` falso = o lutador não vive o instante. `avancarPara` calcula tudo e quem joga vê só o salto. Vale igual para bots (memória da IA não aprende nada nesse intervalo).
 - `enxerga(w, observador, coisa)`: cena, som e HUD perguntam antes de mostrar entidade, campo, efeito ou fato. `soDe: id` mostra só para aquele; `deStand: true` só para quem tem Stand.
+- `camada` (dimensão) por entidade, `distReal(w,a,b)` para tudo que se espalha ou atrai (explosão, campo, alcance de golpe), `sabe(w,l,assunto,alvo)` antes de a IA usar uma informação.
+- `l.giro3 = { x,y,z }` (rad/s) é a rotação do corpo, com energia ½·I·ω², I = 0,4·m·r². Tiros e corpos podem trazer `wx,wy,wz`, e o contato transfere giro. `d.origem` em `ferir` diz de onde veio o golpe; `tiro.origem` idem.
 - Histórico: 8 s de fotos (`fotoDe`, `restaurar`) e diário do cenário. `imaginar(w, s, ver)` roda o futuro e desfaz. Depois de `restaurar`, referências antigas a lutadores não valem: buscar por id.
 - Eventos em `w.eventos`: `{t, x, y, z, ...}`, a ligação entre simulação, som, efeitos e IA. Já existem: dano, morreu, quebrou, explosao. Quem criar um novo anota na tabela no fim deste arquivo.
 - Corpos (`w.corpos`): `{ id, tipo:'carro'|'pedaco'|'caco'|'prop'|..., x,y,z, vx,vy,vz, r, m, q:[x,y,z,w], wx,wy,wz, quica, parado, est? }`.
 - Tiros (`w.tiros`): `{ id, tipo, dono, x,y,z, vx,vy,vz, r, m, vida, leve, deStand? }`.
 - Itens (`w.itens`): `{ id, tipo:'flecha'|'flechaDourada'|'arma'|'cura', x,y,z, dados }`.
 - Campos (`w.campos`): `{ id, tipo, dono, x,y,z, r, vida, ... }`.
+
+- Corpo rígido (tem `I`): `h` (meias medidas, carro e prop) ou `est` + `c` (pedaço: `w.est.get(est)` é a grade de bloquinhos, `c` o centro de massa nela). Ponto do mundo = posição + q · (ponto da grade − c). `pts, I, h, c, dim` são congelados: trocar inteiros, nunca mexer por dentro.
+- `mexerBloco`/`tirarBlocos` já registram o abalo em `w.abalados`; a física confere a construção alguns instantes depois. `e.abalo` não existe mais.
+- Carro: `casco` (J acumulados; acima de 45 kJ o tanque explode), `queimado`, `freio`, `motor: { v, dir }`. Lutador: `agil` (velocidade), `leve` (gravidade), `baixo` (para onde a gravidade dele aponta), `camada`, `ar` (s fora do chão), `semChoque`.
+- Água: onde `SUP.agua` e o chão está abaixo de `w.cidade.nivelAgua` (0 se não houver).
 
 ### Módulo de Stand
 ```js
@@ -60,6 +76,14 @@ registrar({
   ia: { distancia: [min, max], avaliar(w, l, ctx) => [{ botao, valor: 0..1, mira?, segura?, motivo }], combos: [...] },
 })
 ```
+**O que a IA passa e espera** (`src/ia`). Tudo em `ctx` é o que o bot *percebe* (atrasado, com erro, só o que `enxerga`/`sabe` deixam); não procurar inimigos em `w.lutadores` dentro de `avaliar`.
+- `ctx.alvo` (ou `null`): `{ id, x,y,z, vx,vy,vz, dist, visto, idade, vida, stand, nivel, chao, preparo, tonto, costas, parede }`: `visto` agora, `idade` s desde que foi visto, `stand` só se já foi descoberto, `preparo` id do botão que está preparando, `costas` true se está de costas para o bot, `parede` m até uma parede atrás dele.
+- `ctx.inimigos`: lista no mesmo formato, do mais perto ao mais longe. `ctx.ameacas`: `[{ tipo, t, x,y,z, vx,vy,vz, E, autor }]`, `t` = segundos até acertar.
+- `ctx.dist`, `ctx.ve` (linha livre até o alvo), `ctx.vida` e `ctx.folego` (0..1), `ctx.perigo` (0..1), `ctx.fuga` (quer sair), `ctx.pronto(botao)`, `ctx.prever(alvo, t)` → ponto, `ctx.mirar(alvo, velocidade, cai)` → ponto já com antecipação e erro de mira.
+- `avaliar` devolve `[{ botao, valor: 0..1, mira?: ponto, segura?: s, motivo }]`. Valor acima de ~0,35 vale a pena; 0,9 = agora ou nunca. `mira` ausente = o alvo.
+- `combos: [{ nome, valor: 0..1, quando(w,l,ctx) => bool, passos: [{ botao?, segura?: s, mira?(w,l,ctx) => ponto, espera?: s, ate?(w,l,ctx) => bool, max?: s, andar?: 'perto'|'longe'|'lado'|'parado'|'tras'|ponto, pulo? }], aborta?(w,l,ctx) => bool }]`. Cada passo aperta `botao` por `segura` s, depois espera `espera` s ou até `ate` (no máximo `max`).
+- `ia.distancia` pode ser função `(w,l,ctx) => [min,max]`. `ia.passiva(w,l,ctx)` opcional: ponto aonde o Stand quer ir (ex.: lugar do C-MOON).
+
 `l.stand = { id, nivel, rec, d }`, tudo dado puro. `l.s` é o corpo do Stand, levado por força (mola com amortecimento) até a pose desejada; `l.s.pose` ('guarda','rajada','golpe','apontar','proteger','flutuar', ou própria) e `l.s.alvo` dizem à animação o que fazer.
 
 ## Orçamento
@@ -72,6 +96,14 @@ Um `passo` com 30 lutadores: até 1,5 ms no node desta máquina (celular é ~4×
 | t | campos | de quem |
 |---|---|---|
 | dano | alvo, autor, n, tipo | Física |
+| stand / usou / preparou / interrompido | quem, stand, nivel, botao | comum.js |
+| soco / grito | quem, E, dx,dy,dz / txt | comum.js |
 | morreu | alvo, autor, tipo | Física |
-| quebrou | mat, vx, vy, vz | Física |
+| quebrou | mat, vx, vy, vz, n (quantos bloquinhos este fato representa) | Física |
 | explosao | E, R, autor, tipo | Física |
+| tiro / cravou / furou / ricochete | tiro, tipo, dono, vx,vy,vz / alvo, mat / mat / mat | Física |
+| acertou / rebateu / bloqueou | alvo, dono, tiro, E, stand / autor, tiro / quem, E absorvida | Física |
+| baque / cratera / apagou | E, corpo, m / R / R, n, autor | Física |
+| estalo / desabou / rachou | est, n (apoio esmagado, aviso de queda) / corpo, est, m, n / corpo, m, E | Física |
+| propCaiu / sumiu | prop, id, corpo / corpo (entulho retirado) | Física |
+| pulou / pousou / escalou / mergulhou | quem (pousou: E da queda) | Física |

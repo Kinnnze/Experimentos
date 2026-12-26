@@ -1,7 +1,7 @@
 // O estado inteiro da partida, o histórico e o avanço de um instante.
 import { DT, RAIO, MASSA, VIDA, clonar, sorteio } from './base.js';
 import { leis, ritmoDe, consciente } from './leis.js';
-import { criarTerreno, mexerBloco, desfazerAte } from './voxel.js';
+import { criarTerreno, mexerBloco, desfazerAte, marcaAgora, esquecerDiario } from './voxel.js';
 import { moverTudo } from './fisica.js';
 
 /* w = {
@@ -11,7 +11,7 @@ import { moverTudo } from './fisica.js';
   lutadores, corpos, tiros, campos, itens, zona, tempo, // dado puro: copiado nas fotos do histórico
   eventos,                           // fatos deste instante, para som, efeitos e IA: { t:'nome', x,y,z, ... }
 } */
-const PUROS = ['rng', 'tick', 't', 'proximo', 'lutadores', 'corpos', 'tiros', 'campos', 'itens', 'zona', 'tempo', 'partida'];
+export const PUROS = ['rng', 'tick', 't', 'proximo', 'lutadores', 'corpos', 'tiros', 'campos', 'itens', 'zona', 'tempo', 'partida', 'abalados'];
 
 export function criarMundo({ semente = 1, lado = 128 } = {}) {
   return {
@@ -20,7 +20,8 @@ export function criarMundo({ semente = 1, lado = 128 } = {}) {
     lutadores: [], corpos: [], tiros: [], campos: [], itens: [],
     zona: { x: lado / 2, z: lado / 2, r: lado, alvo: null, dano: 0 }, // área segura
     tempo: {}, partida: { viva: true, vencedor: null }, // `tempo`: leis globais de tempo em vigor, cada Stand escreve na própria chave
-    eventos: [], diario: [], fotos: [], linha: 0, historico: 8,
+    abalados: {}, // estruturas que perderam bloquinhos e esperam a conferência da física
+    eventos: [], diario: [], diarioBase: 0, fotos: [], linha: 0, historico: 8,
   };
 }
 export const novoId = (w, p) => p + w.proximo++;
@@ -44,21 +45,33 @@ export const vivos = w => w.lutadores.filter(l => !l.morto);
 export const porId = (w, id) => w.lutadores.find(l => l.id === id) || w.corpos.find(c => c.id === id);
 
 // ---------- histórico ----------
-export function fotografar(w) { const f = {}; for (const k of PUROS) f[k] = clonar(w[k]); f.marca = w.diario.length; return f; }
+export function fotografar(w) { const f = {}; for (const k of PUROS) f[k] = clonar(w[k]); f.marca = marcaAgora(w); return f; }
 // Volta o mundo inteiro a uma foto. O que as pessoas lembram e o que está fora do tempo é decisão de quem chama.
-export function restaurar(w, f) { desfazerAte(w, f.marca); for (const k of PUROS) w[k] = clonar(f[k]); w.eventos = []; w.linha++; }
+export function restaurar(w, f) { desfazerAte(w, f.marca); for (const k of PUROS) w[k] = clonar(f[k]); w.eventos = []; w.linha++; if (w.fotos.length && w.fotos[w.fotos.length - 1].tick > f.tick) w.fotos = w.fotos.filter(q => q.tick <= f.tick); } // fotos do futuro desfeito não valem mais
+// Volta de verdade (não é imaginação): também esquece as fotos e âncoras de um futuro que deixou de existir.
+// lembra(l) => true: a pessoa guarda a memória (l.ia) e os comandos de agora; só o corpo dela volta.
+export function voltarPara(w, f, lembra = () => true) {
+  const antes = new Map(w.lutadores.map(l => [l.id, l])); restaurar(w, f);
+  for (const l of w.lutadores) { const a = antes.get(l.id); if (!a) continue; l.cmd = a.cmd; l.antes = a.antes; if (lembra(a)) l.ia = a.ia; }
+  w.fotos = w.fotos.filter(q => q.tick < f.tick); w.fotos.push(f); for (const k in w.ancoras) if (w.ancoras[k].foto.tick > f.tick) delete w.ancoras[k];
+}
+// Um poder pede a volta e ela acontece no fim do instante, quando ninguém mais segura referência a um lutador.
+// pedido: { foto, lembra, antes(w), depois(w) }. Imaginar para aqui: ninguém enxerga além de uma volta no tempo.
+export function pedirVolta(w, pedido) { if (w.simulando) { w.fimDoSonho = true; return; } w.volta ??= pedido; }
 const PASSO_FOTO = 6;
 function guardar(w) {
   if (w.simulando || w.tick % PASSO_FOTO) return;
   w.fotos.push(fotografar(w));
   while (w.fotos.length > w.historico * 60 / PASSO_FOTO) w.fotos.shift();
+  let m = w.fotos[0].marca; for (const k in w.ancoras) m = Math.min(m, w.ancoras[k].foto.marca); // `w.ancoras`: { id: { foto } }, fotos que um poder guardou por mais tempo
+  esquecerDiario(w, m); // uma foto mais velha que `w.historico` não pode mais ser usada
 }
 // Foto de `s` segundos atrás (ou a mais antiga que houver).
 export const fotoDe = (w, s) => { const alvo = w.tick - Math.round(s / DT); let r = w.fotos[0]; for (const f of w.fotos) if (f.tick <= alvo) r = f; return r; };
 // Roda `s` segundos à frente e desfaz tudo. `ver(w)` é chamado a cada instante.
 export function imaginar(w, s, ver) {
-  const f = fotografar(w), ev = w.eventos, linha = w.linha, antes = w.simulando; w.simulando = true;
-  try { for (let i = 0, n = Math.round(s / DT); i < n; i++) { passo(w); if (ver?.(w, i) === false) break; } } finally { restaurar(w, f); w.eventos = ev; w.linha = linha; w.simulando = antes; }
+  const f = fotografar(w), ev = w.eventos, linha = w.linha, antes = w.simulando; w.simulando = true; w.fimDoSonho = false;
+  try { for (let i = 0, n = Math.round(s / DT); i < n; i++) { passo(w); if (ver?.(w, i) === false || w.fimDoSonho) break; } } finally { restaurar(w, f); w.eventos = ev; w.linha = linha; w.simulando = antes; }
 }
 
 // ---------- um instante ----------
@@ -73,6 +86,7 @@ export function passo(w) {
   moverTudo(w, DT);
   for (const f of leis.passo) f(w, DT);
   sistemas.partida?.(w, DT);
+  if (w.volta) { const v = w.volta; w.volta = null; v.antes?.(w); voltarPara(w, v.foto, v.lembra); v.depois?.(w); return; } // recomeça no instante da foto
   w.tick++; w.t += DT;
 }
 // Avança para quem está jogando. O que ele não vive (tempo parado, apagado) é calculado sem mostrar:
