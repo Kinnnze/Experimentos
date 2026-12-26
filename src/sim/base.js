@@ -1,0 +1,22 @@
+// Medidas do jogo: metro, segundo, quilo, joule. O alto é +y.
+export const DT = 1 / 60, G = 9.8, VOX = 0.5; // VOX: lado do bloquinho de que tudo é feito
+export const RAIO = 0.45, MASSA = 60, VIDA = 100;
+export const TAU = Math.PI * 2;
+export const limitar = (v, a, b) => v < a ? a : v > b ? b : v;
+export const mistura = (a, b, k) => a + (b - a) * k;
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+export const distXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const girarPara = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+// Todo acaso da simulação passa por aqui e mora no mundo: assim a previsão e a volta no tempo são exatas.
+export function sorteio(w) {
+  let t = w.rng = (w.rng + 0x6d2b79f5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+export const entre = (w, a, b) => a + sorteio(w) * (b - a);
+export const escolher = (w, l) => l[Math.floor(sorteio(w) * l.length)];
+// Cópia de dado puro. Vetores tipados e funções não entram no estado que é copiado.
+export function clonar(o) {
+  if (o === null || typeof o !== 'object') return o;
+  if (Array.isArray(o)) { const r = new Array(o.length); for (let i = 0; i < o.length; i++) r[i] = clonar(o[i]); return r; }
+  const r = {}; for (const k in o) r[k] = clonar(o[k]); return r;
+}

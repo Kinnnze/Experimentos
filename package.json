@@ -1,0 +1,10 @@
+{
+  "name": "experimentos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "montar": "esbuild src/main.js --bundle --minify --format=iife --target=es2021 --outfile=jogo.js",
+    "teste": "node --test \"testes/*.test.js\""
+  },
+  "devDependencies": { "esbuild": "^0.25.0", "three": "0.170.0" }
+}

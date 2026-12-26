@@ -1,0 +1,86 @@
+// O estado inteiro da partida, o histórico e o avanço de um instante.
+import { DT, RAIO, MASSA, VIDA, clonar, sorteio } from './base.js';
+import { leis, ritmoDe, consciente } from './leis.js';
+import { criarTerreno, mexerBloco, desfazerAte } from './voxel.js';
+import { moverTudo } from './fisica.js';
+
+/* w = {
+  semente, rng, tick, t,            // t em segundos do universo
+  lado,                              // tamanho do mapa em metros (quadrado, de 0 a lado em x e z)
+  terreno, est, props,               // cenário: vetores tipados, mudam só por `mexer*` (ficam no diário)
+  lutadores, corpos, tiros, campos, itens, zona, tempo, // dado puro: copiado nas fotos do histórico
+  eventos,                           // fatos deste instante, para som, efeitos e IA: { t:'nome', x,y,z, ... }
+} */
+const PUROS = ['rng', 'tick', 't', 'proximo', 'lutadores', 'corpos', 'tiros', 'campos', 'itens', 'zona', 'tempo', 'partida'];
+
+export function criarMundo({ semente = 1, lado = 128 } = {}) {
+  return {
+    semente, rng: semente >>> 0, tick: 0, t: 0, proximo: 1, lado,
+    terreno: criarTerreno(lado), est: new Map(), grade: new Map(), props: [], // props: { id, tipo, x, y, z, giro, vivo }
+    lutadores: [], corpos: [], tiros: [], campos: [], itens: [],
+    zona: { x: lado / 2, z: lado / 2, r: lado, alvo: null, dano: 0 }, // área segura
+    tempo: {}, partida: { viva: true, vencedor: null }, // `tempo`: leis globais de tempo em vigor, cada Stand escreve na própria chave
+    eventos: [], diario: [], fotos: [], linha: 0, historico: 8,
+  };
+}
+export const novoId = (w, p) => p + w.proximo++;
+export const fato = (w, t, o = {}) => { const e = { t, tick: w.tick, ...o }; w.eventos.push(e); return e; };
+
+export function criarLutador(w, { x, y, z, nome = 'Fulano', bot = true, visual = {}, id = novoId(w, 'l') }) {
+  const l = {
+    id, tipo: 'lutador', nome, bot, visual, x, y, z, vx: 0, vy: 0, vz: 0, r: RAIO, m: MASSA, chao: false, ritmo: 1,
+    vida: VIDA, vidaMax: VIDA, morto: false, mortoEm: 0, abates: 0, tonto: 0, folego: 1,
+    olhar: sorteio(w) * 6.28, mira: 0, // direção do corpo (rad, 0 = +z) e inclinação
+    cmd: comandoVazio(), antes: {},
+    stand: null, // { id, nivel, rec: {botao: segundos}, d: {dados próprios} }
+    s: null,     // corpo do Stand: { x,y,z, vx,vy,vz, r, m, fora, pose, poseT, alvo }
+    ia: {},
+  };
+  w.lutadores.push(l); return l;
+}
+// mx/mz: direção no mundo, módulo até 1. b: botões apertados agora. mira: ponto do mundo para onde se aponta.
+export const comandoVazio = () => ({ mx: 0, mz: 0, pulo: false, corre: false, b: {}, mira: null });
+export const vivos = w => w.lutadores.filter(l => !l.morto);
+export const porId = (w, id) => w.lutadores.find(l => l.id === id) || w.corpos.find(c => c.id === id);
+
+// ---------- histórico ----------
+export function fotografar(w) { const f = {}; for (const k of PUROS) f[k] = clonar(w[k]); f.marca = w.diario.length; return f; }
+// Volta o mundo inteiro a uma foto. O que as pessoas lembram e o que está fora do tempo é decisão de quem chama.
+export function restaurar(w, f) { desfazerAte(w, f.marca); for (const k of PUROS) w[k] = clonar(f[k]); w.eventos = []; w.linha++; }
+const PASSO_FOTO = 6;
+function guardar(w) {
+  if (w.simulando || w.tick % PASSO_FOTO) return;
+  w.fotos.push(fotografar(w));
+  while (w.fotos.length > w.historico * 60 / PASSO_FOTO) w.fotos.shift();
+}
+// Foto de `s` segundos atrás (ou a mais antiga que houver).
+export const fotoDe = (w, s) => { const alvo = w.tick - Math.round(s / DT); let r = w.fotos[0]; for (const f of w.fotos) if (f.tick <= alvo) r = f; return r; };
+// Roda `s` segundos à frente e desfaz tudo. `ver(w)` é chamado a cada instante.
+export function imaginar(w, s, ver) {
+  const f = fotografar(w), ev = w.eventos, linha = w.linha, antes = w.simulando; w.simulando = true;
+  try { for (let i = 0, n = Math.round(s / DT); i < n; i++) { passo(w); if (ver?.(w, i) === false) break; } } finally { restaurar(w, f); w.eventos = ev; w.linha = linha; w.simulando = antes; }
+}
+
+// ---------- um instante ----------
+export const sistemas = { pensar: null, agir: null, partida: null }; // preenchidos pela IA, pelos poderes e pela partida
+export function passo(w) {
+  w.eventos = []; guardar(w);
+  sistemas.pensar?.(w, DT);
+  for (const l of w.lutadores) { l.ritmo = l.morto ? 1 : ritmoDe(w, l); }
+  for (const lista of [w.corpos, w.tiros]) for (const o of lista) o.ritmo = ritmoDe(w, o);
+  for (const l of w.lutadores) if (!l.morto) for (const f of leis.comando) f(w, l, l.cmd);
+  sistemas.agir?.(w, DT);
+  moverTudo(w, DT);
+  for (const f of leis.passo) f(w, DT);
+  sistemas.partida?.(w, DT);
+  w.tick++; w.t += DT;
+}
+// Avança para quem está jogando. O que ele não vive (tempo parado, apagado) é calculado sem mostrar:
+// devolve quantos instantes foram pulados e se ainda falta (para continuar no próximo quadro).
+export function avancarPara(w, eu, orcamentoMs = 12, agora = () => performance.now()) {
+  const ini = agora(); let pulados = 0; const fatos = [];
+  passo(w); fatos.push(...w.eventos);
+  while (eu && !eu.morto && !consciente(w, eu)) { if (agora() - ini > orcamentoMs) return { pulados, falta: true, fatos }; passo(w); fatos.push(...w.eventos); pulados++; eu = porId(w, eu.id); }
+  return { pulados, falta: false, fatos };
+}
+export { mexerBloco };
