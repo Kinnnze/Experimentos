@@ -31,7 +31,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   <div class="vinheta"></div>
   <div class="topo">
     <div class="esq"><div class="mapa" data-ui role="button" aria-label="Abrir mapa"><canvas></canvas></div><span class="bairro"></span></div>
-    <div class="centro"><canvas class="bussola"></canvas><div class="relogio" role="timer" aria-label="Relógio do universo"><b></b><i>:</i><b></b><i>,</i><b></b></div><div class="zona" hidden></div></div>
+    <div class="centro"><canvas class="bussola"></canvas><div class="relogio" role="timer" aria-label="Relógio do universo"><b></b><i>:</i><b></b><i>,</i><b></b></div><div class="zona" hidden></div><div class="zona fora destino" role="alert" hidden></div></div>
     <div class="dir"><div class="linha"><div class="conta vivos"><b></b><span>de pé</span></div><div class="conta abates"><b></b><span>abates</span></div><button class="pausa" data-ui aria-label="Pausar">${icone('menu')}</button></div><ul class="feed"></ul></div>
   </div>
   <div class="vida"><div class="nome"><span class="stand"></span><b class="num"></b></div><div class="barra"><i class="atras"></i><i class="cheia"></i></div><div class="folego"><i></i></div></div>
@@ -166,6 +166,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
       // quem está na mira
       const q = !eu.morto && cam.alvo && w.lutadores.find(z => z.id === cam.alvo), on = !!q; some(R.alvo, !on); classe(R.cruz, 'alvo', on); if (on) { texto(R.alvoN, q.nome + (q.stand && enxerga(w, eu, { deStand: true, quem: q.id }) === true ? ' · ' + nomeDe(q) : '')); varr(R.alvoV, '--v', Math.round(q.vida / q.vidaMax * 50) / 50); }
       // área segura
+      { const f = !eu.morto && (w.tempo.destino || []).find(q => q.tipo === 'explode' && q.quem === eu.id && q.t > w.t), D = h.querySelector('.destino'); some(D, !f); if (f) texto(D, `Destino: explodir em ${Math.ceil(f.t - w.t)} s. Derrube a Killer Queen antes`); } // só quem joga lembra do que ainda vai acontecer
       const z = w.zona, d = z?.r ? Math.hypot(observa.x - z.x, observa.z - z.z) - z.r : -1, fora = d > 0 && !observa.morto, resta = z.falta; let zt = ''; if (fora) zt = `Volte para a área: ${Math.round(d)} m`; else if (z.fecha) zt = 'A área está fechando'; else if (resta > 0 && resta < 46) zt = `Área fecha em ${Math.ceil(resta)} s`; if (!zt) zt = lugarIdeal(w, eu); texto(R.zona, zt); some(R.zona, !zt); classe(R.zona, 'fora', fora); classe(R.vinheta, 'fora', fora);
       if ((tMini -= dt) <= 0) { tMini = .07; mapa.desenhar(cMini, observa, cam, { m: 120 }); texto(R.bairro, bairroEm(w, observa.x, observa.z)); if (!R.mapao.hidden) mapa.desenhar(cMao, observa, cam, { grande: true, giro: 0, m: w.lado, cx: w.lado / 2, cz: w.lado / 2, nomes: bairrosDe(w) }); }
       if ((tBus -= dt) <= 0) { tBus = .032; bussola(w, observa, cam); }

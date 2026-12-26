@@ -12,7 +12,7 @@ import * as F from '../sim/fisica.js';
 import { registrar, lei, chamar, estocada, rajada, rumo, lutador, mirado, ameaca, pronto } from './comum.js';
 import { destinar } from './kingcrimson.js';
 
-const ID = 'killerqueen', OBJETO = 240000, AR = 170000, TANQUE = 200000, PRAZO = 60;
+const ID = 'killerqueen', OBJETO = 240000, AR = 170000, TANQUE = 200000, PRAZO = 25, VOLTAS = 2, DESCANSO = 45; // na obra volta cerca de 1 h; aqui, só até a hora em que a bomba foi plantada, para ninguém perder a partida
 const ondeMarca = (w, m) => { if (!m) return null; if (m.tipo === 'lutador') { const a = lutador(w, m.id); return a && !a.morto ? a : null; } if (m.tipo === 'corpo') return w.corpos.find(c => c.id === m.id) || null; if (m.tipo === 'item') return w.itens.find(i => i.id === m.id) || null; if (m.tipo === 'bloco') { const e = w.est.get(m.est); return e && e.mat[m.i] ? m : null; } return m; };
 lei('sabe', (w, l, assunto, alvo) => assunto === 'marca' ? !!l.stand && l.stand.id === ID && (!alvo || l.stand.d.marca?.id === alvo.id) : undefined);
 
@@ -71,11 +71,11 @@ function plantar(w, l) {
   const a = mirado(w, l, 3.4, 1.3); if (!a) return false; const d = l.stand.d; if (d.sheer) { const c = w.corpos.find(q => q.id === d.sheer); if (c) recolher(w, l, c); } d.marca = null; d.poeira = { host: a.id, desde: w.t, perto: null }; if (l.s) { l.s.chamado = 0; l.s.fora = 0; }
   l.antes = { ...l.antes, poeira: true }; if (!w.simulando) (w.ancoras ||= {})[l.id] = { host: a.id, voltas: 0, fatos: [], foto: fotografar(w) }; fato(w, 'plantou', { x: a.x, y: a.y, z: a.z, quem: l.id, host: a.id, soDe: l.id }); return true;
 }
-function desfazer(w, l) { if (l.stand?.d) l.stand.d.poeira = null; if (w.ancoras) delete w.ancoras[l.id]; if (w.tempo.destino) w.tempo.destino = w.tempo.destino.filter(f => !(f.tipo === 'explode' && f.por === l.id)); }
+function desfazer(w, l) { if (l.stand?.d) { l.stand.d.poeira = null; l.stand.rec.poeira = DESCANSO; } if (w.ancoras) delete w.ancoras[l.id]; if (w.tempo.destino) w.tempo.destino = w.tempo.destino.filter(f => !(f.tipo === 'explode' && f.por === l.id)); }
 function morder(w, l, a) { // a miniatura entra no olho de quem descobriu; o que foi explodido vira destino
   const A = w.ancoras?.[l.id], host = l.stand.d.poeira?.host; if (!A || a.morto) return; vaporizar(w, a, l.id, 'poeira'); F.explodir(w, a.x, a.y + 0.2, a.z, 40000, { autor: l.id, tipo: 'poeira' }); if (!a.morto) return;
-  A.fatos.push({ quem: a.id, por: l.id, t: w.t, x: a.x, y: a.y, z: a.z, tipo: 'explode', visto: 'poeira' + l.id }); if (++A.voltas > 3 || w.simulando) { if (!w.simulando) desfazer(w, l); else w.fimDoSonho = true; return; }
-  const s = w.t - A.foto.t, id = l.id, aid = a.id, B = A; pedirVolta(w, { foto: A.foto, lembra: o => o.id === host, depois: q => { q.ancoras[id] = B; for (const f of B.fatos) destinar(q, f); const e = lutador(q, id); if (e?.stand) { e.stand.d.poeira.voltas = B.voltas; e.stand.d.poeira.fatos = B.fatos.map(f => ({ quem: f.quem, t: f.t })); e.stand.rec.poeira = 6; } fato(q, 'poeira', { x: e?.x ?? 0, y: e?.y ?? 0, z: e?.z ?? 0, quem: id, host, alvo: aid, s }); } });
+  A.fatos.push({ quem: a.id, por: l.id, t: w.t, x: a.x, y: a.y, z: a.z, tipo: 'explode', visto: 'poeira' + l.id }); if (++A.voltas > VOLTAS || w.simulando) { if (!w.simulando) desfazer(w, l); else w.fimDoSonho = true; return; }
+  const s = w.t - A.foto.t, id = l.id, aid = a.id, B = A; pedirVolta(w, { foto: A.foto, lembra: o => o.id === host, depois: q => { q.ancoras[id] = B; for (const f of B.fatos) destinar(q, f); const e = lutador(q, id); if (e?.stand) { e.stand.d.poeira.voltas = B.voltas; e.stand.d.poeira.fatos = B.fatos.map(f => ({ quem: f.quem, t: f.t })); e.stand.rec.poeira = 3; } fato(q, 'poeira', { x: e?.x ?? 0, y: e?.y ?? 0, z: e?.z ?? 0, quem: id, host, alvo: aid, s }); } });
 }
 lei('dano', (w, l, d) => { // protege a hospedeira de tudo, até de quem a escolheu
   if (!w.ancoras || !(d.dano > 0) || d.tipo === 'zona') return; for (const k in w.ancoras) if (w.ancoras[k].host === l.id) { const dona = lutador(w, k); if (!poeiraDe(w, dona || {})) continue; d.dano = 0; const a = d.autor && d.autor !== k && d.autor !== l.id && lutador(w, d.autor); if (a) dona.stand.d.poeira.morde = a.id; return; }
@@ -98,7 +98,7 @@ registrar({
     { id: 'sheer', nome: 'Sheer Heart', icone: 'tanque', modo: 'toque', recarga: 1 },
     { id: 'bolha', nome: 'Bolha', icone: 'bolha', modo: 'segurar', recarga: 4, folego: 0.12 },
     { id: 'guarda', nome: 'Guarda', icone: 'escudo', modo: 'segurar' },
-    { id: 'poeira', nome: 'Bites the Dust', icone: 'relogio', modo: 'toque', recarga: 20, nivel: 1 },
+    { id: 'poeira', nome: 'Bites the Dust', icone: 'relogio', modo: 'toque', recarga: 45, nivel: 1 },
   ],
   impedido(w, l, b) { const d = l.stand.d; if (d.poeira && b !== 'poeira') return true; return b === 'bolha' && !!d.marca || b === 'bomba' && d.gesto > 0; },
   usar(w, l, b, mira) {
@@ -106,7 +106,7 @@ registrar({
     if (b === 'bomba') { if (d.marca) { d.gesto = 0.15; chamar(l, 'polegar', null, 0.6); fato(w, 'polegar', { x: l.x, y: l.y, z: l.z, quem: l.id }); return; } return marcar(w, l, mira); }
     if (b === 'sheer') { const c = d.sheer && w.corpos.find(q => q.id === d.sheer); if (c) { if (dist(c, l) > 10) return false; recolher(w, l, c); return false; } const m = rumo(l, l, mira), n = F.criarCorpo(w, { tipo: 'sheer', sheer: true, dono: l.id, autor: l.id, deStand: true, x: l.x + m.x * 0.9, y: l.y + 0.1, z: l.z + m.z * 0.9, vx: m.x * 6, vy: 2, vz: m.z * 6, r: 0.3, m: 60, quica: 0.1, alvo: null, espera: 0.6, vida: 35 }); if (l.camada !== undefined) n.camada = l.camada; d.sheer = n.id; fato(w, 'sheer', { x: n.x, y: n.y, z: n.z, quem: l.id, corpo: n.id }); fato(w, 'grito', { x: n.x, y: n.y, z: n.z, quem: l.id, txt: 'コッチヲ見ロッ' }); return; }
     if (b === 'bolha') { const o = l.s && l.s.fora > 0.4 ? l.s : l, m = rumo(l, o, mira), c = F.criarCorpo(w, { tipo: 'bolha', dono: l.id, autor: l.id, deStand: true, x: o.x + m.x * 0.9, y: o.y + 0.1 + m.y * 0.9, z: o.z + m.z * 0.9, vx: m.x * 12, vy: m.y * 12, vz: m.z * 12, r: 0.34, m: 0.4, leve: 0, quica: 0.4, vida: 7, rumo: { x: mira.x, y: mira.y, z: mira.z } }); if (l.camada !== undefined) c.camada = l.camada; d.marca = { tipo: 'corpo', id: c.id, x: c.x, y: c.y, z: c.z, Q: AR, em: w.t }; chamar(l, 'golpe', mira, 0.6); fato(w, 'bolha', { x: c.x, y: c.y, z: c.z, quem: l.id, corpo: c.id, deStand: true }); return; }
-    if (b === 'poeira') { if (d.poeira) { desfazer(w, l); return; } return plantar(w, l); }
+    if (b === 'poeira') { if (d.poeira) desfazer(w, l); else plantar(w, l); return false; }
   },
   passo(w, l, h) {
     const d = l.stand.d; if (d.poeira) { if (!w.ancoras?.[l.id] && !w.simulando) d.poeira = null; if (l.s) l.s.chamado = 0; return; }
@@ -119,7 +119,7 @@ registrar({
   ia: {
     distancia: [5, 14],
     avaliar(w, l, ctx) {
-      const r = [], a = ctx.alvo, D = ctx.dist ?? 99, d = l.stand.d, p = ameaca(ctx, 0.5), m = ondeMarca(w, d.marca); if (d.poeira) { const h = lutador(w, d.poeira.host); r.push({ botao: null, valor: 0, mover: 'longe' }); if (h && dist(h, l) < 6 && w.t - d.poeira.desde > 45) r.push({ botao: 'poeira', valor: 0.4 }); return r; }
+      const r = [], a = ctx.alvo, D = ctx.dist ?? 99, d = l.stand.d, p = ameaca(ctx, 0.5), m = ondeMarca(w, d.marca); if (d.poeira) { const h = lutador(w, d.poeira.host); r.push({ botao: null, valor: 0, mover: 'longe' }); if (h && dist(h, l) < 6 && w.t - d.poeira.desde > 18) r.push({ botao: 'poeira', valor: 0.4 }); return r; }
       if (m && !(d.gesto > 0)) { // detonar por visão: alguém junto da marca e a dona longe o bastante
         const eu = d.marca.tipo === 'lutador' ? dist(m, l) : dist(m, l), alcance = d.marca.tipo === 'lutador' ? 9 : 1.35; let v = 0; if (d.marca.tipo === 'lutador') v = eu > 1.7 || l.vida > 55 ? 0.99 : 0.7; else for (const o of ctx.perto || (a ? [a] : [])) if (dist(o, m) < alcance + 0.4 && eu > 2.8) v = Math.max(v, 0.97); else if (dist(o, m) < alcance + 1 && eu > 3 && o.vida < 35) v = Math.max(v, 0.85); if (v) r.push({ botao: 'bomba', valor: v, motivo: 'polegar' }); else if (w.t - (d.marca.em || 0) > 14 && eu > 4) r.push({ botao: 'bomba', valor: 0.55, motivo: 'liberar a marca' });
       }

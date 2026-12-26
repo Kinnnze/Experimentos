@@ -17,6 +17,7 @@ Decisões de 26/12, depois da pesquisa:
 - **Requiem é permanente, com limite:** recarga longa, e o retorno ao zero age sobre um ataque (um agressor) por vez.
 - **Made in Heaven começa como Whitesnake** (nivel 0: discos de Stand e de memória, ilusão, ácido, revólver). A flecha dourada faz o papel do osso do DIO e do bebê verde: vira **C-MOON** (nivel 1: gravidade). O C-MOON evolui para **Made in Heaven** (nivel 2) de um jeito parecido com a obra: precisa ir a um lugar e momento certos (um ponto do mapa que só ele sente, onde a gravidade é ideal, com a lua) e resistir ali. id do módulo: `madeinheaven`.
 - **Sem Stand, os Stands dos outros são um vulto** transparente (`enxerga` devolve `'vulto'`).
+- **Bites the Dust não reinicia a partida:** volta só até a hora em que a bomba foi plantada (até 25 s, no máximo 2 vezes, depois 45 s de descanso). Quem explodiu está destinado a explodir de novo na mesma hora, a não ser que a Killer Queen caia ou recolha a bomba antes. Quem joga lembra e vê a contagem.
 - **D4C, segunda chance:** só para quem trouxe antes outra versão de si, que é um corpo vulnerável no mundo.
 - **Tusk ACT 4:** carrega com qualquer velocidade acumulada (correr, cair, carro, explosão). Sem cavalo.
 - Vermelho é básico do Gojo. O Roxo nasce sempre que Azul e Vermelho ocupam o mesmo ponto; a flecha dourada libera o botão Roxo e o Vazio.
