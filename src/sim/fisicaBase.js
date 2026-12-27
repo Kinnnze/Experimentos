@@ -9,7 +9,7 @@ export const LIMIAR = 200, POR_J = 1 / 100; // vida perdida = (energia − 200 J
 export function ferir(w, alvo, d) {
   if (alvo.morto) return 0; d.dano ??= Math.max(0, (d.E - LIMIAR) * POR_J); d.alvo = alvo.id;
   if (!d.julgado) for (const f of leis.dano) f(w, alvo, d); // o que ficou guardado já passou pelas leis quando chegou
-  if (!(d.dano > 0)) return 0;
+  if (!(d.dano > 0)) return 0; if (d.julgado) { if (alvo.pancada) alvo.pancada.t = w.t; for (const g of alvo.golpes || []) if (g.autor === d.autor && g.tipo === d.tipo) g.t = w.t; } // só agora ele sente
   if (alvo.ritmo === 0) { (alvo.guardado ||= []).push({ ...d, julgado: true }); return 0; }
   alvo.vida -= d.dano; alvo.ultimo = { autor: d.autor ?? null, t: w.t, tipo: d.tipo };
   fato(w, 'dano', { x: alvo.x, y: alvo.y, z: alvo.z, alvo: alvo.id, autor: d.autor, n: d.dano, tipo: d.tipo });
