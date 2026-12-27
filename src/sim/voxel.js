@@ -22,7 +22,7 @@ export function alturaEm(w, x, z) {
   return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + n] * (1 - u) + a[k + n + 1] * u) * v;
 }
 export const superficieEm = (w, x, z) => AQUI ? SUP.pedra : w.terreno.sup[limitar(z | 0, 0, w.lado - 1) * w.lado + limitar(x | 0, 0, w.lado - 1)];
-// Diário: [tipo, alvo, índice, valor antigo, dano antigo]
+// Diário: [tipo, alvo, índice, valor antigo, dano antigo]. 0 bloquinho, 1 altura, 2 superfície, 3 prop, 4 construção criada, 5 removida, 6 lista de bloquinhos, 7 construção recolocada (volta.js)
 export function mexerAltura(w, i, valor, sup) {
   const T = w.terreno, n = T.n, x = i % n, z = i / n | 0; w.diario.push([1, 0, i, T.alt[i], 0]); T.alt[i] = valor;
   if (sup !== undefined && x < w.lado && z < w.lado) { const k = z * w.lado + x; w.diario.push([2, 0, k, T.sup[k], 0]); T.sup[k] = sup; }
@@ -90,6 +90,7 @@ export function desfazerAte(w, marca) {
     else if (t === 1) { T.alt[i] = v; T.sujo.add(((i / T.n | 0) >> 5) * 4096 + ((i % T.n) >> 5)); T.ver++; }
     else if (t === 2) { T.sup[i] = v; T.sujo.add(((i / w.lado | 0) >> 5) * 4096 + ((i % w.lado) >> 5)); T.ver++; }
     else if (t === 4) { const e = w.est.get(id); if (e) { w.est.delete(id); if (!e.solta) desindexar(w, e); } w.proxEst = id - 1; }
+    else if (t === 7) { const e = w.est.get(id); if (e) { w.est.delete(id); if (!e.solta) desindexar(w, e); } }
     else if (t === 5) { w.est.set(id.id, id); if (!id.solta) indexar(w, id); id.ver++; }
     else if (t === 6) { const e = w.est.get(id); if (e) { for (let k = 0; k < i.length; k++) { e.mat[i[k]] = v[k]; if (e.dano) e.dano[i[k]] = d ? d[k] : 0; } e.ver++; } }
     else { w.props[i].vivo = v; w.propsVer++; }

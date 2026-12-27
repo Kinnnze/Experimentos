@@ -51,6 +51,7 @@ export function malhar(e, L, [x0, y0, z0, x1, y1, z1], nivel, so, sv) {
     const gy = y + y0, gz = z + z0; if (gy < 0 || gy >= ny || gz < 0 || gz >= nz) { const chao = gy < 0 && !solta; for (let x = 0; x < X; x++, p++) { PV[p] = chao ? 15 : 0; PS[p] = chao || !solta && gy === 0 ? 1 : 0; PL[p] = 15; PD[p] = 0; } continue; }
     for (let x = -1, i = (gy * nz + gz) * nx + x0 - 1; x <= cx; x++, i++, p++) { const gx = x + x0; if (gx < 0 || gx >= nx) { PV[p] = 0; PS[p] = !solta && gy === 0 ? 1 : 0; PL[p] = 15; PD[p] = 0; continue; } const v = mat[i]; PV[p] = v; PL[p] = L[i]; const m = v & 15; if (m === TELHA) temTelha = true; if (m === VIDRO) temVidro = true; PS[p] = v && m !== VIDRO || !solta && gy === 0 ? 1 : 0; PD[p] = !v ? (orig && orig[i] && (orig[i] & 15) !== VIDRO ? 9 : 0) : dano && dano[i] ? dano[i] > 150 ? 3 : dano[i] > 60 ? 2 : 1 : 0; }
   }
+  if (e.liso) pista(e, [x0, y0, z0, x1, y1, z1], so, (x, y, z) => { if (x >= x0 - 1 && x <= x1 && y >= y0 - 1 && y <= y1 && z >= z0 - 1 && z <= z1) { const p = XZ * (y - y0 + 1) + X * (z - z0 + 1) + x - x0 + 1; PV[p] = 0; PS[p] = 0; PL[p] = 15; } });
   // caibros do beiral: a madeira debaixo da telha, onde não há parede embaixo, acompanha a inclinação em vez de fazer degrau
   if (temTelha) { const S2 = nx * nz; for (let y = 0; y < cy; y++) for (let z = 0; z < cz; z++) for (let x = 0; x < cx; x++) { const p = XZ * (y + 1) + X * (z + 1) + x + 1; if (PV[p] === D.escura && caibro(e, x + x0, y + y0, z + z0, S2)) { PV[p] = 0; PL[p] = Math.max(PL[p], PL[p - XZ]); } }
     // os vizinhos de fora da caixa também contam, senão falta a face na emenda
@@ -108,6 +109,18 @@ function vidros(e, O, N, ST, base, longe, so, sv) {
       }
     }
   }
+}
+// Ponte em curva: piso e mureta saem lisos, seguindo `e.liso`, a mesma linha em que a Física pisa. `some` tira os bloquinhos deles da malha comum.
+function pista(e, [x0, y0, z0, x1, y1, z1], so, some) {
+  const K = e.liso, zz = K.eixo === 2, n = K.topo.length, nc = zz ? e.nx : e.nz, em = (a, y, c) => a < 0 || c < 0 || a >= n || c >= nc ? 0 : e.mat[(y * e.nz + (zz ? a : c)) * e.nx + (zz ? c : a)], tem = (a, c) => a >= 0 && a < n ? em(a, K.topo[a], c) : 0, mur = (a, c) => K.guarda && (c === 0 || c === nc - 1) && a >= 0 && a < n ? em(a, K.topo[a] + 1, c) : 0;
+  const [a0, a1, c0, c1] = zz ? [z0, z1, x0, x1] : [x0, x1, z0, z1], R = v => Math.round(v * U);
+  const q = (P, n0, v, w, h) => { const p = []; for (const [a, y, c] of zz ? P : [P[0], P[3], P[2], P[1]]) zz ? p.push(R(c), R(y), R(a)) : p.push(R(a), R(y), R(c)); const g = 127 / Math.hypot(...n0); so.quad(p, (zz ? n0[2] : n0[0]) * g, n0[1] * g, (zz ? n0[0] : n0[2]) * g, v, 3, 3, 3, 3, 3 << 2, 0, 0, [0, 0, 0, h, w, h, w, 0], w, h); };
+  // tábua de c=p a c=r na fatia a, de `b` a `t` acima da curva; `lado`: que faces de lado aparecem
+  const caixa = (a, p, r, b, t, v, esq, dir, tras, frente) => { const h0 = K.y[a], h1 = K.y[a + 1], s = h1 - h0; q([[a, h0 + t, p], [a + 1, h1 + t, p], [a + 1, h1 + t, r], [a, h0 + t, r]], [-s, 1, 0], v, r - p, 1); q([[a, h0 + b, r], [a + 1, h1 + b, r], [a + 1, h1 + b, p], [a, h0 + b, p]], [s, -1, 0], v, r - p, 1);
+    if (esq) q([[a, h0 + b, p], [a + 1, h1 + b, p], [a + 1, h1 + t, p], [a, h0 + t, p]], [0, 0, -1], v, 1, t - b); if (dir) q([[a, h0 + t, r], [a + 1, h1 + t, r], [a + 1, h1 + b, r], [a, h0 + b, r]], [0, 0, 1], v, 1, t - b); if (tras) q([[a, h0 + b, r], [a, h0 + b, p], [a, h0 + t, p], [a, h0 + t, r]], [-1, 0, 0], v, r - p, t - b); if (frente) q([[a + 1, h1 + b, p], [a + 1, h1 + b, r], [a + 1, h1 + t, r], [a + 1, h1 + t, p]], [1, 0, 0], v, r - p, t - b); };
+  for (let a = Math.max(0, a0 - 1); a < Math.min(n, a1 + 1); a++) { const t = K.topo[a]; for (let c = Math.max(0, c0 - 1); c < Math.min(nc, c1 + 1); c++) for (let y = t - 1; y <= t + (c === 0 || c === nc - 1 ? K.guarda : 0); y++) if (y >= 0) zz ? some(c, y, a) : some(a, y, c);
+    if (a < a0 || a >= a1 || t < y0 || t >= y1) continue; for (let c = c0; c < c1;) { const v = tem(a, c); if (!v) { c++; continue; } let f = c + 1; while (f < c1 && tem(a, f) === v && !tem(a - 1, f) === !tem(a - 1, c) && !tem(a + 1, f) === !tem(a + 1, c)) f++; caixa(a, c, f, -2.4, 0, v, !tem(a, c - 1), !tem(a, f), !tem(a - 1, c), !tem(a + 1, c)); c = f; }
+    for (const c of [0, nc - 1]) if (c >= c0 && c < c1) { const v = mur(a, c); if (v) caixa(a, c, c + 1, 0, 1.7, v, true, true, !mur(a - 1, c), !mur(a + 1, c)); } }
 }
 const caibro = (e, x, y, z, S) => { const i = y * S + z * e.nx + x, m = e.mat; return y > 0 && y + 1 < e.ny && (m[i + S] & 15) === TELHA && (y + 2 >= e.ny || !m[i + 2 * S]) && !m[i - S]; };
 // Telhas: o topo dos degraus vira uma superfície lisa. Devolve quem é "coluna alisada" para a malha comum pular.

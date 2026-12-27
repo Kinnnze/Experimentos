@@ -6,6 +6,7 @@ import { icone } from './icones.js';
 import { criarMapa, bairroEm, bairrosDe } from './mapa.js';
 import { horaDe, formatar } from './relogio.js';
 import { NOME_TECLA } from './controles.js';
+import { ESQUIVA } from '../sim/fisica.js';
 import { resumoDe } from './resumos.js';
 import { ARMAS } from '../sim/partida.js';
 
@@ -54,7 +55,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   ${peca('pausa', `<button class="pausa" data-ui aria-label="Pausar">${icone('menu')}</button>`)}
   ${peca('feed', '<ul class="feed"></ul>')}
   ${peca('vida', '<div class="vida"><div class="nome"><span class="stand"></span><b class="num"></b></div><div class="barra"><i class="atras"></i><i class="cheia"></i></div><div class="folego"><i></i></div></div>')}
-  <div class="cruz"><i></i><i></i><i></i><i></i><u></u></div><div class="alvo" hidden><span></span><div><i></i></div></div>
+  <div class="cruz"><i></i><i></i><i></i><i></i><u></u><em></em></div><svg class="pontaria" aria-hidden="true"><path class="q"/><path class="f"/><path class="t"/><path class="m f"/><path class="m"/></svg><div class="alvo" hidden><span></span><div><i></i></div><b></b></div>
   <div class="numeros"></div><div class="rumos"></div>
   <div class="direcional" hidden><i></i></div><div class="trava" hidden>${icone('cadeado')}</div>
   <div class="botoes"></div>
@@ -64,7 +65,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   <div class="espectador" hidden><button data-ui class="ant" aria-label="Anterior">‹</button><div><small>Assistindo</small><b></b></div><button data-ui class="prox" aria-label="Próximo">›</button><button data-ui class="sair">Resultado</button></div>
   <div class="mapao" data-ui hidden><canvas width="720" height="720"></canvas></div>`;
   raiz.append(h); const $ = s => h.querySelector(s), mapa = criarMapa(), cMini = $('.mapa canvas'), cBus = $('.bussola'), cMao = $('.mapao canvas');
-  const R = { rel: [...h.querySelectorAll('.relogio b')], relogio: $('.relogio'), vivos: $('.vivos b'), abates: $('.abates b'), bairro: $('.bairro'), zona: $('.zona'), feed: $('.feed'), vida: $('.vida'), stand: $('.stand'), num: $('.num'), cheia: $('.cheia'), atras: $('.atras'), folego: $('.folego i'), cruz: $('.cruz'), alvo: $('.alvo'), alvoN: $('.alvo span'), alvoV: $('.alvo i'), dir: $('.direcional'), dirI: $('.direcional i'), trava: $('.trava'), botoes: $('.botoes'), oferta: $('.oferta'), ofertaT: $('.oferta .txt'), manter: $('.manter'), cartao: $('.cartao'), aviso: $('.aviso'), esp: $('.espectador'), espN: $('.espectador b'), mapao: $('.mapao'), vinheta: $('.vinheta') };
+  const R = { rel: [...h.querySelectorAll('.relogio b')], relogio: $('.relogio'), vivos: $('.vivos b'), abates: $('.abates b'), bairro: $('.bairro'), zona: $('.zona'), feed: $('.feed'), vida: $('.vida'), stand: $('.stand'), num: $('.num'), cheia: $('.cheia'), atras: $('.atras'), folego: $('.folego i'), cruz: $('.cruz'), alvo: $('.alvo'), alvoN: $('.alvo span'), alvoV: $('.alvo i'), alvoD: $('.alvo b'), cruzT: $('.cruz em'), pont: $('.pontaria'), pQ: $('.pontaria .q'), pF: $('.pontaria .f'), pT: $('.pontaria .t'), pMF: $('.pontaria .m.f'), pM: $('.pontaria .m:not(.f)'), dir: $('.direcional'), dirI: $('.direcional i'), trava: $('.trava'), botoes: $('.botoes'), oferta: $('.oferta'), ofertaT: $('.oferta .txt'), manter: $('.manter'), cartao: $('.cartao'), aviso: $('.aviso'), esp: $('.espectador'), espN: $('.espectador b'), mapao: $('.mapao'), vinheta: $('.vinheta') };
   let L = 640, A = 360, escala = 1, assinatura = '', bots = new Map(), editando = false, tMini = 0, tBus = 0, horaAnt = null, saltoT = 0, avisoT = 0, cartaoT = 0, vistos = new Set(), vidaAtras = 1, standAnt, ignorado = null, itemPerto = null, troca = false, marca = 0;
   const alternarMapa = v => { R.mapao.hidden = v === undefined ? !R.mapao.hidden : !v; };
   const manter = () => { if (itemPerto) ignorado = itemPerto.id; };
@@ -123,7 +124,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
   }
   const ICARMA = { faca: 'faca', revolver: 'pistola', bastao: 'bastao', granada: 'bomba' };
   function lista(eu) { // os botões de agora: os do Stand, mais a arma que estiver na mão
-    const a = eu?.arma, S = eu?.stand && moduloDe(eu), arma = a && { nome: ARMAS[a.tipo]?.nome || 'Arma', icone: ICARMA[a.tipo] || 'faca', modo: 'segurar', recarga: 0 };
+    const a = eu?.arma, S = eu?.stand && moduloDe(eu), arma = a && { nome: ARMAS[a.tipo]?.nome || 'Arma', icone: ICARMA[a.tipo] || 'faca', modo: a.tipo === 'granada' ? 'mira' : 'segurar', recarga: 0 };
     if (!S) return [{ id: 'rajada', nome: 'Soco', icone: 'soco', modo: 'segurar', recarga: 0, ...arma }]; const l = botoesDe(eu).slice(0, 6); if (a) l.push({ ...arma, id: 'arma' }); return l; // a arma tem vaga própria (b6)
   }
   let ultEu = null;
@@ -148,7 +149,8 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
       const fal = rec > 0 ? limitar(rec / total, 0, 1) : 0, arco = pre ? 1 - pre.resta / pre.total : s.ligado && s.progresso !== undefined ? s.progresso : fal; let t = s.texto !== undefined && s.texto !== '' ? String(s.texto).replace('.', ',') : fal > 0 && !s.ligado ? (rec < 3 ? rec.toFixed(1).replace('.', ',') : '' + Math.ceil(rec)) : '';
       varr(q.e, '--p', Math.round(arco * 100) / 100); classe(q.e, 'recarrega', fal > 0 && !s.ligado && !pre); classe(q.e, 'ligado', s.ligado || pre); classe(q.e, 'bloqueado', s.bloqueado || b.folego && eu.folego < b.folego); const fala = /[a-zà-ú]{4,}/i.test(t || ''), nm = fala ? t[0].toUpperCase() + t.slice(1) : q.nome; if (fala) t = ''; if (poe(q.e, 'nm', nm)) q.sp.textContent = nm; texto(q.em, t); classe(q.e, 'comTexto', t); classe(q.e, 'soma', t && !(fal > 0) && !s.ligado && !pre); classe(q.e, 'aperta', controles.segurando(b.id));
     }
-    for (const n of ['pular', 'pegar']) classe(bots.get(n).e, 'aperta', controles.segurando(n)); const c = bots.get('cancelar'), mostra = !!cmd?.mirando; some(c.e, !mostra); classe(c.e, 'aperta', cmd?.cancelando); classe(R.cruz, 'mira', mostra);
+    { const p = bots.get('pular').e, f = limitar((eu.esquiva || 0) / ESQUIVA.recarga, 0, 1); classe(p, 'ligado', f > 0); if (f > 0) varr(p, '--p', Math.round((1 - f) * 50) / 50); } // o anel em volta do pulo enche; quando some, a esquiva está pronta
+    for (const n of ['pular', 'pegar']) classe(bots.get(n).e, 'aperta', controles.segurando(n)); const c = bots.get('cancelar'), mostra = !!cmd?.mirando && !cmd.repetindo; some(c.e, !mostra); classe(c.e, 'aperta', cmd?.cancelando); classe(R.cruz, 'mira', cmd?.apontando || mostra);
   }
 
   // ---- direcional
@@ -177,7 +179,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
     for (const f of lista) {
       if (f.t === 'dano' && f.n > 0 && enxerga(w, eu, f)) {
         if (f.alvo === eu.id) { pisca(R.vinheta, 'dano'); const a = f.autor !== eu.id && w.lutadores.find(l => l.id === f.autor); if (a) { const q = arcos.find(z => z.autor === a.id && z.t < 1.6) || arcos.reduce((m, b) => m.t > b.t ? m : b); q.t = 0; q.autor = a.id; q.x = a.x; q.z = a.z; } if (cartaoT > .4) cartaoT = .4; }
-        else if (f.autor === eu.id) { numero(f); pisca(R.cruz, 'acerto'); }
+        else if (f.autor === eu.id) { numero(f); pisca(R.cruz, 'acerto'); classe(R.cruz, 'forte', f.n >= 15); }
       }
       if (f.t === 'entrega') { mapa.marcar({ id: f.item, tipo: f.tipo, x: f.x, y: f.y, z: f.z }); avisar('Flecha dourada no mapa', 'ouro', 2.6); }
       if (f.t === 'voltouTempo' || f.t === 'poeira') { for (const li of [...R.feed.children]) { const v = w.lutadores.find(l => l.id === li.dataset.id); if (v && !v.morto) li.remove(); } if (/ fora!$/.test(R.aviso.textContent)) { avisoT = 0; R.aviso.hidden = true; } } // quedas desfeitas saem da lista
@@ -193,6 +195,25 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
     const S = moduloDe(eu); if (!S) return; const l = botoesDe(eu).slice(0, 6); R.cartao.style.setProperty('--cor', corDe(eu)); classe(R.cartao, 'escuro', escuro(corDe(eu)));
     R.cartao.innerHTML = `<div class="grito" aria-hidden="true">${limpo(S.grito || 'ゴゴゴゴ')}</div><small>${titulo}</small><h2>${limpo(nomeDe(eu))}</h2><ul>${l.map(b => `<li>${icone(b.icone || b.id)}<b>${limpo(b.nome)}</b><span>${limpo(resumoDe(eu.stand.id, b))}</span></li>`).join('')}</ul>`;
     R.cartao.hidden = false; R.cartao.classList.remove('sai'); void R.cartao.offsetWidth; const k = eu.stand.id + '/' + eu.stand.nivel, novo = !vistos.has(k); vistos.add(k); classe(R.cartao, 'curto', !novo); cartaoT = novo ? 6 : 2.2; // a lista inteira só na primeira vez: depois ela tapa a luta à toa
+  }
+
+  // ---- mira: quem está marcado, por onde o golpe vai e onde ele cai
+  const d1 = v => v.toFixed(1), traco = (e, v) => { if (poe(e, 'd', v)) e.setAttribute('d', v); };
+  function linha3(cam, pts) { let d = '', solto = true; for (const p of pts) { const q = cam.projetar(p.x, p.y, p.z); if (!q.frente || q.d < 1.2) { solto = true; continue; } d += (solto ? 'M' : 'L') + d1(q.x) + ' ' + d1(q.y); solto = false; } return d; }
+  function mirar(w, eu, cam, cmd, ponta) {
+    const q = !eu.morto && cam.alvo && w.lutadores.find(z => z.id === cam.alvo), p = q && cam.projetar(q.x, q.y, q.z), on = !!(p?.frente && p.x > -20 && p.x < L + 20), e = !eu.morto && ponta?.estado || '', prev = !eu.morto && !cmd?.cancelando ? ponta?.previa : null; some(R.alvo, !on); let m = '';
+    if (on) {
+      const r = Math.max(13, Math.abs(cam.projetar(q.x, q.y + q.r, q.z).y - p.y) * 1.3 + 5), k = r * .5, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (const [a, b] of c) { const x = p.x + a * r - b * r * .1, y = p.y + b * r; m += `M${d1(x - a * k)} ${d1(y)}L${d1(x)} ${d1(y)}L${d1(x + b * k * .1)} ${d1(y - b * k)}`; } // cantoneiras inclinadas como as faixas do HUD
+      texto(R.alvoN, q.nome + (q.stand && enxerga(w, eu, { deStand: true, quem: q.id }) === true ? ' · ' + nomeDe(q) : '')); varr(R.alvoV, '--v', Math.round(q.vida / q.vidaMax * 50) / 50); texto(R.alvoD, Math.round(Math.hypot(q.x - eu.x, q.y - eu.y, q.z - eu.z)) + ' m');
+      const mw = (R.alvo.offsetWidth || 90) / 2 + 4; varr(R.alvo, 'transform', `translate(${d1(Math.max(mw, Math.min(L - mw, p.x)))}px,${d1(Math.max(44, p.y - r - 5))}px) translate(-50%,-100%)`);
+    }
+    traco(R.pM, m); traco(R.pMF, m); classe(R.cruz, 'temAlvo', on && cam.puxa > .66); classe(R.pont, 'quase', on && cam.toque && cam.puxa <= .66); for (const n of ['longe', 'tapado']) { classe(R.cruz, n, e === n); classe(R.pont, n, e === n); classe(R.alvo, n, e === n); } classe(R.pont, 'certo', prev?.bateu === 'pessoa' && prev.quem === cam.alvo);
+    texto(R.cruzT, cmd?.cancelando ? '' : ponta?.apontando || e === 'tapado' && ponta?.ataque ? e === 'tapado' ? 'Parede na frente' : e === 'longe' ? 'Fora do alcance' : '' : '');
+    let t = '', z = ''; if (prev) {
+      if (prev.pts.length > 1) t = linha3(cam, prev.pts); const f = prev.fim, R0 = ponta.ataque?.R || (prev.bateu === 'parede' ? .35 : 0), chao = f.ny === undefined || Math.abs(f.ny) > .5;
+      if (f && R0) { const c = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, u = Math.cos(a) * R0, v = Math.sin(a) * R0; c.push(chao ? { x: f.x + u, y: f.y + .06, z: f.z + v } : { x: f.x + f.nx * .05 - (f.nz || 0) * u, y: f.y + v, z: f.z + f.nz * .05 + (f.nx || 0) * u }); } z = linha3(cam, c); }
+    }
+    traco(R.pT, t); traco(R.pF, t); traco(R.pQ, z);
   }
 
   // ---- item ao alcance: vira botão só quando faz sentido
@@ -224,7 +245,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
     destacar(id) { for (const e of h.querySelectorAll('.escolhido')) e.classList.remove('escolhido'); if (!id) return; (PE[id] || (id === 'direcional' ? R.dir : [...bots.values()].find(b => b.slot === id)?.e))?.classList.add('escolhido'); },
     get bots() { return bots; }, get itemPerto() { return itemPerto; }, get solta() { return solta; }, get troca() { return troca; }, get editando() { return editando; }, get arrumando() { return editando === 'editar'; }, get escala() { return escala; },
     tamanho(l, a) { L = l; A = a; classe(h, 'empe', a > l); arrumar(); },
-    zerar() { standAnt = undefined; ignorado = null; horaAnt = null; R.feed.textContent = ''; R.cartao.hidden = R.aviso.hidden = true; cartaoT = avisoT = saltoT = 0; vidaAtras = 1; assinatura = ''; ultEu = null; mapa.esquecer(); for (const q of nums) q.t = 9; for (const a of arcos) { a.t = 9; a.e.style.opacity = 0; } alternarMapa(false); },
+    zerar() { standAnt = undefined; ignorado = null; horaAnt = null; R.feed.textContent = ''; R.cartao.hidden = R.aviso.hidden = true; cartaoT = avisoT = saltoT = 0; vidaAtras = 1; assinatura = ''; ultEu = null; mapa.esquecer(); for (const q of nums) q.t = 9; for (const a of arcos) { a.t = 9; a.e.style.opacity = 0; } for (const e of [R.pM, R.pMF, R.pT, R.pF, R.pQ]) traco(e, ''); some(R.alvo, true); alternarMapa(false); },
     espectador(l) { const on = !!l; some(R.esp, !on); if (l) texto(R.espN, l.nome); },
     morta(v) { classe(h, 'morta', v); },
     // v: false, 'ver' (só mostra o tamanho das coisas) ou 'editar'
@@ -232,7 +253,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
       v = v || false; if (v === editando) return; const antes = editando; editando = v; classe(h, 'editando', v); classe(h, 'arrumando', v === 'editar'); if (!v) rascunho = null;
       if (v && !antes) { alternarMapa(false); exemplos(true); montarTudo(); some(R.trava, true); } if (!v) { exemplos(false); api.destacar(null); some(R.dir, true); assinatura = ''; if (ultEu) montar(ultEu); } arrumar();
     },
-    atualizar(w, eu, cam, cmd, lista, dt, { observa = eu, falta = false } = {}) {
+    atualizar(w, eu, cam, cmd, lista, dt, { observa = eu, falta = false, ponta = null } = {}) {
       mapa.trabalhar(w); const l = montar(eu); direcional(); fatos(w, eu, lista); moverNumeros(cam, dt);
       // relógio: um salto maior que o quadro denuncia que o tempo foi mexido
       if (!falta) { const hora = horaDe(w); if (horaAnt !== null && Math.abs(hora - horaAnt) > .6 + dt * 2) saltoT = .7; horaAnt = hora; formatar(hora).forEach((v, i) => texto(R.rel[i], v)); } saltoT -= dt; classe(R.relogio, 'salto', saltoT > 0);
@@ -244,8 +265,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
         estado(w, eu, l, cmd); itens(w, eu); mapa.notar(eu, cam); const s = eu.stand ? eu.stand.id + '/' + eu.stand.nivel : '';
         if (standAnt !== undefined && s && s !== standAnt) { const [i, n] = standAnt.split('/'); if (i !== eu.stand.id) cartao(eu, 'Flecha!'); else if (eu.stand.nivel > +n) cartao(eu, eu.stand.nivel > 1 ? 'Evolução!' : 'Flecha dourada!'); } standAnt = s;
       } else some(R.oferta, true);
-      // quem está na mira
-      const q = !eu.morto && cam.alvo && w.lutadores.find(z => z.id === cam.alvo), on = !!q; some(R.alvo, !on); classe(R.cruz, 'alvo', on); if (on) { texto(R.alvoN, q.nome + (q.stand && enxerga(w, eu, { deStand: true, quem: q.id }) === true ? ' · ' + nomeDe(q) : '')); varr(R.alvoV, '--v', Math.round(q.vida / q.vidaMax * 50) / 50); }
+      mirar(w, eu, cam, cmd, ponta);
       // área segura
       { const f = !eu.morto && (w.tempo.destino || []).find(q => q.tipo === 'explode' && q.quem === eu.id && q.t > w.t), D = h.querySelector('.destino'); some(D, !f); if (f) texto(D, `Destino: explodir em ${Math.ceil(f.t - w.t)} s. Derrube a Killer Queen antes`); } // só quem joga lembra do que ainda vai acontecer
       const p0 = posFora(w, observa), aqui = p0 === observa ? observa : { ...observa, ...p0 }, z = w.zona, d = z?.r ? Math.hypot(aqui.x - z.x, aqui.z - z.z) - z.r : -1, fora = d > 0 && !observa.morto, resta = z.falta; let zt = ''; if (fora) zt = `Volte para a área: ${Math.round(d)} m`; else if (z.fecha) zt = 'A área está fechando'; else if (resta > 0 && resta < 46) zt = `Área fecha em ${Math.ceil(resta)} s`; if (!zt) zt = lugarIdeal(w, eu); texto(R.zona, zt); some(R.zona, !zt); classe(R.zona, 'fora', fora); classe(R.vinheta, 'fora', fora);

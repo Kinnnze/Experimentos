@@ -6,6 +6,9 @@ export const NLUZ = 4;
 // converte a cor inteira e só depois multiplica. No alvo do pós-efeito dá na mesma.
 export const SAIDA = '{ float A_ = clamp(a, 1e-4, 1.); gl_FragColor.rgb = linearToOutputTexel(vec4(max(gl_FragColor.rgb, 0.) / A_, 1.)).rgb * A_; }';
 const v3 = () => new T.Vector3(), v4 = () => new T.Vector4(), cor = c => new T.Color(c);
+// Os círculos dos poderes. Um lugar só para as cores: [linha e luz da borda, segunda cor da parede]. Mudar a direção de arte é mudar aqui.
+export const LUGAR = { parado: 0, outro: 1, apagado: 2, acelerado: 3, volta: 4, marca: 5 }, NAREA = 6;
+export const CORES_AREA = { parado: ['#ffcf3f', '#fff6da'], outro: ['#ffcf3f', '#fff6da'], apagado: ['#ff1f3d', '#2a0008'], acelerado: ['#c58bff', '#ffd98a'], volta: ['#ff7ab0', '#7a1fd0'], marca: ['#e0a83a', '#4a3414'] };
 export const U = {
   uCalmo: { value: 0 },          // menos movimento, sem clarões
   uT: { value: 0 },              // segundos reais, só para o que não pertence ao mundo
@@ -13,6 +16,10 @@ export const U = {
   uTu: { value: 0 },             // relógio do universo (nuvens)
   uOnda: { value: v3() }, uRaio: { value: 0 }, uGrosso: { value: 8 }, // tempo parado: frente esférica que sai de quem parou
   uApaga: { value: 0 }, uApagaC: { value: v3() }, // tempo apagado, visto por quem apagou: a frente também é uma esfera
+  // círculos: x, z, raio e quanto a borda aparece para quem olha (0 = não sabe dele). Quem escreve é areas.js. A lei de cada poder só vale dentro do seu
+  uArea: { value: Array.from({ length: NAREA }, v4) }, uAreaC: { value: Object.keys(LUGAR).map(k => cor(CORES_AREA[k][0])) }, uAreaD: { value: Object.keys(LUGAR).map(k => cor(CORES_AREA[k][1])) }, uAreaY: { value: new Float32Array(NAREA) },
+  uBordas: { value: 0 }, // 1 = há alguma borda à vista (sem nenhuma, os materiais nem olham os círculos)
+  uToque: { value: v4().set(0, 0, 0, 9) }, // onde alguém acabou de atravessar uma parede, e há quantos segundos
   uRebobina: { value: 0 },       // Mandom: tudo em dois tons
   uZero: { value: 0 },           // Requiem: quem volta ao zero vê nuvens douradas
   uDominio: { value: v4() },     // Vazio Ilimitado visto de dentro: centro e raio
@@ -41,11 +48,26 @@ float rv3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); 
 float pontos(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(.06711056, .00583715)))); }
 float estrelas(vec3 d, float n, float dens) { vec3 q = d * n, i = floor(q), f = fract(q) - .5; float s = h31(i); vec3 o = (vec3(h31(i + 7.), h31(i + 13.), h31(i + 29.)) - .5) * .55; return step(1. - dens, s) * smoothstep(.17 * (.4 + .6 * fract(s * 57.)), .02, length(f - o)); }`;
 export const UNI = `
-uniform float uT, uTp, uTu, uRaio, uGrosso, uApaga, uRebobina, uZero, uCosmo, uCamada, uFura, uNoite, uFaixa, uNevoa, uAbre, uCalmo, uVultoC, uEscuro, uEstica, uPiso;
+uniform float uT, uTp, uTu, uRaio, uGrosso, uApaga, uRebobina, uZero, uCosmo, uCamada, uFura, uNoite, uFaixa, uNevoa, uAbre, uCalmo, uVultoC, uEscuro, uEstica, uPiso, uBordas;
 uniform vec3 uOnda, uApagaC, uAlvo, uSolDir, uSolCor, uZenite, uHorizonte, uNuvem, uNuvemS, uEixo, uVivo, uTingeC, uFuro; uniform vec4 uDominio, uTinge, uValaA[2], uValaB[2], uPes[4];
-uniform vec4 uLuzP[${NLUZ}]; uniform vec3 uLuzC[${NLUZ}];`;
+uniform vec4 uArea[${NAREA}]; uniform float uAreaY[${NAREA}]; uniform vec3 uAreaC[${NAREA}]; uniform vec4 uLuzP[${NLUZ}]; uniform vec3 uLuzC[${NLUZ}];`;
 // As leis. `livre` = 1 para quem não é atingido por elas. Entrada e saída em luz linear.
 export const LEIS = RUIDO + `
+bool ceu_ = false; // o céu liga isto: ele não tem lugar no mundo, então conta a altura em que o olhar sai do círculo
+// 1 dentro do círculo, 0 fora. Vai do chão ao céu; no céu a coluna abre e fecha macia, e nada pula quando o olho atravessa a parede.
+float dentroA(vec4 A, vec3 p) {
+  if (A.z <= 0.) return 0.; if (A.z > 9e3) return 1.; if (!ceu_) return step(length(p.xz - A.xy), A.z);
+  vec3 d = p - cameraPosition; float h = max(length(d.xz), 1e-3); vec2 u = d.xz / h, o = cameraPosition.xz - A.xy; float b = dot(o, u), q = b * b - dot(o, o) + A.z * A.z; if (q <= 0.) return 0.; q = sqrt(q); if (q < b) return 0.;
+  float k = d.y / h; return smoothstep(10., 52., k * (q - b)) * (1. - smoothstep(140., 420., k * max(-q - b, 0.))); }
+// A borda riscada em tudo que ela corta: chão, parede, telhado. A do tempo parado é um mostrador de relógio com 60 marcas.
+vec3 bordaA(int i, vec3 p) {
+  vec4 A = uArea[i]; if (A.w <= .001 || A.z > 9e3 || A.z <= 0.) return vec3(0.); vec2 q = p.xz - A.xy; float f = length(q) - A.z; if (abs(f) > 5.) return vec3(0.);
+  float D = distance(p, cameraPosition), w = .05 + D * .0042, an = atan(q.y, q.x) / 6.28318, x = smoothstep(w + .05, w * .4, abs(f)), luz = exp(-abs(f) * 1.5) * .22 * smoothstep(9., 0., p.y - uAreaY[i]), chao = step(p.y, uAreaY[i] + 1.5);
+  if (i == 2) { float n = h31(floor(p * 2.002 + .01)); x = step(abs(f + (n - .5) * 2.6), .22) * step(.35, fract(n * 7. + floor(uT * 5.) * .37)); }
+  else if (i == 3) { float g = fract(an * 24. - uT * 1.6), h = fract(an * 9. - uT * 1.1 + .4); x = max(x * .5, chao * max(smoothstep(w + .05, w * .4, abs(f - .8)) * g * g, smoothstep(w + .05, w * .4, abs(f + .9)) * h * h)); }
+  else if (i == 5) { w = .14 + D * .016; x = smoothstep(w + .05, w * .4, abs(f)) * step(.35, fract(an * 40. + uT * .10)) * chao; luz = chao * exp(-abs(f) * .9) * .55 * step(f, 0.); }
+  else { float s = i == 4 ? uT * 1.5 : 0., t = abs(fract(an * 60. + .5 + s) - .5) / 60. * 6.28318 * A.z, h = abs(fract(an * 12. + .5 + s * .2) - .5) / 12. * 6.28318 * A.z; x = max(x, chao * max(smoothstep(w + .10, w * .5, t) * step(-1.3, f) * step(f, 0.) * .7, smoothstep(w + .22, w * .5 + .1, h) * step(-3.2, f) * step(f, 0.))); }
+  return uAreaC[i] * (x + luz) * A.w; }
 // O vazio do King Crimson: preto, estrelas avermelhadas.
 vec3 vazioKC(vec3 d) {
   float n = rv3(d * 3.1 + vec3(0., uT * .02, 0.)); vec3 c = mix(vec3(.001, .0, .002), vec3(.05, .001, .012), n * n * n * 1.3);
@@ -104,18 +126,20 @@ vec3 leis2(vec3 c, vec3 p, float livre, float corpo) { // corpo: gente e coisas 
   if (uTinge.w > .001) { float D = distance(p, uTinge.xyz), l = dot(c, vec3(.3, .55, .15)), k = uTinge.w * (1. - smoothstep(6., 46., D) * .75); c = mix(c, vec3(l) * uTingeC * (1. - .75 * uTinge.w * (1. - corpo)) + uTingeC * .015, k * (corpo > .5 ? .72 : 1.)); }
   if (uEscuro > 0.) c *= 1. - uEscuro * (corpo > .5 ? .72 : 1.) * (1. - livre);
   float preso = 1. - livre, some_ = preso * (1. - corpo * .8); vec3 d = dirDe(p);
-  if (uCosmo > 0.) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, mix(vec3(l), c, 1.25) * vec3(1.10, .92, 1.16), uCosmo * .7 * preso); }
+  if (uCosmo > 0.) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, mix(vec3(l), c, 1.25) * vec3(1.10, .92, 1.16), uCosmo * .7 * preso * dentroA(uArea[3], p)); }
   if (uCamada > .001) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, mix(vec3(l), c.gbr * .35 + c * .65, .75) * vec3(.80, .92, 1.12), uCamada * preso); }
   if (uZero > .001) { float k = smoothstep(0., .25, uZero * 1.3 - rv3(p * .8) * .3); c = mix(c, sagrado(d, c, corpo), k * preso); }
-  if (uApaga > .001) { // o cenário se desfaz em cubos a partir de quem apagou
+  float vz = uApaga > .001 ? dentroA(uArea[2], ceu_ || corpo > .5 ? p : (floor(p * 2.002 + .01) + .5) / 2.002) : 0.;
+  if (vz > .001) { some_ *= vz; // o cenário se desfaz em cubos a partir de quem apagou
     float D = distance(p, uApagaC), n = h31(floor(p * 2.002 + .01)), q = (uApaga * uApaga * 640. - D) * .16 - n * 1.4, l = dot(c, vec3(.3, .55, .15));
     vec3 v = vazioKC(d) + vec3(.85, .03, .06) * smoothstep(.02, .55, l) * uVultoC * (.25 + 2.2 * exp(-D * .13)); // sobra o vulto do que existia
-    float r = 1. - smoothstep(0., .5, abs(q - .5)); c = mix(c, v, step(.5, q) * some_); if (corpo > .5) { float eu = smoothstep(1.3, .9, distance(p, uAlvo)); c = mix(mix(vec3(l), c, .55) * vec3(.80, .42, .46), c * 1.22 + .02, max(eu, livre)); } c += vec3(1., .02, .32) * r * r * some_ * .9 * step(uApaga, .999); }
-  if (uRaio > 0. && preso > .5) { float D = distance(p, uOnda); if (D < uRaio) {
+    float r = 1. - smoothstep(0., .5, abs(q - .5)); c = mix(c, v, step(.5, q) * some_); if (corpo > .5) { float eu = smoothstep(1.3, .9, distance(p, uAlvo)); c = mix(c, mix(mix(vec3(l), c, .55) * vec3(.80, .42, .46), c * 1.22 + .02, max(eu, livre)) * (1. - .36 * uApaga), vz); } c += vec3(1., .02, .32) * r * r * some_ * .9 * step(uApaga, .999); }
+  float pa = uRaio > 0. && preso > .5 ? max(dentroA(uArea[0], p), dentroA(uArea[1], p)) : 0.; if (pa > .001) { float D = distance(p, uOnda); if (D < uRaio) {
     vec3 s = sqrt(clamp(c, 0., 1.)); float l = dot(s, vec3(.3, .55, .15)), a = smoothstep(uRaio - uGrosso, uRaio - uGrosso * .72, D), a2 = smoothstep(uRaio - uGrosso * .5, uRaio - uGrosso * .3, D);
     vec3 inv = 1. - s; inv = mix(inv, vec3(inv.g * .75 + .2, inv.b * .8, inv.r * .4 + .6), a2 * .65); inv = mix(vec3(dot(inv, vec3(.33))), inv, 1.5); vec3 g = vec3(l * .80); g = mix(g, g * g * 1.12, .45) * vec3(.985, .995, 1.02); g = mix(g, min(mix(vec3(l), s, 1.18) * 1.04, 1.), vivo(s));
-    s = mix(g, clamp(inv, 0., 1.), a) + vec3(1., .95, .8) * smoothstep(.55, 0., uRaio - D) * step(uRaio, 900.); c = s * s; } }
-  if (uRebobina > .001) c = mix(c, tons2(c), uRebobina);
+    s = mix(g, clamp(inv, 0., 1.), a) + vec3(1., .95, .8) * smoothstep(.55, 0., uRaio - D) * step(uRaio, 900.); c = mix(c, s * s, pa); } }
+  if (uRebobina > .001) c = mix(c, tons2(c), uRebobina * dentroA(uArea[4], p));
+  if (uBordas > .5 && !ceu_ && corpo < .5) for (int i = 0; i < ${NAREA}; i++) c += bordaA(i, p);
   return c; }
 vec3 leis(vec3 c, vec3 p, float livre) { return leis2(c, p, livre, 0.); }
 vec3 luzes(vec3 base, vec3 p, vec3 n) { vec3 s = vec3(0.); for (int i = 0; i < ${NLUZ}; i++) { vec4 q = uLuzP[i]; if (q.w <= 0.) continue; vec3 r = q.xyz - p; float d2 = dot(r, r), a = max(0., 1. - d2 / (q.w * q.w)); s += uLuzC[i] * a * a / (1. + d2 * .06) * (.45 + .55 * max(0., dot(n, r) / sqrt(d2 + .01))); } float M = max(s.r, max(s.g, s.b)); s *= 1. / (1. + M * .42) * (1. - .55 * dot(base, vec3(.3, .55, .15))); return base * s; } // a soma tem teto: cor clara não estoura em branco
@@ -123,4 +147,4 @@ vec3 valas(vec3 p) { vec3 s = vec3(0.); for (int i = 0; i < 2; i++) { vec4 A = u
 // Cor do ar longe: serve de névoa e de base do céu.
 vec3 ar(vec3 d) { float h = max(d.y, 0.), s = max(0., dot(d, uSolDir)); vec3 c = mix(uHorizonte, uZenite, 1. - pow(1. - h, 2.6)); return c + uSolCor * (pow(s, 6.) * .16 + pow(s, 48.) * .25) * (1. - uNoite) * (1. - uFaixa); }
 /* A névoa é baixa: rala com a altura (metade a cada 40 m). Na rua nada muda; do alto a cidade aparece inteira. Bem longe ela fecha, para o mar emendar no céu. */
-vec3 nevoa(vec3 c, vec3 p) { float D = distance(p, cameraPosition), a = max(cameraPosition.y, 0.) / 58., b = max(p.y, 0.) / 58., h = abs(a - b) < .02 ? exp(-a) : (exp(-b) - exp(-a)) / (a - b), f = max(1. - exp(-pow(D * uNevoa * mix(.30, 1., h), 1.5)), smoothstep(380., 860., D)); vec3 d = dirDe(p); d.y = abs(d.y) * .4; return mix(c, ar(normalize(d)), f * (1. - uApaga)); }`;
+vec3 nevoa(vec3 c, vec3 p) { float D = distance(p, cameraPosition), a = max(cameraPosition.y, 0.) / 58., b = max(p.y, 0.) / 58., h = abs(a - b) < .02 ? exp(-a) : (exp(-b) - exp(-a)) / (a - b), f = max(1. - exp(-pow(D * uNevoa * mix(.30, 1., h), 1.5)), smoothstep(380., 860., D)); vec3 d = dirDe(p); d.y = abs(d.y) * .4; return mix(c, ar(normalize(d)), f * (1. - uApaga * dentroA(uArea[2], p))); }`;

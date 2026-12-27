@@ -1,13 +1,13 @@
 import { Saida, malhar, iluminar, abrirLuz } from '../src/cena/cidade/malha.js';
 import test from 'node:test'; import assert from 'node:assert';
-import { criarCidade, rota, noPerto, passarTransito } from '../src/sim/cidade/index.js'; import { alturaEm, solidoEm, superficieEm, SUP } from '../src/sim/voxel.js'; import { criarLutador, passo } from '../src/sim/mundo.js';
-import { cabe } from '../src/ia/caminho.js';
+import { criarCidade, rota, noPerto, passarTransito, passagemFechada } from '../src/sim/cidade/index.js'; import { alturaEm, solidoEm, superficieEm, SUP } from '../src/sim/voxel.js'; import { criarLutador, passo } from '../src/sim/mundo.js';
+import { conferir } from './cidades.mjs'; import { vistoria } from '../src/sim/cidade/vistoria.js';
 let ms = performance.now(); const w = criarCidade({ semente: 1 }); ms = performance.now() - ms; const N = w.cidade.nav, C = w.cidade;
 const soma = q => { let h = 7; const f = v => { h = Math.imul(h ^ v, 16777619) >>> 0; }; for (const e of q.est.values()) { f(e.x * 2); f(e.z * 2); for (let i = 0; i < e.mat.length; i += 3) f(e.mat[i]); } for (let i = 0; i < q.terreno.alt.length; i += 5) f(q.terreno.alt[i] * 1000 | 0); for (const p of q.props) f((p.x + p.z * 31) * 100 | 0); return [h, q.rng, q.props.length, q.corpos.length, q.cidade.nav.n].join(); };
 test('mesma semente, mesma cidade; outra semente, outra cidade', () => { const a = soma(w); assert.equal(soma(criarCidade({ semente: 1 })), a); assert.notEqual(soma(criarCidade({ semente: 2 })), a); });
 test('geração e memória no orçamento', () => { let b = w.terreno.alt.byteLength + w.terreno.sup.byteLength; for (const e of w.est.values()) b += e.mat.length; for (const k in N) b += N[k]?.byteLength || 0; assert.ok(b < 50e6, b); assert.ok(ms < 3000, ms); assert.ok(w.est.size > 700); });
 test('toda construção está no chão e nada flutua', () => {
-  const ruim = []; for (const e of w.est.values()) {
+  const ruim = []; for (const e of w.est.values()) { if (e.solta) continue;
     const { nx, ny, nz, mat } = e, S = nx * nz, v = new Uint8Array(mat.length), f = new Int32Array(mat.length); let q1 = 0, chao = 0;
     for (let i = 0; i < S; i++) if (mat[i]) { v[i] = 1; f[q1++] = i; if (alturaEm(w, e.x + (i % nx + .5) / 2, e.z + ((i / nx | 0) + .5) / 2) >= e.y - .15) chao++; } if (!q1 || !chao && !e.info?.empilhado && e.tipo !== 'barco') ruim.push([e.tipo, e.info?.marco, 'sem chão', e.x, e.z]);
     for (let a = 0; a < q1; a++) { const i = f[a], x = i % nx, z = (i / nx | 0) % nz, y = i / S | 0; for (const [ok, j] of [[x, i - 1], [x < nx - 1, i + 1], [z, i - nx], [z < nz - 1, i + nx], [y, i - S], [y < ny - 1, i + S]]) if (ok && mat[j] && !v[j]) { v[j] = 1; f[q1++] = j; } }
@@ -45,14 +45,19 @@ test('nada fica no ar: prédio que cai leva as placas, cratera derruba o poste',
   for (let i = 0; i < 31; i++) { passo(w); passarTransito(w, 1 / 60); } assert.equal(p.vivo, false); assert.equal(poste.vivo, false); assert.ok(w.corpos.some(c => c.idProp === poste.id));
 });
 
-test('nenhum quintal sem saída: de todo chão a céu aberto se anda ou pula até a rua', () => {
-  for (const semente of [1, 2, 3, 7, 101, 202]) {
-    const w = criarCidade({ semente }), N = w.cidade.nav, n = w.lado * 2, H = new Float32Array(n * n).fill(NaN), v = new Uint8Array(n * n), ruim = []; // H: pés de quem para ali, no chão ou em cima de mureta
-    for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) { const x = i * .5, z = j * .5, h = alturaEm(w, x, z); for (let k = 0; k < 5; k++) if (cabe(w, x, h + (k ? k * .5 + .06 : 0), z)) { H[j * n + i] = h + (k ? k * .5 + .06 : 0); break; } }
-    const espalha = (c, f) => { const o = [c]; v[c] = 1; for (let q = 0; q < o.length; q++) for (const d of [1, -1, n, -n]) { const k = o[q] + d; if (!v[k] && H[k] === H[k] && f(H[k], H[o[q]])) { v[k] = 1; o.push(k); } } return o; };
-    const P = w.cidade.pontosDeNascimento[0]; espalha(Math.round(P.z * 2) * n + Math.round(P.x * 2), (de, para) => para - de <= 1.28); // de trás para a frente: quem consegue chegar à rua
-    for (let c = 0; c < n * n; c++) if (!v[c] && H[c] === H[c]) { const o = espalha(c, (a, b) => Math.abs(a - b) <= 1.28); if (o.length < 24) continue; let ceu = 0; for (const k of o) { let y = 3; for (; y < 30; y += 1.5) if (solidoEm(w, k % n / 2, H[k] + y, (k / n | 0) / 2)) break; if (y >= 30) ceu++; } if (ceu > o.length * .5) ruim.push([semente, c % n / 2, (c / n | 0) / 2, o.length / 4]); }
-    assert.deepEqual(ruim, []);
-    const becos = [...w.est.values()].filter(e => e.info?.beco), ligados = new Set(N.est); assert.ok(becos.length > 9, becos.length); assert.deepEqual(becos.filter(e => !ligados.has(e.id)).map(e => [semente, e.x, e.z]), []);
-  }
+test('5 cidades obedecem às regras: trilho, ponte, poste, porta, vaga, lote, e nenhum quintal sem saída', () => { for (const semente of [1, 2, 3, 101, 606]) assert.deepEqual(conferir(semente), []); }); // muitas de uma vez: node testes/cidades.mjs
+test('o vistoriador enxerga: objeto no trilho, na ponte e na rua é acusado', () => {
+  const w = criarCidade({ semente: 1 }), T = w.cidade.trilhos[0], R = w.cidade.ruas.find(r => r.tipo === 'avenida' && r.eixo === 'x'), B = [...w.est.values()].find(e => e.tipo === 'ponte' && !e.info?.prancha), m = w.props.find(p => p.tipo === 'poste');
+  const conta = (x, z) => { w.props.push({ ...m, id: 1e6, x, z, y: alturaEm(w, x, z) }); const o = vistoria(w); w.props.pop(); return Object.keys(o).filter(k => o[k].length); };
+  assert.ok(conta((T[0] + T[1]) / 2 + 1, T[2]).includes('trilhoProp')); assert.ok(conta(B.x + B.nx / 4, B.z + B.nz / 4).includes('ponteProp')); assert.ok(conta(R.x0 + 60, (R.z0 + R.z1) / 2).includes('propVia'));
+});
+test('ponte em curva: anda-se de ponta a ponta sem pulo, com os pés na linha desenhada', () => {
+  const w = criarCidade({ semente: 1 }), L = [...w.est.values()].filter(e => e.liso); assert.ok(L.length > 4);
+  for (const e of [L[0], L.at(-1)]) { const K = e.liso, ex = !K.eixo, m = (ex ? e.nz : e.nx) / 4, l = criarLutador(w, { x: ex ? e.x - 1.5 : e.x + m, y: 3, z: ex ? e.z + m : e.z - 1.5 }); let n = 0; for (let i = 0; i < 20; i++) passo(w); l.cmd.mx = ex ? 1 : 0; l.cmd.mz = ex ? 0 : 1;
+    for (let i = 0; i < 700 && (ex ? l.x - e.x : l.z - e.z) < K.topo.length / 2 + .6; i++) { passo(w); const a = (ex ? l.x - e.x : l.z - e.z) * 2, k = a | 0; if (a <= 1 || a >= K.topo.length - 1) continue; n++; assert.ok(l.chao); assert.ok(Math.abs(l.y - l.r - e.y - (K.y[k] + (K.y[k + 1] - K.y[k]) * (a - k)) / 2) < .2); } assert.ok(n > 60, n); l.morto = true; }
+});
+test('trem: anda no trilho, leva quem está em cima, desvia quem está na frente e fecha a passagem', () => {
+  const w = criarCidade({ semente: 1 }), b = w.corpos.find(c => c.trem), t = b.trem, P = w.cidade.passagens[0]; t.x = P.x0 - 80; t.espera = 0; t.v = b.vx = 11; for (let i = 0; i < 6; i++) passo(w); assert.ok(b.trem);
+  const cima = criarLutador(w, { x: b.x - 8, y: b.y + 2.8, z: b.z }), frente = criarLutador(w, { x: t.x + 60, y: b.y, z: b.z }), d = cima.x - b.x; cima.vx = 11; let fechou = false, dentro = true; for (let i = 0; i < 840; i++) { passo(w); const f = passagemFechada(w, P); fechou ||= f; if (t.x + 40 > P.x0 && t.x < P.x1 && !f) dentro = false; }
+  assert.ok(b.trem && t.x > P.x0 - 10, t.x); assert.ok(Math.abs(cima.x - b.x - d) < 2 && cima.y > b.y + 1.5); assert.ok(fechou && dentro); assert.ok(!frente.morto && frente.vida < 100 && Math.abs(frente.z - b.z) > 1.4, frente.vida);
 });

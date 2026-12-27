@@ -43,7 +43,8 @@ const VERT = `vec3 transformed = (cM * vec4(position, 1.)).xyz; cMP = transforme
   int cv = int(a1.x + .5); float cb = floor(a1.y + .5), cAo = mod(cb, 4.), cLz = mod(floor(cb / 4.), 4.), cDn = floor(cb / 16.); cC1 = texelFetch(cPal, ivec2(cv, 0), 0); cC2 = texelFetch(cPal, ivec2(cv, 1), 0); cDados = vec4(cAo / 3., cLz / 3., cDn, a1.w); cTipo = vec3(float(cv & 15), float(cv >> 4), a1.z / 255.);`;
 function vestir(mat, un, chave, vert, frag, extra, tratar, opc) {
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, un);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + vert.pre).replace('#include <batching_vertex>', vert.lote || '#include <batching_vertex>').replace('#include <beginnormal_vertex>', vert.normal || '#include <beginnormal_vertex>').replace('#include <begin_vertex>', vert.pos);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + vert.pre).replace('#include <batching_vertex>', vert.lote || '#include <batching_vertex>').replace('#include <beginnormal_vertex>', vert.normal || '#include <beginnormal_vertex>').replace('#include <begin_vertex>', vert.pos)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n if (abs(gl_Position.w) < .03) gl_Position.w = .03;'); // canto de parede bem no plano da câmera: dividir por zero pintava a parede inteira de preto
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + frag.pre).replace('#include <map_fragment>', frag.cor).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (frag.luz || '')).replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + (frag.sombra || '')); extra?.(s); };
   mat.customProgramCacheKey = () => 'cidade-' + chave; tratar?.(mat, opc); return mat;
 }

@@ -9,7 +9,7 @@ export const LIMIAR = 200, POR_J = 1 / 100; // vida perdida = (energia − 200 J
 export function ferir(w, alvo, d) {
   if (alvo.morto) return 0; d.dano ??= Math.max(0, (d.E - LIMIAR) * POR_J); d.alvo = alvo.id;
   if (!d.julgado) for (const f of leis.dano) f(w, alvo, d); // o que ficou guardado já passou pelas leis quando chegou
-  if (!(d.dano > 0)) return 0;
+  if (!(d.dano > 0)) return 0; if (d.julgado) { if (alvo.pancada) alvo.pancada.t = w.t; for (const g of alvo.golpes || []) if (g.autor === d.autor && g.tipo === d.tipo) g.t = w.t; } // só agora ele sente
   if (alvo.ritmo === 0) { (alvo.guardado ||= []).push({ ...d, julgado: true }); return 0; }
   alvo.vida -= d.dano; alvo.ultimo = { autor: d.autor ?? null, t: w.t, tipo: d.tipo };
   fato(w, 'dano', { x: alvo.x, y: alvo.y, z: alvo.z, alvo: alvo.id, autor: d.autor, n: d.dano, tipo: d.tipo });
@@ -17,7 +17,7 @@ export function ferir(w, alvo, d) {
   return d.dano;
 }
 export function morrer(w, l, d = {}) {
-  if (l.morto) return; l.vida = 0; for (const f of leis.morte) if (f(w, l, d) === false) return; l.morto = true; l.mortoEm = w.t; const a = w.lutadores.find(q => q.id === d.autor); if (a && a !== l && !l.copia) a.abates++;
+  if (l.morto) return; l.vida = 0; for (const f of leis.morte) if (f(w, l, d) === false) return; l.morto = true; l.mortoEm = w.t; const a = w.lutadores.find(q => q.id === d.autor); if (a && a !== l && !l.copia) { a.abates++; l.mortoPor = a.id; }
   fato(w, 'morreu', { x: l.x, y: l.y, z: l.z, alvo: l.id, autor: d.autor, tipo: d.tipo, m: l.m });
 }
 // Quem mexeu por último com este corpo ou lutador: uma queda ou um esmagamento conta para essa pessoa.
@@ -56,7 +56,7 @@ export const qGiro = g => [0, Math.sin(g / 2), 0, Math.cos(g / 2)]; // 0 = +z, c
    h: meias medidas da caixa, ou est + c: grade de bloquinhos e onde fica o centro de massa dentro dela.
    Ponto do mundo = posição + q · (ponto na grade − c). */
 export function criarCorpo(w, o) {
-  const c = { id: novoId(w, 'c'), tipo: 'corpo', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.3, m: 10, q: [0, 0, 0, 1], wx: 0, wy: 0, wz: 0, quica: 0.15, parado: false, sono: 0, ritmo: 1, nasceu: w.t, ...o };
+  const c = { id: novoId(w, 'c'), tipo: 'corpo', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.3, m: 10, q: [0, 0, 0, 1], wx: 0, wy: 0, wz: 0, quica: 0.15, parado: false, sono: 0, ritmo: 1, nasceu: w.t, ...o }; c.onde ??= Object.freeze([c.x, c.z]); // `onde`: lugar onde a matéria nasceu
   if (c.camada === undefined && aqui()) c.camada = aqui().id; c.fase = w.proximo & 15; congelar(c); w.corpos.push(c); return c;
 }
 // Medidas do corpo são trocadas inteiras, nunca mexidas por dentro: congeladas, as fotos do histórico as compartilham.
@@ -83,12 +83,18 @@ export function criarCaco(w, x, y, z, mat, vx, vy, vz, autor, massa) {
 // ---------- esfera contra grade de bloquinhos (coordenadas a partir do canto) ----------
 export const Q = { pen: 0, nx: 0, ny: 0, nz: 0, i: -1 };
 const cheio = (e, x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < e.nx && y < e.ny && z < e.nz && e.mat[(y * e.nz + z) * e.nx + x] !== 0;
+// `e.liso` { eixo 0|2, y: altura do piso em cada divisa, topo: bloquinho de cima de cada fatia, guarda }: pontes em curva. O piso entre as muretas é a curva, não os degraus; onde o bloquinho sumiu, é buraco.
+export function doLiso(e, x, y, z) { const K = e.liso, a = K.eixo ? z : x, c = K.eixo ? x : z, t = K.topo[a]; return c > 0 && c < (K.eixo ? e.nx : e.nz) - 1 && (y === t || y === t - 1); }
+export function pisoLiso(e, cx, cy, cz, r) {
+  const K = e.liso, t = (K.eixo ? cz : cx) * 2, c = Math.floor((K.eixo ? cx : cz) * 2), a = Math.floor(t); if (a < 0 || a >= K.topo.length || c < 1 || c >= (K.eixo ? e.nx : e.nz) - 1) return false; const i = (K.topo[a] * e.nz + (K.eixo ? a : c)) * e.nx + (K.eixo ? c : a); if (!e.mat[i]) return false;
+  const s = K.y[a + 1] - K.y[a], g = 1 / Math.sqrt(1 + s * s), d = (cy - (K.y[a] + s * (t - a)) / 2) * g, cima = d > -.5, pen = cima ? r - d : r + 1 + d; if (pen <= Q.pen) return false; const m = cima ? 1 : -1; Q.pen = pen; Q.i = i; Q.ny = g * m; Q.nx = K.eixo ? 0 : -s * g * m; Q.nz = K.eixo ? -s * g * m : 0; return true;
+}
 // Contato mais fundo, em Q. Quina coberta por um vizinho não conta: é o que deixa deslizar sem travar nas emendas.
 export function esferaGrade(e, cx, cy, cz, r) {
-  Q.pen = 0; Q.i = -1; const S = 2;
+  Q.pen = 0; Q.i = -1; const S = 2, K = e.liso || null; if (K) pisoLiso(e, cx, cy, cz, r);
   const x0 = Math.max(0, Math.floor((cx - r) * S)), x1 = Math.min(e.nx - 1, Math.floor((cx + r) * S)), y0 = Math.max(0, Math.floor((cy - r) * S)), y1 = Math.min(e.ny - 1, Math.floor((cy + r) * S)), z0 = Math.max(0, Math.floor((cz - r) * S)), z1 = Math.min(e.nz - 1, Math.floor((cz + r) * S));
   for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0, i = (y * e.nz + z) * e.nx + x0; x <= x1; x++, i++) {
-    if (!e.mat[i]) continue; const X = x / S, Y = y / S, Z = z / S, L = 0.5;
+    if (!e.mat[i] || K && doLiso(e, x, y, z)) continue; const X = x / S, Y = y / S, Z = z / S, L = 0.5;
     const dx = cx < X ? cx - X : cx > X + L ? cx - X - L : 0, dy = cy < Y ? cy - Y : cy > Y + L ? cy - Y - L : 0, dz = cz < Z ? cz - Z : cz > Z + L ? cz - Z - L : 0, d2 = dx * dx + dy * dy + dz * dz;
     if (d2 >= r * r) continue;
     if (d2 > 1e-12) {

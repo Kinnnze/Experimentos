@@ -5,13 +5,15 @@
    l.disco (0 a 1): quanto o disco já saiu da cabeça. l.vazio (s): sem memória, corpo sem vontade.
    campos: ilusao { dono, r, vida, falso: {x,y,z}, acordados }, acido { dono, r, vida, deStand }, gravidade { dono, r, vida, deStand }, lugar { dono, soDe, r }
    l.baixo / corpo.baixo = { x, y, z, resta }: para onde é o chão desta coisa. l.avesso (s): corpo virando do avesso.
-   w.tempo.acelerado[id] = { dono, ligado, s, k }: k = quantas vezes as coisas correm; w.tempo.cosmico = segundos de céu já ganhos (sol, lua, nuvens)
-   lua(w) => { alta, falta, fase }. l.stand.d: { subida 0..1, tiros, facas, mola }
+   w.tempo.acelerado[id] = { dono, ligado, s, k, ceu, x, z, r }: k = quantas vezes as coisas correm dentro do círculo, que anda com o dono; ceu = segundos de céu já ganhos ali.
+   aceleradoEm(w, coisa) => { k, ceu }: o mais rápido dos círculos em que a coisa está ({ k: 1, ceu: 0 } fora de todos). ceuDe(w, l): segundos de céu que `l` vê a mais (sol, lua, nuvens).
+   lua(w, l) => { alta, falta, fase }. l.stand.d: { subida 0..1, tiros, facas, mola }
    Eventos: disco {quem, alvo, stand}, memoria {quem, alvo}, pegouDisco {quem, stand}, ilusao {quem}, acido {quem}, gravidade {quem, liga}, inverteu {quem, alvo}, avesso {x,y,z},
-   subindo {quem, soDe}, ceu {quem, fase}, acelerou {quem, liga}, arranque {quem} */
+   subindo {quem, soDe}, ceu {quem, fase}, acelerou {quem, liga, x, y, z, r}, arranque {quem} */
 import { limitar, dist, sorteio, entre } from '../sim/base.js';
-import { fato, novoId, vivos } from '../sim/mundo.js';
+import { fato, novoId, vivos, anotarPego } from '../sim/mundo.js';
 import { alturaEm, perto, solidoEm, raio } from '../sim/voxel.js';
+import { criarAreaEm, dentroDe, paradoEm } from '../sim/area.js';
 import * as F from '../sim/fisica.js';
 import * as FQ from '../sim/fisicaQuebra.js';
 import { registrar, lei, chamar, estocada, rajada, rumo, miraDe, lutador, mirado, ameaca, atras, pronto,  antecipar, moduloDe, tirarStand, darStand, melhorar } from './comum.js';
@@ -19,7 +21,11 @@ import { registrar, lei, chamar, estocada, rajada, rumo, miraDe, lutador, mirado
 const ID = 'madeinheaven', TETO = 8; // acima de 8× os corpos não são mais calculados mais depressa; o céu e o desgaste seguem sem limite
 const meu = (l, n) => l?.stand?.id === ID && (n === undefined || l.stand.nivel === n);
 const parou = w => { const P = w.tempo.parado; if (P) for (const k in P) return true; return false; };
-export const lua = w => { const T = 70, t = (w.t + (w.tempo.cosmico || 0)) % T; return { alta: t < 34, falta: t < 34 ? 34 - t : T - t, fase: t / T }; };
+// O maior k entre os círculos em que a coisa está.
+export function aceleradoEm(w, e) { const A = w.tempo.acelerado; let m = null; if (A && e) for (const i in A) if ((!m || A[i].k > m.k) && dentroDe(w, A[i], e)) m = A[i]; return m || CALMO; }
+const CALMO = Object.freeze({ k: 1, ceu: 0 });
+export const ceuDe = (w, l) => aceleradoEm(w, l).ceu || 0;
+export const lua = (w, l) => { const T = 70, t = (w.t + ceuDe(w, l)) % T; return { alta: t < 34, falta: t < 34 ? 34 - t : T - t, fase: t / T }; };
 
 // ---------- Whitesnake ----------
 function mao(w, l, mira, tipo) { // a mão entra na cabeça: quanto mais fraco ou pego de costas, mais fácil sai
@@ -27,10 +33,10 @@ function mao(w, l, mira, tipo) { // a mão entra na cabeça: quanto mais fraco o
   const dx = a.x - l.x, dz = a.z - l.z, n = Math.hypot(dx, dz) || 1, costas = (Math.sin(a.olhar) * dx + Math.cos(a.olhar) * dz) / n > 0.35, guarda = q.E < 110;
   a.disco = (a.disco || 0) + (guarda ? 0.1 : 0.34) + 0.5 * (1 - a.vida / a.vidaMax) + (a.tonto > 0.1 || a.vazio > 0 ? 0.3 : 0) + (costas ? 0.3 : 0); a.discoT = 6; if (a.disco < 1) return null; delete a.disco; delete a.discoT; return a;
 }
-export function soltarDisco(w, dados, x, y, z) { const g = alturaEm(w, x, z); w.itens.push({ id: novoId(w, 'i'), tipo: 'disco', x: limitar(x, 1, w.lado - 1), y: Math.max(g + 0.3, y), z: limitar(z, 1, w.lado - 1), vy: 0, espera: 0.7, dados }); }
+export function soltarDisco(w, dados, x, y, z, por) { const g = alturaEm(w, x, z); w.itens.push({ id: novoId(w, 'i'), tipo: 'disco', x: limitar(x, 1, w.lado - 1), y: Math.max(g + 0.3, y), z: limitar(z, 1, w.lado - 1), vy: 0, espera: 0.7, dados, por }); }
 function roubar(w, l, mira) {
   const a = mao(w, l, mira, 'disco'); if (!a) return; if (!a.stand) { a.vazio = Math.max(a.vazio || 0, 0.8); return; } const S = moduloDe(a), dados = { stand: a.stand.id, nivel: a.stand.nivel, de: a.id, nome: S.nomeDe?.(a) ?? S.nome };
-  tirarStand(w, a); const m = rumo(l, l, a); soltarDisco(w, dados, a.x - m.x * 1.5, a.y, a.z - m.z * 1.5); fato(w, 'disco', { x: a.x, y: a.y, z: a.z, quem: l.id, alvo: a.id, stand: dados.stand });
+  tirarStand(w, a); const m = rumo(l, l, a); soltarDisco(w, dados, a.x - m.x * 1.5, a.y, a.z - m.z * 1.5, a.id); fato(w, 'disco', { x: a.x, y: a.y, z: a.z, quem: l.id, alvo: a.id, stand: dados.stand });
 }
 function esquecer(w, l, mira) { const a = mao(w, l, mira, 'memoria'); if (!a) return; a.vazio = 2.8; const { persona, dificuldade } = a.ia || {}; if (a.bot) a.ia = { ...(persona ? { persona } : {}), ...(dificuldade ? { dificuldade } : {}) }; fato(w, 'memoria', { x: a.x, y: a.y, z: a.z, quem: l.id, alvo: a.id }); }
 lei('comando', (w, l, c) => {
@@ -69,13 +75,13 @@ function escolherLugar(w, l) {
 }
 function subir(w, l, h) { // o lugar onde a gravidade é ideal, com a lua alta: ficar ali até passar
   let c = w.campos.find(q => q.tipo === 'lugar' && q.dono === l.id); const Z = w.zona; if (!c) w.campos.push(c = { id: novoId(w, 'k'), tipo: 'lugar', dono: l.id, soDe: l.id, r: 4, ...escolherLugar(w, l) }); else if (w.tick % 120 === 0 && Z.r && Math.hypot(c.x - Z.x, c.z - Z.z) > Z.r) Object.assign(c, escolherLugar(w, l));
-  const d = l.stand.d, ali = Math.hypot(l.x - c.x, l.z - c.z) < c.r; d.noLugar = ali; if (ali && lua(w).alta && !(l.vazio > 0)) { d.subida = (d.subida || 0) + h / 11; if (w.tick % 60 === 0) fato(w, 'subindo', { x: l.x, y: l.y, z: l.z, quem: l.id, k: d.subida }); if (d.subida >= 1) { w.campos = w.campos.filter(q => q !== c && !(q.tipo === 'gravidade' && q.dono === l.id)); d.subida = 0; melhorar(w, l); fato(w, 'ceu', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: l.stand.nivel }); } } else d.subida = Math.max(0, (d.subida || 0) - h / 60);
+  const d = l.stand.d, ali = Math.hypot(l.x - c.x, l.z - c.z) < c.r; d.noLugar = ali; if (ali && lua(w, l).alta && !(l.vazio > 0)) { d.subida = (d.subida || 0) + h / 11; if (w.tick % 60 === 0) fato(w, 'subindo', { x: l.x, y: l.y, z: l.z, quem: l.id, k: d.subida }); if (d.subida >= 1) { w.campos = w.campos.filter(q => q !== c && !(q.tipo === 'gravidade' && q.dono === l.id)); d.subida = 0; melhorar(w, l); fato(w, 'ceu', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: l.stand.nivel }); } } else d.subida = Math.max(0, (d.subida || 0) - h / 60);
 }
 
 // ---------- Made in Heaven ----------
-const aceleracao = w => { const A = w.tempo.acelerado; let k = 1; if (A) for (const i in A) if (A[i].k > k) k = A[i].k; return k; };
+const TIPOS = new Set(['ilusao', 'gravidade', 'lugar', 'acido']);
 const doPoder = e => e.deStand || e.sheer || e.reflete || e.seguradoPor; // vivos, Stands e o que é feito deles correm no tempo de quem os usa
-lei('ritmo', (w, e, r) => { if (!w.tempo.acelerado) return r; if (e.tipo === 'lutador') { const a = w.tempo.acelerado[e.id]; return a ? r * Math.min(4, 1.5 + Math.log2(a.k) * 0.35) : r; } const k = aceleracao(w); return k > 1 && !doPoder(e) ? r * Math.min(TETO, k) : r; }, 10);
+lei('ritmo', (w, e, r) => { if (!w.tempo.acelerado || e.tipo === 'zona' || e.tipo === 'relogio') return r; if (e.tipo === 'lutador') { const a = w.tempo.acelerado[e.id]; return a ? r * Math.min(4, 1.5 + Math.log2(a.k) * 0.35) : r; } const k = aceleradoEm(w, e).k; return k > 1 && !doPoder(e) ? r * Math.min(TETO, k) : r; }, 10);
 // Quem vive mais depressa sente a pancada mais devagar: tem `ritmo` vezes mais tempo próprio para acompanhar o golpe com o corpo.
 lei('dano', (w, l, d) => { if (l.ritmo > 1 && d.tipo !== 'zona') d.dano /= l.ritmo; }, 5);
 function desgaste(w, l, k, dt) { // material envelhece na velocidade do céu: com k enorme, tudo se desfaz. Custo fixo por instante
@@ -85,7 +91,7 @@ function arrancar(w, l, mira) { const m = rumo(l, l, mira), v = 44 / Math.sqrt(l
 function mola(w, l, mira) { // encosta em algo firme, a matéria verga e devolve: até 20 kJ
   let ok = false; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (raio(w, l.x, l.y + 0.3, l.z, x, 0, z, 1.6)) ok = true; FQ.propsPerto(w, l.x, l.z, 1.4, (p, i) => { ok = true; FQ.baterProp(w, i, 1500, 0, 0, 0, l.y, l.id); }); if (!ok && !l.chao) return false; const E = ok ? 20000 : 7000, v = Math.sqrt(2 * E / l.m), m = rumo(l, l, mira); l.vx = m.x * v * 0.8; l.vz = m.z * v * 0.8; l.vy = Math.max(6, m.y * v + v * 0.5); l.chao = false; l.stand.d.passa = 0.2; fato(w, 'mola', { x: l.x, y: l.y, z: l.z, quem: l.id, E });
 }
-function semear(w, l, mira) { const m = rumo(l, l, mira), a = mirado(w, l, 30, 3) || mira; for (let i = 0; i < 4; i++) { const u = (i - 1.5) * 0.9, x = l.x + m.z * u + m.x * 0.7, z = l.z - m.x * u + m.z * 0.7, y = l.y + 0.6, dx = a.x - x, dy = a.y - y, dz = a.z - z, D = Math.hypot(dx, dy, dz) || 1, v = 15; F.atirar(w, l, { tipo: 'faca', x, y, z, vx: dx / D * v, vy: dy / D * v + Math.min(3, 4.9 * D / v / v * 2 / Math.min(TETO, aceleracao(w))), vz: dz / D * v, r: 0.06, m: 0.22, vida: 9, corta: true }); } }
+function semear(w, l, mira) { const m = rumo(l, l, mira), a = mirado(w, l, 30, 3) || mira; for (let i = 0; i < 4; i++) { const u = (i - 1.5) * 0.9, x = l.x + m.z * u + m.x * 0.7, z = l.z - m.x * u + m.z * 0.7, y = l.y + 0.6, dx = a.x - x, dy = a.y - y, dz = a.z - z, D = Math.hypot(dx, dy, dz) || 1, v = 15; F.atirar(w, l, { tipo: 'faca', x, y, z, vx: dx / D * v, vy: dy / D * v + Math.min(3, 4.9 * D / v / v * 2 / Math.min(TETO, aceleradoEm(w, l).k)), vz: dz / D * v, r: 0.06, m: 0.22, vida: 9, corta: true }); } }
 
 lei('passo', (w, dt) => {
   // o relógio de cada corpo anda com ele: quem se move no tempo parado também deixa de cair para o lado na hora certa
@@ -94,11 +100,12 @@ lei('passo', (w, dt) => {
     if (l.baixo?.para) { const p = l.baixo.para, x = p.x - l.x, y = p.y - l.y, z = p.z - l.z; if (Math.hypot(x, y, z) < 1.7 + Math.hypot(l.vx, l.vy, l.vz) * q) { l.vx *= 0.25; l.vy *= 0.25; l.vz *= 0.25; delete l.baixo; } } // caiu até onde queria: o chão volta a ser o chão
     if (l.baixo && (l.baixo.resta -= q) <= 0) delete l.baixo; if (l.avesso > 0) { const a = Math.floor(l.avesso * 2); l.avesso -= q; if (Math.floor(l.avesso * 2) < a) F.ferir(w, l, { dano: 3.2, autor: l.avessoDe, tipo: 'avesso', x: l.x, y: l.y, z: l.z }); if (l.avesso <= 0) { delete l.avesso; delete l.avessoDe; } }
   }
-  const pz = parou(w), h = pz ? 0 : dt; if (!h) return;
+  const pz = parou(w), passa = o => pz && paradoEm(w, o) ? 0 : dt; // cada coisa vive o tempo do lugar onde está
   for (const c of w.corpos) if (c.baixo && (c.baixo.resta -= dt * c.ritmo) <= 0) delete c.baixo;
   for (const e of w.eventos) if (e.t === 'cravou' && e.tipo === 'acido') w.campos.push({ id: novoId(w, 'k'), tipo: 'acido', dono: e.dono, deStand: true, x: e.x, y: e.y, z: e.z, r: 1.9, vida: 6, t: 0 });
   let some = false;
   for (const c of w.campos) {
+    if (!TIPOS.has(c.tipo)) continue; const h = passa(c.tipo === 'gravidade' || c.tipo === 'lugar' ? lutador(w, c.dono) || c : c); if (!h) continue;
     if (c.tipo === 'ilusao') { const l = lutador(w, c.dono); c.idade += h; c.vida -= h; if (l) { const a = c.idade * 0.9; c.falso = { x: c.x + Math.sin(a) * 3, y: c.y, z: c.z + Math.cos(a) * 3 }; } }
     else if (c.tipo === 'gravidade') { const l = lutador(w, c.dono); c.idade += h; c.vida -= h; if (!meu(l, 1) || l.morto) c.vida = 0; else { c.x = l.x; c.y = l.y; c.z = l.z; } if (c.vida <= 0) fato(w, 'gravidade', { x: c.x, y: c.y, z: c.z, quem: c.dono, liga: false }); }
     else if (c.tipo === 'lugar') { if (!meu(lutador(w, c.dono), 1)) c.vida = 0; }
@@ -111,10 +118,10 @@ lei('passo', (w, dt) => {
   }
   if (some) w.campos = w.campos.filter(c => !(c.vida <= 0 && ['ilusao', 'gravidade', 'acido', 'lugar'].includes(c.tipo)));
   // discos no chão: encostar basta para quem não tem Stand
-  for (let n = w.itens.length - 1; n >= 0; n--) { const i = w.itens[n]; if (i.tipo !== 'disco') continue; if (i.espera > 0) { i.espera -= h; continue; } for (const l of w.lutadores) if (!l.morto && !l.stand && l.ritmo && !(l.vazio > 0) && dist(l, i) < 1.15) { w.itens.splice(n, 1); darStand(w, l, i.dados.stand, i.dados.nivel); fato(w, 'pegouDisco', { x: i.x, y: i.y, z: i.z, quem: l.id, stand: i.dados.stand }); break; } }
-  const A = w.tempo.acelerado; if (!A) return; let k = 1, n = 0;
-  for (const i in A) { const a = A[i], l = lutador(w, i); if (!meu(l, 2) || l.morto) { a.ligado = false; if (!l || !meu(l, 2)) a.s -= h * 6; } a.s = a.ligado ? a.s + h : Math.min(a.s, 60) - h * 3; if (a.s <= 0 && !a.ligado) { delete A[i]; continue; } n++; a.k = Math.pow(2, Math.min(a.s, 90) / 3); if (a.k > k) k = a.k; if (a.k > 32 && l) desgaste(w, l, a.k, dt); }
-  w.tempo.cosmico = (w.tempo.cosmico || 0) + (k - 1) * h; if (!n) delete w.tempo.acelerado;
+  for (let n = w.itens.length - 1; n >= 0; n--) { const i = w.itens[n]; if (i.tipo !== 'disco') continue; const h = passa(i); if (!h) continue; if (i.espera > 0) { i.espera -= h; continue; } for (const l of w.lutadores) if (!l.morto && !l.stand && l.ritmo && !(l.vazio > 0) && dist(l, i) < 1.15) { w.itens.splice(n, 1); anotarPego(w, i, l); darStand(w, l, i.dados.stand, i.dados.nivel); fato(w, 'pegouDisco', { x: i.x, y: i.y, z: i.z, quem: l.id, stand: i.dados.stand }); break; } }
+  const A = w.tempo.acelerado; if (!A) return; let n = 0;
+  for (const i in A) { const a = A[i], l = lutador(w, i), h = passa(l || a); if (l && !l.morto) Object.assign(a, criarAreaEm(w, l, a.r)); if (!h) { n++; continue; } if (!meu(l, 2) || l.morto) { a.ligado = false; if (!l || !meu(l, 2)) a.s -= h * 6; } a.s = a.ligado ? a.s + h : Math.min(a.s, 60) - h * 3; if (a.s <= 0 && !a.ligado) { delete A[i]; continue; } n++; a.k = Math.pow(2, Math.min(a.s, 90) / 3); a.ceu = (a.ceu || 0) + (a.k - 1) * h; if (a.k > 32 && l && !l.morto) desgaste(w, l, a.k, dt); }
+  if (!n) delete w.tempo.acelerado;
 }, 20);
 
 const NOMES = ['Whitesnake', 'C-MOON', 'Made in Heaven'], CORES = ['#E8E6F0', '#8CB771', '#DFF2F0'];
@@ -126,10 +133,10 @@ registrar({
     { id: 'disco', nome: 'Disco', icone: 'disco', modo: 'toque', recarga: 4.5, ateNivel: 0 },
     { id: 'memoria', nome: 'Memória', icone: 'memoria', modo: 'toque', recarga: 7, ateNivel: 0 },
     { id: 'acido', nome: 'Ácido', icone: 'gota', modo: 'mira', recarga: 7, ateNivel: 0 },
-    { id: 'ilusao', nome: 'Ilusão', icone: 'ilusao', modo: 'toque', recarga: 20, ateNivel: 0, preparo: 0.5 },
+    { id: 'ilusao', nome: 'Ilusão', icone: 'ilusao', modo: 'toque', recarga: 32, ateNivel: 0, preparo: 0.5 },
     { id: 'revolver', nome: 'Revólver', icone: 'pistola', modo: 'mira', recarga: 0.45, ateNivel: 0 },
     { id: 'avesso', nome: 'Avesso', icone: 'avesso', modo: 'toque', recarga: 4, nivel: 1, ateNivel: 1, preparo: 0.25 },
-    { id: 'gravidade', nome: 'Gravidade', icone: 'repelir', modo: 'toque', recarga: 16, nivel: 1, ateNivel: 1, preparo: 0.35, folego: 0.15 },
+    { id: 'gravidade', nome: 'Gravidade', icone: 'repelir', modo: 'toque', recarga: 26, nivel: 1, ateNivel: 1, preparo: 0.35, folego: 0.15 },
     { id: 'baixo', nome: 'Inverter', icone: 'gravidade', modo: 'mira', recarga: 6, nivel: 1, ateNivel: 1 },
     { id: 'cair', nome: 'Cair para', icone: 'salto', modo: 'mira', recarga: 3.5, nivel: 1, ateNivel: 1 },
     { id: 'acelerar', nome: 'Acelerar', icone: 'acelerar', modo: 'toque', recarga: 1.5, nivel: 2 },
@@ -142,7 +149,7 @@ registrar({
   impedido(w, l, b) { return b === 'revolver' && l.stand.d.tiros < 1 || b === 'gravidade' && w.campos.some(c => c.tipo === 'gravidade' && c.dono === l.id); },
   usar(w, l, b, mira) {
     const d = l.stand.d;
-    if (b === 'disco') { const n = w.itens.findIndex(i => i.tipo === 'disco' && dist(i, l) < 2.2); if (n >= 0 && !(mirado(w, l, 3, 1.2))) { d.discos.push(w.itens[n].dados); w.itens.splice(n, 1); fato(w, 'pegouDisco', { x: l.x, y: l.y, z: l.z, quem: l.id, stand: null }); return; } roubar(w, l, mira); }
+    if (b === 'disco') { const n = w.itens.findIndex(i => i.tipo === 'disco' && dist(i, l) < 2.2); if (n >= 0 && !(mirado(w, l, 3, 1.2))) { d.discos.push(w.itens[n].dados); anotarPego(w, w.itens[n], l); w.itens.splice(n, 1); fato(w, 'pegouDisco', { x: l.x, y: l.y, z: l.z, quem: l.id, stand: null }); return; } roubar(w, l, mira); }
     else if (b === 'memoria') esquecer(w, l, mira);
     else if (b === 'acido') { const o = l.s && l.s.fora > 0.4 ? l.s : l, m = rumo(l, o, mira), v = 17; F.atirar(w, l, { tipo: 'acido', deStand: true, x: o.x + m.x * 0.7, y: o.y + 0.1, z: o.z + m.z * 0.7, vx: m.x * v, vy: m.y * v + Math.min(6, 4.9 * m.d / v), vz: m.z * v, r: 0.16, m: 0.6, vida: 3, dano: 3 }); fato(w, 'acido', { x: o.x, y: o.y, z: o.z, quem: l.id }); chamar(l, 'golpe', mira, 0.7); }
     else if (b === 'ilusao') { w.campos.push({ id: novoId(w, 'k'), tipo: 'ilusao', dono: l.id, x: l.x, y: l.y, z: l.z, r: 9, vida: 9, idade: 0, falso: { x: l.x, y: l.y, z: l.z }, acordados: {} }); fato(w, 'ilusao', { x: l.x, y: l.y, z: l.z, quem: l.id }); }
@@ -151,7 +158,7 @@ registrar({
     else if (b === 'gravidade') { w.campos.push({ id: novoId(w, 'k'), tipo: 'gravidade', dono: l.id, deStand: true, x: l.x, y: l.y, z: l.z, r: 26, vida: 8, idade: 0 }); chamar(l, 'abrir', null, 1.2); fato(w, 'gravidade', { x: l.x, y: l.y, z: l.z, quem: l.id, liga: true }); }
     else if (b === 'baixo') return mudarBaixo(w, l, mira);
     else if (b === 'cair') { const m = rumo(l, l, mira); l.baixo = { x: m.x, y: m.y + 0.12, z: m.z, resta: 1.1, para: { x: mira.x, y: mira.y, z: mira.z } }; l.vx = m.x * 9; l.vz = m.z * 9; l.vy = Math.max(l.vy, m.y * 9 + 1); }
-    else if (b === 'acelerar') { const A = w.tempo.acelerado ||= {}, a = A[l.id]; if (a) a.ligado = !a.ligado; else A[l.id] = { dono: l.id, ligado: true, s: 1.5, k: 1.4 }; fato(w, 'acelerou', { x: l.x, y: l.y, z: l.z, quem: l.id, liga: A[l.id].ligado }); }
+    else if (b === 'acelerar') { const A = w.tempo.acelerado ||= {}, a = A[l.id]; if (a) a.ligado = !a.ligado; else A[l.id] = { dono: l.id, ligado: true, s: 1.5, k: 1.4, ceu: 0, ...criarAreaEm(w, l) }; fato(w, 'acelerou', { x: l.x, y: l.y, z: l.z, r: A[l.id].r, quem: l.id, liga: A[l.id].ligado }); }
     else if (b === 'arranque') arrancar(w, l, Math.hypot(l.cmd.mx, l.cmd.mz) > 0.3 ? { x: l.x + l.cmd.mx * 9, y: l.y, z: l.z + l.cmd.mz * 9 } : mira); else if (b === 'mola') return mola(w, l, mira); else if (b === 'facas') semear(w, l, mira);
   },
   passo(w, l, h) {
@@ -160,12 +167,12 @@ registrar({
       const x = d.para.x - l.x, z = d.para.z - l.z; if (Math.hypot(x, z) < 1.4 + Math.hypot(l.vx, l.vz) * h || x * l.vx + z * l.vz <= 0 || d.passa <= 0) { l.vx *= 0.15; l.vz *= 0.15; d.para = null; }
     } if (n === 0 && d.tiros < 6 && !l.cmd.b.revolver) { d.carrega = (d.carrega || 0) + h; if (d.carrega > 1.1) { d.carrega = 0; d.tiros++; } }
     if (n === 1) subir(w, l, h);
-    if (n === 2) { const a = w.tempo.acelerado?.[l.id]; if (a?.ligado) { l.folego = Math.max(0, l.folego - h * 0.17 / (l.ritmo || 1)); if (l.folego < 0.02) { a.ligado = false; l.stand.rec.acelerar = 5; fato(w, 'acelerou', { x: l.x, y: l.y, z: l.z, quem: l.id, liga: false }); } } rajada(w, l, h, { E: 1250 * danoRitmo(l), cadencia: 4.5, custo: 0.2, tipo: 'corte', impulso: 0.5 }); }
+    if (n === 2) { const a = w.tempo.acelerado?.[l.id]; if (a?.ligado) { l.folego = Math.max(0, l.folego - h * 0.17 / (l.ritmo || 1)); if (l.folego < 0.02) { a.ligado = false; l.stand.rec.acelerar = 5; fato(w, 'acelerou', { r: a.r, x: l.x, y: l.y, z: l.z, quem: l.id, liga: false }); } } rajada(w, l, h, { E: 1250 * danoRitmo(l), cadencia: 4.5, custo: 0.2, tipo: 'corte', impulso: 0.5 }); }
     else rajada(w, l, h, n ? { E: 1250, cadencia: 9 } : { E: 900, cadencia: 10 });
   },
-  acabar(w, l) { const d = l.stand.d; (d.discos || []).forEach((q, i) => soltarDisco(w, q, l.x + Math.sin(i * 2) * 1.6, l.y, l.z + Math.cos(i * 2) * 1.6)); if (l.stand.nivel) delete l.percebeParado; const a = w.tempo.acelerado?.[l.id]; if (a) a.ligado = false; for (const c of w.campos) if (c.dono === l.id && ['ilusao', 'gravidade', 'lugar'].includes(c.tipo)) c.vida = 0; },
+  acabar(w, l) { const d = l.stand.d; (d.discos || []).forEach((q, i) => soltarDisco(w, q, l.x + Math.sin(i * 2) * 1.6, l.y, l.z + Math.cos(i * 2) * 1.6, l.id)); if (l.stand.nivel) delete l.percebeParado; const a = w.tempo.acelerado?.[l.id]; if (a) a.ligado = false; for (const c of w.campos) if (c.dono === l.id && ['ilusao', 'gravidade', 'lugar'].includes(c.tipo)) c.vida = 0; },
   situacao(w, l) {
-    const d = l.stand.d, n = l.stand.nivel; if (!n) return [{ botao: 'revolver', texto: String(d.tiros), bloqueado: d.tiros < 1 }, { botao: 'disco', texto: d.discos?.length ? String(d.discos.length) : '' }]; if (n === 1) { const g = w.campos.find(c => c.tipo === 'gravidade' && c.dono === l.id); return [{ botao: 'gravidade', ligado: !!g, progresso: g ? g.vida / 8 : undefined }, { botao: 'subida', ligado: !!d.noLugar, progresso: d.subida || 0, texto: lua(w).alta ? 'lua alta' : 'esperar a lua' }]; }
+    const d = l.stand.d, n = l.stand.nivel; if (!n) return [{ botao: 'revolver', texto: String(d.tiros), bloqueado: d.tiros < 1 }, { botao: 'disco', texto: d.discos?.length ? String(d.discos.length) : '' }]; if (n === 1) { const g = w.campos.find(c => c.tipo === 'gravidade' && c.dono === l.id); return [{ botao: 'gravidade', ligado: !!g, progresso: g ? g.vida / 8 : undefined }, { botao: 'subida', ligado: !!d.noLugar, progresso: d.subida || 0, texto: lua(w, l).alta ? 'lua alta' : 'esperar a lua' }]; }
     const a = w.tempo.acelerado?.[l.id]; return [{ botao: 'acelerar', ligado: !!a?.ligado, texto: a ? '×' + (a.k < 1000 ? Math.round(a.k) : Math.round(a.k / 1000) + ' mil') : '' }];
   },
   ia: {
@@ -180,7 +187,7 @@ registrar({
         if (D > 2.5 && D < 18 && pronto(l, 'acido')) r.push({ botao: 'acido', valor: Math.hypot(a.vx, a.vz) < 3 || a.vazio > 0 ? 0.72 : 0.5, mira: antecipar(l, a, 17) }); if (D > 4 && D < 40 && d.tiros > 0) r.push({ botao: 'revolver', valor: 0.55, mira: antecipar(l, a, 250), segura: 0.15 }); return r;
       }
       if (n === 1) {
-        const temG = w.campos.some(c => c.tipo === 'gravidade' && c.dono === l.id); if (d.noLugar && lua(w).alta && d.subida > 0.05) { if (pronto(l, 'gravidade') && !temG && a && D < 24) r.push({ botao: 'gravidade', valor: 0.96, motivo: 'segurar o lugar' }); if (a && v && D < 22 && pronto(l, 'baixo')) r.push({ botao: 'baixo', valor: 0.9, mira: a }); }
+        const temG = w.campos.some(c => c.tipo === 'gravidade' && c.dono === l.id); if (d.noLugar && lua(w, l).alta && d.subida > 0.05) { if (pronto(l, 'gravidade') && !temG && a && D < 24) r.push({ botao: 'gravidade', valor: 0.96, motivo: 'segurar o lugar' }); if (a && v && D < 22 && pronto(l, 'baixo')) r.push({ botao: 'baixo', valor: 0.9, mira: a }); }
         if (p && pronto(l, 'cair') && !d.noLugar) r.push({ botao: 'cair', valor: limitar(0.5 + p.E / 6000, 0, 0.9), mira: { x: l.x - (p.origem?.z - l.z || 1), y: l.y + 5, z: l.z + (p.origem?.x - l.x || 0) }, motivo: 'sair do golpe' }); if (!a) return r;
         if (pronto(l, 'gravidade') && !temG && (D > 5 && D < 20 && a.cmd.b.arma || ctx.perto?.length > 1 && D < 14 || l.vida < 45 && D < 14)) r.push({ botao: 'gravidade', valor: 0.82, motivo: 'jogar todos para longe' }); if (!v) return r;
         if (D < 22 && pronto(l, 'baixo') && !a.baixo) r.push({ botao: 'baixo', valor: 0.66, mira: a }); if (D < 3.2) { r.push({ botao: 'avesso', valor: a.avesso > 0 ? 0.5 : 0.86, mira: a }); r.push({ botao: 'rajada', valor: 0.6, mira: a, segura: 0.7 }); } if (D > 5 && D < 26 && pronto(l, 'cair') && !temG) r.push({ botao: 'cair', valor: 0.55, mira: { x: a.x, y: a.y + 1.5, z: a.z }, motivo: 'aproximar' }); return r;

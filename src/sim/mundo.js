@@ -3,6 +3,7 @@ import { DT, RAIO, MASSA, VIDA, clonar, clonarSobre, sorteio } from './base.js';
 import { leis, ritmoDe, consciente } from './leis.js';
 import { criarTerreno, mexerBloco, desfazerAte, marcaAgora, esquecerDiario, aqui } from './voxel.js';
 import { moverTudo } from './fisica.js';
+import { voltarArea, menorMarca } from './volta.js';
 
 /* w = {
   semente, rng, tick, t,            // t em segundos do universo
@@ -43,6 +44,8 @@ export function criarLutador(w, { x, y, z, nome = 'Fulano', bot = true, visual =
 // mx/mz: direção no mundo, módulo até 1. b: botões apertados agora. mira: ponto do mundo para onde se aponta.
 export const comandoVazio = () => ({ mx: 0, mz: 0, pulo: false, corre: false, b: {}, mira: null });
 export const vivos = w => w.lutadores.filter(l => !l.morto);
+// Quem levou qual item, por 90 s: numa volta no tempo o item só reaparece se quem o pegou também voltar.
+export function anotarPego(w, i, l) { const L = w.partida.pegos ||= []; L.push({ id: i.id, quem: l.id, t: w.t }); while (L.length && L[0].t < w.t - 90) L.shift(); }
 export const porId = (w, id) => w.lutadores.find(l => l.id === id) || w.corpos.find(c => c.id === id);
 
 // ---------- histórico ----------
@@ -56,7 +59,8 @@ export function fotografar(w, leve = false) {
 }
 // Volta o mundo inteiro a uma foto. O que as pessoas lembram e o que está fora do tempo é decisão de quem chama.
 export function restaurar(w, f) { desfazerAte(w, f.marca); for (const k of PUROS) w[k] = clonar(f[k]); for (const l of w.lutadores) l.ia ||= {}; w.eventos = []; w.linha++; if (w.fotos.length && w.fotos[w.fotos.length - 1].tick > f.tick) w.fotos = w.fotos.filter(q => q.tick <= f.tick); } // fotos do futuro desfeito não valem mais
-// Volta de verdade (não é imaginação): também esquece as fotos e âncoras de um futuro que deixou de existir.
+// Volta o mundo inteiro, com relógio e tudo. Os poderes usam `pedirVolta`, que volta só um círculo (volta.js); esta serve para ensaios e testes.
+// Também esquece as fotos e âncoras de um futuro que deixou de existir.
 // lembra(l) => true: a pessoa guarda a memória (l.ia) e os comandos de agora; só o corpo dela volta.
 export function voltarPara(w, f, lembra = () => true) {
   const antes = new Map(w.lutadores.map(l => [l.id, l])); restaurar(w, f);
@@ -64,14 +68,15 @@ export function voltarPara(w, f, lembra = () => true) {
   w.fotos = w.fotos.filter(q => q.tick < f.tick); w.fotos.push(f); for (const k in w.ancoras) if (w.ancoras[k].foto.tick > f.tick) delete w.ancoras[k];
 }
 // Um poder pede a volta e ela acontece no fim do instante, quando ninguém mais segura referência a um lutador.
-// pedido: { foto, lembra, antes(w), depois(w) }. Imaginar para aqui: ninguém enxerga além de uma volta no tempo.
+// pedido: { foto, area: {x,z,r}, lembra, antes(w), depois(w, { pessoas, segundos }) }. Imaginar para aqui: ninguém enxerga além de uma volta no tempo.
+// O relógio não volta: w.t e w.tick seguem, e só o que está no círculo refaz o caminho.
 export function pedirVolta(w, pedido) { if (w.simulando) { w.fimDoSonho = true; return; } w.volta ??= pedido; }
 const PASSO_FOTO = 6;
 function guardar(w) {
   if (w.simulando || w.tick % PASSO_FOTO) return;
   w.fotos.push(fotografar(w, true));
   while (w.fotos.length > w.historico * 60 / PASSO_FOTO) w.fotos.shift();
-  let m = w.fotos[0].marca; for (const k in w.ancoras) m = Math.min(m, w.ancoras[k].foto.marca); // `w.ancoras`: { id: { foto } }, fotos que um poder guardou por mais tempo
+  let m = menorMarca(w.fotos[0]); for (const q of w.fotos) if (q.areas) m = Math.min(m, menorMarca(q)); for (const k in w.ancoras) m = Math.min(m, menorMarca(w.ancoras[k].foto)); // `w.ancoras`: { id: { foto } }, fotos que um poder guardou por mais tempo
   esquecerDiario(w, m); // uma foto mais velha que `w.historico` não pode mais ser usada
 }
 // Foto de `s` segundos atrás (ou a mais antiga que houver).
@@ -94,7 +99,7 @@ export function passo(w) {
   moverTudo(w, DT);
   for (const f of leis.passo) f(w, DT);
   sistemas.partida?.(w, DT);
-  if (w.volta) { const v = w.volta; w.volta = null; v.antes?.(w); voltarPara(w, v.foto, v.lembra); v.depois?.(w); return; } // recomeça no instante da foto
+  if (w.volta) { const v = w.volta; w.volta = null; v.antes?.(w); const r = voltarArea(w, v.foto, v.area, v.lembra); v.depois?.(w, r); }
   w.tick++; w.t += DT;
 }
 // Avança para quem está jogando. O que ele não vive (tempo parado, apagado) é calculado sem mostrar:

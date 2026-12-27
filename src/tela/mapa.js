@@ -2,8 +2,15 @@
 import { VOX, limitar } from '../sim/base.js';
 import { enxerga } from '../sim/leis.js';
 import { ve } from '../sim/voxel.js';
+import { naArea } from '../sim/area.js';
 const COR = ['#7fd18b', '#77709c', '#b9b3cf', '#b98d6a', '#f0d79a', '#46b4ee', '#d9d4ee', '#d9d4ee', '#a9a4bd', '#8d7a86', '#c08a5c', '#5a4a55', '#e6c9d8'].map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
 const cheias = (e, i, k) => { let n = 0; for (let y = 0; y < e.ny; y += 2) if (e.mat[(y * e.nz + k) * e.nx + i] || y + 1 < e.ny && e.mat[((y + 1) * e.nz + k) * e.nx + i]) n = y + 1; return n * VOX; };
+// Alcance dos especiais em curso: só o que esta pessoa teria como perceber.
+function circulos(w, eu) {
+  const L = [], T = w.tempo; for (const k in T.parado || {}) if (T.parado[k].r) L.push([T.parado[k], '#ffcf3f', false, true]); for (const k in T.acelerado || {}) if (T.acelerado[k].ligado && T.acelerado[k].r) L.push([T.acelerado[k], '#c58bff', false, true]);
+  for (const k in T.apagado || {}) { const a = T.apagado[k]; if (!a.r) continue; const sente = k === eu.id || eu.percebeApagado; if (sente || eu.stand && !naArea(a, eu)) L.push([a, sente ? '#ff1f3d' : '#ff1f3d80', false, sente]); }
+  for (const q of w.campos) if (q.tipo === 'calamidade' && q.dono === eu.id && q.r) L.push([q, '#e0a83a', true]); const p = eu.stand?.d?.poeira; if (p?.r) L.push([p, '#ff6fbd', true]); return L;
+}
 export function criarMapa() {
   const T = document.createElement('canvas'), g = T.getContext('2d'); let w = null, passo = 1, lin = 0, ver = -1, versoes = new Map(), fila = [], olha = 0, verificar = 0;
   const vistas = new Map(); // itens que já apareceram diante de quem joga
@@ -42,6 +49,7 @@ export function criarMapa() {
       const [x, y] = pt(z.x, z.z); c.beginPath(); c.rect(0, 0, R, R); c.moveTo(x + Math.max(0, z.r * s), y); c.arc(x, y, Math.max(0, z.r * s), 0, Math.PI * 2, true); c.fillStyle = '#c4147a66'; c.fill('evenodd'); c.beginPath(); c.arc(x, y, Math.max(0, z.r * s), 0, 7); c.lineWidth = R / 55; c.strokeStyle = '#ff2e7e'; c.stroke();
       if (z.alvo?.r !== undefined) { const [a, b] = pt(z.alvo.x, z.alvo.z); c.beginPath(); c.arc(a, b, z.alvo.r * s, 0, 7); c.lineWidth = R / 70; c.strokeStyle = '#fff'; c.stroke(); }
     }
+    for (const [a, cor, traco, cheio] of circulos(w, eu)) { const [x, y] = pt(a.x, a.z); c.beginPath(); c.arc(x, y, a.r * s, 0, 7); if (cheio) { c.fillStyle = cor + '20'; c.fill(); } c.lineWidth = R / 70; c.strokeStyle = cor; c.setLineDash(traco ? [R / 28, R / 40] : []); c.stroke(); c.setLineDash([]); }
     const t = grande ? R / 60 : R / 24; for (const v of vistas.values()) { const [x, y] = pt(v.x, v.z), dx = x - R / 2, dy = y - R / 2, d = Math.hypot(dx, dy), lim = R / 2 - t * 1.6; if (d > lim) { if (grande || d > lim * 1.7) continue; itemC(c, v, R / 2 + dx / d * lim, R / 2 + dy / d * lim, t * .75); } else itemC(c, v, x, y, t); }
     for (const q of w.campos) if (q.tipo === 'lugar' && q.soDe === eu.id) { let [x, y] = pt(q.x, q.z); const dx = x - R / 2, dy = y - R / 2, d = Math.hypot(dx, dy), lim = R / 2 - t * 1.4; if (d > lim) { x = R / 2 + dx / d * lim; y = R / 2 + dy / d * lim; } c.beginPath(); c.arc(x, y, t * .8, 0, 7); c.fillStyle = '#4be38a'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#1b0f33'; c.stroke(); }
     if (grande) { // bairros primeiro; um nome que cairia em cima de outro não aparece

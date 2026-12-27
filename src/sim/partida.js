@@ -1,7 +1,8 @@
 // A partida: quem nasce onde, itens, flechas, área segura, quedas e o fim.
 import { TAU, RAIO, VIDA, sorteio, entre, escolher, limitar, distXZ } from './base.js';
 import { lei, ritmoDe, sabe } from './leis.js';
-import { sistemas, criarLutador, novoId, fato } from './mundo.js';
+import { sistemas, criarLutador, novoId, fato, anotarPego } from './mundo.js';
+import { criarAreaEm, alemDaArea } from './area.js';
 import { alturaEm, solidoEm, superficieEm, SUP, lugarDe, posFora } from './voxel.js';
 import * as F from './fisica.js';
 import { STANDS, moduloDe, darStand, melhorar, rumo } from '../stands/comum.js';
@@ -49,7 +50,8 @@ function espalhar(w, pontos, n, ja = [], k = 12) {
 }
 
 // ---------- itens ----------
-export function criarItem(w, tipo, p, dados = {}) { const i = { id: novoId(w, 'i'), tipo, x: p.x, y: p.y, z: p.z, vy: 0, dados }; w.itens.push(i); return i; }
+export function criarItem(w, tipo, p, dados = {}, por) { const i = { // por: de quem caiu
+    id: novoId(w, 'i'), tipo, x: p.x, y: p.y, z: p.z, vy: 0, dados, ...(por ? { por } : {}) }; w.itens.push(i); return i; }
 const armaSorteada = w => { const s = sorteio(w), t = s < .32 ? 'faca' : s < .62 ? 'revolver' : s < .82 ? 'bastao' : 'granada'; return { arma: t, n: ARMAS[t].n }; };
 export const standsPossiveis = l => Object.keys(STANDS).filter(id => id !== l?.stand?.id && !STANDS[id].foraDaFlecha);
 export function acaoDoItem(w, l, i) { // o que este item faria por `l` agora (null: nada)
@@ -59,7 +61,7 @@ export function acaoDoItem(w, l, i) { // o que este item faria por `l` agora (nu
   if (i.tipo === 'arma') return !l.arma ? 'pegar' : l.arma.tipo === i.dados.arma ? 'juntar' : 'pegarTrocando'; return null;
 }
 function usarItem(w, l, i, acao) {
-  const k = w.itens.indexOf(i); if (k < 0) return; w.itens.splice(k, 1); const antes = l.stand?.id;
+  const k = w.itens.indexOf(i); if (k < 0) return; w.itens.splice(k, 1); anotarPego(w, i, l); const antes = l.stand?.id;
   fato(w, 'pegou', { x: i.x, y: i.y, z: i.z, quem: l.id, item: i.id, tipo: i.tipo, acao, dados: i.dados });
   if (acao === 'trocar' || acao === 'despertar') { const L = standsPossiveis(l); if (L.length) darStand(w, l, escolher(w, L), 0); if (antes) fato(w, 'trocou', { x: l.x, y: l.y, z: l.z, quem: l.id, de: antes, para: l.stand?.id }); }
   else if (acao === 'melhorar') melhorar(w, l);
@@ -67,7 +69,7 @@ function usarItem(w, l, i, acao) {
   else if (acao === 'juntar') l.arma.n += i.dados.n;
   else { if (l.arma) largarArma(w, l); l.arma = { tipo: i.dados.arma, n: i.dados.n, rec: 0 }; }
 }
-function largarArma(w, l) { if (l.arma?.n > 0) criarItem(w, 'arma', soltar(w, l, 0.7), { arma: l.arma.tipo, n: l.arma.n }); l.arma = null; }
+function largarArma(w, l) { if (l.arma?.n > 0) criarItem(w, 'arma', soltar(w, l, 0.7), { arma: l.arma.tipo, n: l.arma.n }, l.id); l.arma = null; }
 const soltar = (w, q, d) => { const l = posFora(w, q), a = sorteio(w) * TAU, x = limitar(l.x + Math.sin(a) * d, 1, w.lado - 1), z = limitar(l.z + Math.cos(a) * d, 1, w.lado - 1); return solidoEm(w, x, l.y, z) ? { x: l.x, y: l.y, z: l.z } : { x, y: l.y, z }; };
 const DE_ENCOSTAR = { despertar: 1, melhorar: 1, curar: 1, juntar: 1, pegar: 1 }; // o resto troca algo que a pessoa já tem: só com o botão
 // Índice dos itens (x e z nunca mudam): por casa de 8 m, e em 12 turnos para conferir o apoio. Só atalho: refeito sempre que a lista muda.
@@ -76,12 +78,13 @@ function indiceDe(w) {
   const L = w.itens; let I = indices.get(L); if (I && I.n === L.length && I.ult === L[L.length - 1]) return I; I = { n: L.length, ult: L[L.length - 1], casas: new Map(), turnos: Array.from({ length: 12 }, () => []), caindo: new Set() };
   for (const i of L) { const c = Math.floor(i.z / 8) * 4096 + Math.floor(i.x / 8), l = I.casas.get(c); if (l) l.push(i); else I.casas.set(c, [i]); i.n ??= +i.id.slice(1) || 0; I.turnos[i.n % 12].push(i); if (i.vy) I.caindo.add(i); } indices.set(L, I); return I;
 }
+const SONDA = { id: '', tipo: 'item', x: 0, y: 0, z: 0 }; // mede o tempo que passa no lugar de um item
 function itens(w, dt) {
-  const h = dt * ritmoDe(w, w.zona), I = indiceDe(w);
+  const I = indiceDe(w);
   const cair = i => { // caem quando o apoio some
-    const base = i.y - 0.3; if (base > alturaEm(w, i.x, i.z) + 0.02 && !solidoEm(w, i.x, base - 0.05, i.z)) { i.vy -= 9.8 * h; i.y = Math.max(alturaEm(w, i.x, i.z) + 0.3, i.y + i.vy * h); I.caindo.add(i); } else { i.vy = 0; I.caindo.delete(i); }
+    SONDA.x = i.x; SONDA.y = i.y; SONDA.z = i.z; const h = dt * ritmoDe(w, SONDA); if (!h) return; const base = i.y - 0.3; if (base > alturaEm(w, i.x, i.z) + 0.02 && !solidoEm(w, i.x, base - 0.05, i.z)) { i.vy -= 9.8 * h; i.y = Math.max(alturaEm(w, i.x, i.z) + 0.3, i.y + i.vy * h); I.caindo.add(i); } else { i.vy = 0; I.caindo.delete(i); }
   };
-  if (h) { for (const i of [...I.caindo]) cair(i); for (const i of I.turnos[(12 - w.tick % 12) % 12]) if (!i.vy) cair(i); }
+  for (const i of [...I.caindo]) cair(i); for (const i of I.turnos[(12 - w.tick % 12) % 12]) if (!i.vy) cair(i);
   for (let k = 0; k < w.lutadores.length; k++) {
     const l = w.lutadores[k]; if (!l.participa || l.morto || l.ritmo === 0 || lugarDe(w, l)) continue;
     const bt = !!(l.cmd.b.trocar || l.cmd.b.pegar || l.cmd.pegar), aperta = bt && !l.jaPegou; l.jaPegou = bt; if (!aperta && (w.tick + k) % 4) continue; let m = null, md = PEGA, ma = null; const J = indiceDe(w);
@@ -111,7 +114,7 @@ lei('comando', (w, l, c) => { if (l.arma && !l.stand && c.b.rajada) { c.b.arma =
 // ---------- área segura ----------
 const novoAlvo = (w, Z, f) => { const r = w.partida.raio0 * ETAPAS[f][2], s = Math.max(0, Z.r - r), a = sorteio(w) * TAU, d = Math.sqrt(sorteio(w)) * s * 0.9; return { x: limitar(Z.x + Math.sin(a) * d, 12, w.lado - 12), z: limitar(Z.z + Math.cos(a) * d, 12, w.lado - 12), r }; };
 function zona(w, dt) {
-  const Z = w.zona, P = w.partida, rz = Math.min(2.5, ritmoDe(w, Z)), h = dt * rz; if (Z.fase === undefined || Z.fase >= ETAPAS.length && !Z.fecha) { dano(w, dt); return; }
+  const Z = w.zona, h = dt; /* a área e o relógio são da partida inteira: nenhum círculo os para, apressa ou devolve */ if (Z.fase === undefined || Z.fase >= ETAPAS.length && !Z.fecha) { dano(w, dt); return; }
   if (h) {
     Z.falta -= h;
     if (Z.fecha) { const k = Math.min(1, h / Math.max(h, Z.falta + h)); Z.x += (Z.alvo.x - Z.x) * k; Z.z += (Z.alvo.z - Z.z) * k; Z.r += (Z.alvo.r - Z.r) * k; }
@@ -140,22 +143,27 @@ function entrega(w) {
 }
 
 // ---------- vida, quedas e fim ----------
-// Ninguém cai do nada: dentro da partida, um golpe só ou uma chuva deles tira até uns 55 inteiros; o que passa disso entra pela metade da metade.
-// A conta esvazia em pouco mais de um segundo, então insistir derruba. Área segura, aniquilação e destino de Bites the Dust não têm freio.
-const SEM_FREIO = { zona: 1, aniquilacao: 1, duplicata: 1, arrancar: 1, destino: 1, btd: 1 }, INTEIRO = 55, SOBRA = 0.25, ESVAZIA = 45;
+// Ninguém cai do nada. Cada pessoa tem um fôlego de 45 de dano, que volta a 20 por segundo; o que passa disso não entra, venha de um golpe
+// gigante, de uma laje, de vários de uma vez ou de tudo o que bateu com o tempo parado. Da vida cheia até cair passam pelo menos uns 3 s.
+// Só ficam de fora a área que fecha e o que a pessoa vê chegando: destino do Bites the Dust e o encontro de dois eus.
+const SEM_FREIO = { zona: 1, aniquilacao: 1, duplicata: 1, arrancar: 1, destino: 1, btd: 1 }, INTEIRO = 45, PARADO = 55, ESVAZIA = 20;
 lei('dano', (w, l, d) => {
-  if (!w.partida.ativa || !l.participa || d.proprio || SEM_FREIO[d.tipo] || !(d.dano > 0)) return;
-  const p = l.pancada && w.t >= l.pancada.t ? Math.max(0, l.pancada.n - (w.t - l.pancada.t) * ESVAZIA) : 0, livre = Math.max(0, INTEIRO - p), n = d.dano;
-  if (n > livre) d.dano = livre + (n - livre) * SOBRA; l.pancada = { n: Math.min(INTEIRO, p + n), t: w.t };
+  if (!w.partida.ativa || !l.participa || !(d.dano > 0)) return;
+  if (!(d.proprio || SEM_FREIO[d.tipo])) { const preso = l.ritmo === 0, p = l.pancada && w.t >= l.pancada.t ? Math.max(0, l.pancada.n - (preso && l.guardado ? 0 : w.t - l.pancada.t) * ESVAZIA) : 0; d.dano = Math.max(0, Math.min(d.dano, (preso ? PARADO : INTEIRO) - p)); // para quem está no tempo parado, a parada toda é um golpe só: o fôlego não volta enquanto isso
+    l.pancada = { n: p + d.dano, t: w.t }; }
+  if (d.dano > 0.05) { // os últimos golpes, somados por autor e tipo, para a pessoa saber o que a derrubou
+    const L = l.golpes ||= [], u = L.find(g => g.tipo === d.tipo && g.autor === (d.autor ?? null) && w.t - g.t < 2 && w.t >= g.t); if (u) { u.n += d.dano; u.t = w.t; } else { L.push({ tipo: d.tipo, autor: d.autor ?? null, n: d.dano, t: w.t }); if (L.length > 6) L.shift(); }
+  }
 }, 100);
 function recuperar(w, dt) { for (const l of w.lutadores) if (l.participa && !l.morto && l.vida < l.vidaMax && l.ritmo && w.t - (l.ultimo?.t ?? -99) > 10) l.vida = Math.min(l.vidaMax, l.vida + 0.8 * dt * Math.min(2, l.ritmo)); }
-export const mandomVivo = w => w.lutadores.some(l => !l.morto && l.participa && l.stand && (l.stand.id === 'mandom' || moduloDe(l)?.desfazMortes));
-export const aindaVolta = (w, l) => l.morto && w.t - l.mortoEm < ESPERA_MANDOM && mandomVivo(w); // a tela de quem caiu usa isto
+// Alguém de pé que ainda pode desfazer a queda de `q`: tem um Mandom, e `q` caiu dentro do círculo dele (com a folga do que se anda nesse tempo).
+export const mandomVivo = (w, q) => w.lutadores.some(l => !l.morto && l.participa && l.stand && (l.stand.id === 'mandom' || moduloDe(l)?.desfazMortes) && (!q || alemDaArea(criarAreaEm(w, l), posFora(w, q)) < 12));
+export const aindaVolta = (w, l) => l.morto && w.t - l.mortoEm < ESPERA_MANDOM && mandomVivo(w, l); // a tela de quem caiu usa isto
 function quedas(w) {
   const P = w.partida;
   for (const l of w.lutadores) if (l.participa && l.morto && !l.colocacao) {
     l.colocacao = emPe(w) + 1; P.ordem.push(l.id); l.oferta = null; largarArma(w, l);
-    if (l.nivelAntes > 0) criarItem(w, 'flechaDourada', soltar(w, l, 0.9)); if (l.vidaMax) criarItem(w, 'cura', soltar(w, l, 0.8), { n: 25 });
+    if (l.nivelAntes > 0) criarItem(w, 'flechaDourada', soltar(w, l, 0.9), {}, l.id); if (l.vidaMax) criarItem(w, 'cura', soltar(w, l, 0.8), { n: 25 }, l.id);
     fato(w, 'caiu', { x: l.x, y: l.y, z: l.z, quem: l.id, autor: l.ultimo?.autor ?? null, lugar: l.colocacao, restam: emPe(w) });
   } else if (l.participa && !l.morto) l.nivelAntes = l.stand ? l.stand.nivel : 0; // comum.js tira o Stand de quem morre
   const vivosAgora = participantes(w).filter(l => !l.morto); P.restam = vivosAgora.length;

@@ -6,7 +6,7 @@
 import { limitar } from '../sim/base.js';
 
 const MIN_MS = 45;         // um toque rápido dura pelo menos isso, para a simulação sempre enxergar
-export const R_DIRECIONAL = 52, CORRE = 0.9, TRAVA = 2.1; // em raios do direcional
+export const R_DIRECIONAL = 52, ANDA = .5, CORRE = .7, SEGUE = .48, TRAVA = 2.1; // em raios do direcional: passo inteiro, começa a correr, continua correndo até aqui, trava a corrida
 const TECLAS = { KeyQ: 1, KeyE: 2, KeyR: 3, KeyC: 4, KeyV: 5, KeyJ: 0, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 };
 export const NOME_TECLA = ['Clique', 'Q', 'E', 'R', 'C', 'V'];
 
@@ -43,7 +43,7 @@ export function criarControles({ ajustes, agora = () => performance.now() }) {
     if (dedos.has(id)) sobe(id, true);
     const z = zonaEm(x, y), d = { id, x, y, x0: x, y0: y, t0: agora(), papel: 'olhar', botao: null, andou: 0 };
     if (z) { d.papel = 'botao'; d.botao = z.id; apertar(z.id, 'd' + id); }
-    else if (noLadoDoDirecional(x, y) && !tem('mover')) { d.papel = 'mover'; trava = false; const r = raioDir(); if (dir?.fixo) { d.x0 = dir.x; d.y0 = dir.y; } else { d.x0 = limitar(x, r + 4, L - r - 4); d.y0 = limitar(y, r + 4, A - r - 4); } }
+    else if (noLadoDoDirecional(x, y) && !tem('mover')) { d.papel = 'mover'; trava = false; const r = raioDir(); if (dir?.fixo) { d.x0 = dir.x; d.y0 = dir.y; } else { d.x0 = limitar(x, r + 4, L - r - 4); d.y0 = limitar(y, r + 4, A - r - 4); } passada(d); }
     else { inerciaX = inerciaY = 0; }
     dedos.set(id, d); pincaBase = 0; pincou = false; return d;
   }
@@ -53,11 +53,15 @@ export function criarControles({ ajustes, agora = () => performance.now() }) {
     if (d.papel === 'mover') { // a base vem atrás do polegar quando ele escapa muito para os lados
       const r = raioDir(), ex = x - d.x0, ey = y - d.y0, m = Math.hypot(ex, ey), lim = r * (ey < 0 && Math.abs(ex) < r * 1.2 ? TRAVA + .8 : 1.35);
       if (m > lim && !dir?.fixo) { d.x0 += ex / m * (m - lim); d.y0 += ey / m * (m - lim); }
-      return;
+      passada(d); return;
     }
     const olhos = []; for (const q of dedos.values()) if (q.papel === 'olhar') olhos.push(q);
     let k = d.papel === 'botao' ? .85 : 1;
     if (d.papel === 'botao' && d.andou < 5) return; // o tremor natural do dedo ao apertar não mexe a mira
+    if (d.papel === 'botao' && modoDe(d.botao) === 'mira') { // ir até o X não pode levar a câmera junto: o caminho até ele é desfeito
+      const c = zonas.find(z => z.id === 'cancelar'), t = agora(), v = d.volta ||= []; if (c && Math.hypot(x - c.x, y - c.y) < c.r + 10) { let sx = 0, sy = 0; for (const q of v) if (t - q.t < 450) { sx += q.x; sy += q.y; } if (sx || sy) girar(-sx, -sy); v.length = 0; return; }
+      while (v.length && t - v[0].t > 450) v.shift(); v.push({ t, x: dx * k, y: dy * k });
+    }
     if (d.papel === 'olhar' && olhos.length >= 2) {
       const [a, b] = olhos, q = Math.hypot(a.x - b.x, a.y - b.y); if (!pincaBase) pincaBase = q;
       if (!pincou && Math.abs(q - pincaBase) > 26) { pincou = true; pincaBase = q; }
@@ -72,9 +76,11 @@ export function criarControles({ ajustes, agora = () => performance.now() }) {
     if (d.papel === 'mover') { const p = polegar(d); trava = !cancela && p.travaPronta; }
     if (d.papel === 'botao') { const c = zonas.find(z => z.id === 'cancelar'); largar(d.botao, 'd' + id, cancela || (modoDe(d.botao) === 'mira' && c && Math.hypot(d.x - c.x, d.y - c.y) < c.r + 10)); }
   }
+  // Corre a partir de 70 % do direcional e segue correndo até o polegar voltar para a metade: dá para relaxar o dedo e tremer sem perder a corrida.
+  function passada(d) { const m = Math.hypot(d.x - d.x0, d.y - d.y0) / raioDir(); d.corre = m >= (d.corre ? SEGUE : CORRE); }
   function polegar(d) {
-    const r = raioDir(), ex = d.x - d.x0, ey = d.y - d.y0, m = Math.hypot(ex, ey) / r, morto = .12, v = limitar((m - morto) / (1 - morto - .05), 0, 1), c = m > .001 ? 1 / (m * r) : 0;
-    return { x: ex * c * v, y: -ey * c * v, corre: m >= CORRE, travaPronta: -ey / r > TRAVA && Math.abs(ex) / r < 1.2, m };
+    const r = raioDir(), ex = d.x - d.x0, ey = d.y - d.y0, m = Math.hypot(ex, ey) / r, morto = .12, v = limitar((m - morto) / (ANDA - morto), 0, 1), c = m > .001 ? 1 / (m * r) : 0;
+    return { x: ex * c * v, y: -ey * c * v, corre: !!d.corre, travaPronta: -ey / r > TRAVA && Math.abs(ex) / r < 1.2, m };
   }
   function soltaTudo() {
     for (const id of [...dedos.keys()]) sobe(id, true); teclas.clear(); trava = false; giroX = giroY = inerciaX = inerciaY = 0; zoom = 1;

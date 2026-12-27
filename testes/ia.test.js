@@ -33,9 +33,12 @@ test('na cidade, sobe e desce prédios sem ficar rodando na escada', () => {
 test('o rumo num lance de escada volta para a linha dele', () => {
   const q = { x: 60, y: 7, z: 53, de: { x: 50, y: 10, z: 53 } }; const r = rumoDoPasso({ x: 53, y: 9, z: 52 }, q); assert.ok(r.z === 53 && r.x > 53 && r.x < 54, JSON.stringify(r)); const s = rumoDoPasso({ x: 53, y: 9, z: 53 }, q); assert.ok(s.x > 54.5 && s.x < 55); assert.deepEqual(rumoDoPasso({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 1 }), { x: 1, y: 0, z: 1 });
 });
+// O alvo é reposto a cada instante, então o rumo lá fora é quase sorteado: o que se mede é abrir a parede e sair, em várias sementes.
 test('cercado por uma parede, quem tem força abre caminho', () => {
-  const w = criarMundo({ semente: 2, lado: 128 }), e = criarEstrutura(w, { x: 58, y: 0, z: 58, nx: 14, ny: 14, nz: 14 }); for (let y = 0; y < 14; y++) for (let k = 0; k < 14; k++) for (let i = 0; i < 14; i++) if (!i || !k || i === 13 || k === 13) e.mat[(y * 14 + k) * 14 + i] = bloco('tijolo') || bloco('concreto');
-  const l = criarLutador(w, { x: 61.5, y: .45, z: 61.5 }); darStand(w, l, 'theworld'); prepararBot(w, l); l.participa = true; w.partida.restam = 9; const t = rodar(w, 45, () => { l.ia.obj = { k: 'zona', v: 9, desde: w.t, p: { x: 61.5, y: .45, z: 90 } }; return Math.hypot(l.x - 61.5, l.z - 90) < 3; }); assert.ok(t > 0, `ficou em ${l.x} ${l.z}`);
+  let saiu = 0; for (let s = 1; s <= 6; s++) {
+    const w = criarMundo({ semente: s, lado: 128 }), e = criarEstrutura(w, { x: 58, y: 0, z: 58, nx: 14, ny: 14, nz: 14 }); for (let y = 0; y < 14; y++) for (let k = 0; k < 14; k++) for (let i = 0; i < 14; i++) if (!i || !k || i === 13 || k === 13) e.mat[(y * 14 + k) * 14 + i] = bloco('tijolo') || bloco('concreto');
+    const l = criarLutador(w, { x: 61.5, y: .45, z: 61.5 }); darStand(w, l, 'theworld'); prepararBot(w, l); l.participa = true; w.partida.restam = 9; let quebrou = 0; const t = rodar(w, 45, () => { l.ia.obj = { k: 'zona', v: 9, desde: w.t, p: { x: 61.5, y: .45, z: 90 } }; quebrou += w.eventos.some(f => f.t === 'quebrou'); return Math.max(Math.abs(l.x - 61.5), Math.abs(l.z - 61.5)) > 6; }); if (t > 0 && quebrou && l.y < 7) saiu++;
+  } assert.ok(saiu >= 5, `saíram ${saiu} de 6`);
 });
 test('largar a mira no meio não solta o tiro', () => {
   const w = campo(2), [a, b] = w.lutadores; parado(b); prepararBot(w, a); a.ia.ap = { b: 'tiro', modo: 'mira', t: 0, ate: 0, segura: 1, mira: null, firme: false, solto: false, on: false, v: 1, alvo: null, limite: 9 }; mexerBotoes(w, a, true); assert.ok(a.cmd.b.tiro); a.ia.ap = null; mexerBotoes(w, a, true); assert.ok(!a.cmd.b.tiro && a.cmd.b.nao_tiro); mexerBotoes(w, a, true); assert.deepEqual(a.cmd.b, {});

@@ -277,8 +277,8 @@ registrar({
     { id: 'azul', nome: 'Azul', icone: 'azul', modo: 'segurar', recarga: 7, folego: 0.15 },
     { id: 'passo', nome: 'Passo', icone: 'passo', modo: 'toque', recarga: 2.5, folego: 0.15 },
     { id: 'vermelho', nome: 'Vermelho', icone: 'vermelho', modo: 'mira', recarga: 8, folego: 0.25, preparo: 0.35 },
-    { id: 'roxo', nome: 'Roxo', icone: 'roxo', modo: 'segurar', recarga: 34, folego: 0.4, nivel: 1 },
-    { id: 'vazio', nome: 'Vazio Ilimitado', icone: 'dominio', modo: 'toque', recarga: 120, folego: 0.5, nivel: 1, preparo: 1.1 },
+    { id: 'roxo', nome: 'Roxo', icone: 'roxo', modo: 'segurar', recarga: 55, folego: 0.4, nivel: 1 },
+    { id: 'vazio', nome: 'Vazio Ilimitado', icone: 'dominio', modo: 'toque', recarga: 160, folego: 0.5, nivel: 1, preparo: 1.1 },
   ],
   iniciar(w, l) { l.stand.d = { soco: 0, seq: 0, mao: 1, passo: null, carga: 0, queimado: 0, zona: 0, olhos: [] }; },
   impedido: (w, l, b) => l.stand.d.queimado > 0 && b !== 'rajada' || l.stand.d.carga > 0 || b === 'vazio' && !!l.camada, // um domínio não abre dentro de outro

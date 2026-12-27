@@ -4,6 +4,7 @@ export const TOMADAS = {
   botao: 2, soco: 5, socoLeve: 4, socoForte: 3, passoConcreto: 4, passoGrama: 4, vento: 3, pano: 3, tiro: 3, arremesso: 3, crava: 3, defesa: 3, queda: 2, vidro: 3, tijolo: 3, concreto: 3, explosao: 3, madeira: 4, metal: 3, terra: 2, estrondo: 1,
   gongo: 1, tique: 3, sino: 1, porta: 1, freio: 1, passoTerra: 3, passoMadeira: 4, passoMetal: 3, passoAgua: 3, quedaDura: 2, desaba: 2, vidroGrande: 1, ricochete: 3, faca: 2, estalo: 2, agua: 3, raio: 2, trovao: 2, fogo: 1, vapor: 1,
   gongoCresce: 1, carrilhao: 1, sininho: 1, sinoLuta: 1, piano: 2, tamborGrande: 1, tarol: 1, catraca: 1, carretel: 1, tambor: 1, cao: 1, gatilho: 1, bandeira: 3, folhas: 1, asas: 1, coracao: 1, moedas: 1, papel: 1, bolhas: 1, maquina: 1, raspa: 1, ventania: 1, chuva: 1, buzina: 2, miau: 2, navio: 1, cidade: 1,
+  tremRoda: 2, trilho: 2, tremFreio: 1, tremBuzina: 1, cancela: 1, engate: 1,
 };
 // Um som é uma pilha de camadas. s: gravação; v: volume; vel: rapidez (e tom); em: atraso em s; dur: corta aqui; de: começa neste ponto;
 // rev: de trás para frente; perto / longe: só toca dentro / além desta fração do alcance; sobe: entra devagar, em s
@@ -11,7 +12,7 @@ export const RECEITAS = {
   // corpo
   murro: [{ s: 'soco' }, { s: 'estalo', v: .3, dur: .12, perto: .4 }], murroLeve: [{ s: 'socoLeve' }], murroForte: [{ s: 'socoForte', v: 1.1 }, { s: 'soco', v: .6, vel: .7 }, { s: 'estrondo', v: .5, vel: 1.5, dur: .5 }],
   pancada: [{ s: 'socoLeve', v: .9, vel: .85 }], baque: [{ s: 'queda' }, { s: 'socoForte', v: .5, vel: .7 }], fura: [{ s: 'crava' }], chia: [{ s: 'vapor', dur: .8, v: .8 }], morreu: [{ s: 'socoForte', vel: .75 }, { s: 'queda', em: .12 }, { s: 'gongo', v: .35, vel: 1.3, dur: 1.6 }],
-  pouso: [{ s: 'queda', v: .8, dur: .45 }], pousoDuro: [{ s: 'quedaDura', dur: .7 }], pulo: [{ s: 'pano', v: .9 }], desviou: [{ s: 'defesa' }], aparou: [{ s: 'metal', v: .5, vel: 1.4, dur: .5 }, { s: 'defesa' }], cambalhota: [{ s: 'pano' }, { s: 'vento', v: .4, vel: .8 }],
+  pouso: [{ s: 'queda', v: .8, dur: .45 }], pousoDuro: [{ s: 'quedaDura', dur: .7 }], pulo: [{ s: 'pano', v: .9 }], desviou: [{ s: 'defesa' }], aparou: [{ s: 'metal', v: .5, vel: 1.4, dur: .5 }, { s: 'defesa' }], esquiva: [{ s: 'vento', v: .7, vel: 1.25, dur: .3 }, { s: 'pano', v: .7 }], cambalhota: [{ s: 'pano' }, { s: 'vento', v: .4, vel: .8 }],
   passoConcreto: [{ s: 'passoConcreto' }], passoGrama: [{ s: 'passoGrama' }], passoTerra: [{ s: 'passoTerra' }], passoMadeira: [{ s: 'passoMadeira' }], passoMetal: [{ s: 'passoMetal' }], passoAgua: [{ s: 'passoAgua' }],
   // armas e cidade
   bala: [{ s: 'tiro' }, { s: 'socoLeve', v: .5, vel: 1.5, perto: .5 }, { s: 'estrondo', v: .35, vel: 1.8, dur: .4 }], tiro: [{ s: 'tiro' }], arremesso: [{ s: 'arremesso' }], vento: [{ s: 'vento' }], ricochete: [{ s: 'ricochete' }], facas: [{ s: 'faca' }, { s: 'arremesso', em: .05, v: .8 }, { s: 'arremesso', em: .12, v: .6, vel: 1.2 }], corte: [{ s: 'faca', vel: 1.1 }],
@@ -20,12 +21,17 @@ export const RECEITAS = {
   // itens, partida e botões
   clique: [{ s: 'botao' }], pegar: [{ s: 'pano', v: .7 }, { s: 'botao', v: .8, em: .06 }], cura: [{ s: 'sininho', v: .8 }, { s: 'pano', v: .4 }], entrega: [{ s: 'carrilhao', dur: 2.2 }], aviso: [{ s: 'navio', v: .9 }, { s: 'estrondo', v: .4 }], sinoLuta: [{ s: 'sinoLuta' }],
   flecha: [{ s: 'crava', v: .9 }, { s: 'gongo', v: .9, em: .08 }, { s: 'raio', v: .5, em: .08, dur: 1 }, { s: 'gongoCresce', v: .5, vel: 1.4, dur: 1.6 }], melhorou: [{ s: 'crava', v: .8 }, { s: 'gongo', vel: 1.25, em: .08 }, { s: 'trovao', v: .7, em: .1 }, { s: 'carrilhao', v: .4, em: .3, dur: 2 }], vitoria: [{ s: 'gongo' }, { s: 'tarol', v: .6, dur: 1.2 }, { s: 'carrilhao', em: .8, v: .7 }],
+  // trens: a rodagem vem em pedaços que se emendam, então nunca fica um laço preso
+  tremRoda: [{ s: 'tremRoda' }], trilho: [{ s: 'trilho', perto: .6 }], tremFreio: [{ s: 'tremFreio' }], tremBuzina: [{ s: 'tremBuzina' }], cancela: [{ s: 'cancela' }], tremBate: [{ s: 'engate' }, { s: 'metal', v: .8, vel: .7 }, { s: 'estrondo', v: .7, vel: 1.2, dur: 1 }],
+  descarrila: [{ s: 'engate', vel: .8 }, { s: 'tremFreio', v: .9, vel: .8 }, { s: 'desaba', v: .8, em: .2 }, { s: 'metal', em: .35, vel: .6 }, { s: 'estrondo', v: .9 }],
   abate: [{ s: 'tamborGrande', v: .9 }, { s: 'gongo', v: .6, vel: 1.3, em: .05, dur: 1.4 }], derrota: [{ s: 'gongo', v: .9, vel: .6, dur: 3 }, { s: 'piano', v: .7, vel: .5, em: .25 }, { s: 'estrondo', v: .5, vel: .8 }],
   gogo: [{ s: 'tamborGrande', v: 1, vel: .8, dur: .6 }, { s: 'tamborGrande', v: .8, vel: .72, em: .34, dur: .8 }, { s: 'estrondo', v: .4 }],
   // tempo: The World = golpe grave, metal que tranca e o eco sugado; os tiques que desaceleram até o silêncio saem do estado "parado"
   parar: [{ s: 'porta', vel: .55, v: 1 }, { s: 'gongo', vel: .5, v: .9, dur: 2.6 }, { s: 'gongoCresce', rev: true, v: .5, dur: 1.2 }, { s: 'freio', v: .6, em: .1 }], soltar: [{ s: 'gongo', rev: true, vel: 1.8, v: .8, dur: 1 }, { s: 'porta', vel: .9, em: .85 }, { s: 'vento', v: .6, em: .85 }],
   tique: [{ s: 'tique', vel: .8 }, { s: 'sino', v: .12, vel: 1.5, dur: .5 }], voltar: [{ s: 'catraca', v: .9, dur: 1.1 }, { s: 'gongo', rev: true, vel: 1.4, v: .7, dur: 1.3 }, { s: 'sino', em: 1.1, v: .9 }], ponteiro: [{ s: 'carretel', v: .8, dur: .5 }, { s: 'tique', em: .3 }], relogioQuebrou: [{ s: 'vidro', vel: 1.3 }, { s: 'carretel', v: .7 }],
   acelerar: [{ s: 'carretel', vel: 1.5 }, { s: 'tique', em: .3 }, { s: 'tique', em: .52 }, { s: 'tique', em: .69 }, { s: 'tique', em: .82 }, { s: 'tique', em: .92 }, { s: 'tique', em: .99 }, { s: 'ventania', v: .8, vel: 1.4, dur: 1.6 }],
+  // atravessar a borda do círculo de um poder grande
+  borda: [{ s: 'vento', v: .7, dur: .4 }, { s: 'sininho', v: .3, vel: .55, dur: .6 }],
   // King Crimson: o vidro da realidade entra ao contrário e o mundo some; na volta ele estilhaça
   apagar: [{ s: 'vidroGrande', rev: true, v: .9, dur: 1.1 }, { s: 'estrondo', v: 1, vel: .7 }, { s: 'piano', v: .5, vel: .5, em: .7, dur: 2 }], devolver: [{ s: 'vidroGrande' }, { s: 'vento', v: .6 }, { s: 'gongo', v: .4, vel: .8, dur: 1.4 }], epitafio: [{ s: 'piano', v: .7, vel: .8, dur: 1.4 }],
   // poderes
