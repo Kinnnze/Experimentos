@@ -98,7 +98,7 @@ registrar({
     { id: 'sheer', nome: 'Sheer Heart', icone: 'tanque', modo: 'toque', recarga: 1 },
     { id: 'bolha', nome: 'Bolha', icone: 'bolha', modo: 'segurar', recarga: 2.6, folego: 0.1 },
     { id: 'guarda', nome: 'Guarda', icone: 'escudo', modo: 'segurar' },
-    { id: 'poeira', nome: 'Bites the Dust', icone: 'relogio', modo: 'toque', recarga: 45, nivel: 1 },
+    { id: 'poeira', nome: 'Bites the Dust', icone: 'relogio', modo: 'toque', recarga: 90, nivel: 1 },
   ],
   impedido(w, l, b) { const d = l.stand.d; if (d.poeira && b !== 'poeira') return true; return b === 'bolha' && !!d.marca || b === 'bomba' && d.gesto > 0; },
   usar(w, l, b, mira) {

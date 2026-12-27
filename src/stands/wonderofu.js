@@ -144,9 +144,9 @@ registrar({
     { id: 'rajada', nome: 'Bengala', icone: 'bengala', modo: 'segurar' },
     { id: 'aparar', nome: 'Aparar', icone: 'escudo', modo: 'toque', recarga: 3.5, folego: 0.06 },
     { id: 'tocar', nome: 'Tocar', icone: 'mao', modo: 'mira', recarga: 6, folego: 0.12 },
-    { id: 'diretor', nome: 'Diretor', icone: 'costas', modo: 'mira', recarga: 10, folego: 0.12 },
+    { id: 'diretor', nome: 'Diretor', icone: 'costas', modo: 'mira', recarga: 14, folego: 0.12 },
     { id: 'reflexo', nome: 'Reflexo', icone: 'espelho', modo: 'mira', recarga: 9, folego: 0.18 },
-    { id: 'lei', nome: 'Lei natural', icone: 'raio', modo: 'toque', recarga: 46, folego: 0.4, nivel: 1, preparo: 0.5 },
+    { id: 'lei', nome: 'Lei natural', icone: 'raio', modo: 'toque', recarga: 80, folego: 0.4, nivel: 1, preparo: 0.5 },
   ],
   iniciar(w, l) { l.stand.d = { aparar: 0, passeio: null, fios: [], seq: 0, golpes: 0 }; Object.assign(l.s, { disfarce: 'medico', paraTodos: true, quem: l.id }); w.campos = w.campos.filter(c => !(c.tipo === 'calamidade' && c.dono === l.id)); w.campos.push({ id: novoId(w, 'k'), tipo: 'calamidade', dono: l.id, quem: l.id, soDe: l.id, x: l.x, y: l.y, z: l.z, r: 0, alvos: {}, nivel: l.stand.nivel }); },
   usar(w, l, b, mira) {

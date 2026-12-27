@@ -140,13 +140,16 @@ function entrega(w) {
 }
 
 // ---------- vida, quedas e fim ----------
-// Ninguém cai do nada: dentro da partida, um golpe só ou uma chuva deles tira até uns 55 inteiros; o que passa disso entra pela metade da metade.
-// A conta esvazia em pouco mais de um segundo, então insistir derruba. Área segura, aniquilação e destino de Bites the Dust não têm freio.
-const SEM_FREIO = { zona: 1, aniquilacao: 1, duplicata: 1, arrancar: 1, destino: 1, btd: 1 }, INTEIRO = 55, SOBRA = 0.25, ESVAZIA = 45;
+// Ninguém cai do nada. Cada pessoa tem um fôlego de 45 de dano, que volta a 20 por segundo; o que passa disso não entra, venha de um golpe
+// gigante, de uma laje, de vários de uma vez ou de tudo o que bateu com o tempo parado. Da vida cheia até cair passam pelo menos uns 3 s.
+// Só ficam de fora a área que fecha e o que a pessoa vê chegando: destino do Bites the Dust e o encontro de dois eus.
+const SEM_FREIO = { zona: 1, aniquilacao: 1, duplicata: 1, arrancar: 1, destino: 1, btd: 1 }, INTEIRO = 45, ESVAZIA = 20;
 lei('dano', (w, l, d) => {
-  if (!w.partida.ativa || !l.participa || d.proprio || SEM_FREIO[d.tipo] || !(d.dano > 0)) return;
-  const p = l.pancada && w.t >= l.pancada.t ? Math.max(0, l.pancada.n - (w.t - l.pancada.t) * ESVAZIA) : 0, livre = Math.max(0, INTEIRO - p), n = d.dano;
-  if (n > livre) d.dano = livre + (n - livre) * SOBRA; l.pancada = { n: Math.min(INTEIRO, p + n), t: w.t };
+  if (!w.partida.ativa || !l.participa || !(d.dano > 0)) return;
+  if (!(d.proprio || SEM_FREIO[d.tipo])) { const p = l.pancada && w.t >= l.pancada.t ? Math.max(0, l.pancada.n - (w.t - l.pancada.t) * ESVAZIA) : 0; d.dano = Math.min(d.dano, INTEIRO - p); l.pancada = { n: p + d.dano, t: w.t }; }
+  if (d.dano > 0.05) { // os últimos golpes, somados por autor e tipo, para a pessoa saber o que a derrubou
+    const L = l.golpes ||= [], u = L.find(g => g.tipo === d.tipo && g.autor === (d.autor ?? null) && w.t - g.t < 2 && w.t >= g.t); if (u) { u.n += d.dano; u.t = w.t; } else { L.push({ tipo: d.tipo, autor: d.autor ?? null, n: d.dano, t: w.t }); if (L.length > 6) L.shift(); }
+  }
 }, 100);
 function recuperar(w, dt) { for (const l of w.lutadores) if (l.participa && !l.morto && l.vida < l.vidaMax && l.ritmo && w.t - (l.ultimo?.t ?? -99) > 10) l.vida = Math.min(l.vidaMax, l.vida + 0.8 * dt * Math.min(2, l.ritmo)); }
 export const mandomVivo = w => w.lutadores.some(l => !l.morto && l.participa && l.stand && (l.stand.id === 'mandom' || moduloDe(l)?.desfazMortes));

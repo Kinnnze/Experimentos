@@ -4,6 +4,7 @@ import { criarControles } from './controles.js';
 import { criarCamera } from './camera.js';
 import { criarHud } from './hud.js';
 import { criarMenus } from './menus.js';
+import { nomeGolpe } from './resumos.js';
 import { criarSom } from '../som/index.js';
 import { comandoVazio, porId } from '../sim/mundo.js';
 import * as C from '../stands/comum.js';
@@ -56,7 +57,7 @@ export function criarTela({ raiz = document.getElementById('tela') || document.b
   function resultado(w, eu) {
     const J = w.lutadores.filter(l => l.participa || !w.partida.ativa), total = J.length, a = eu.ultimo?.autor && porId(w, eu.ultimo.autor);
     const lugar = eu.morto ? (eu.colocacao || 1 + J.filter(l => l.id !== eu.id && (!l.morto || l.mortoEm > eu.mortoEm)).length) : 1;
-    return { lugar, total, abates: eu.abates, tempo: (eu.morto ? eu.mortoEm : w.t) - (w.partida.desde || 0), stand: ult?.stand || nomeDe(eu), causa: eu.morto && a && a.id !== eu.id ? `Derrubado por ${a.nome}` : eu.morto && eu.ultimo?.tipo === 'zona' ? 'Fora da área segura' : '', acabou: !!w.partida.vencedor };
+    return { lugar, total, abates: eu.abates, tempo: (eu.morto ? eu.mortoEm : w.t) - (w.partida.desde || 0), stand: ult?.stand || nomeDe(eu), causa: eu.morto && a && a.id !== eu.id ? `Derrubado por ${a.nome}` : eu.morto && eu.ultimo?.tipo === 'zona' ? 'Fora da área segura' : '', golpes: eu.morto ? (eu.golpes || []).filter(g => eu.mortoEm - g.t < 6 && g.n >= 1).slice(-4).reverse().map(g => ({ que: nomeGolpe(g.tipo), de: g.autor && g.autor !== eu.id ? porId(w, g.autor)?.nome || '' : '', n: Math.round(g.n) })) : [], acabou: !!w.partida.vencedor };
   }
   // Quanto falta para a queda ser definitiva, se houver um Mandom de pé
   const chanceDe = (w, eu) => aindaVolta(w, eu) ? Math.max(.1, ESPERA_MANDOM - (w.t - eu.mortoEm)) : 0;

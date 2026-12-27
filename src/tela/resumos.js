@@ -25,3 +25,7 @@ const R = {
 };
 export const resumoDe = (id, b) => b.resumo || R[id]?.[b.id] || '';
 export const semResumo = S => S.botoes.filter(b => !resumoDe(S.id, b)).map(b => b.id);
+
+// Como cada tipo de dano aparece em "Últimos golpes". O que faltar aqui aparece como "Golpe".
+const GOLPES = { zona: 'Fora da área', queda: 'Queda', batida: 'Batida', choque: 'Objeto arremessado', caco: 'Estilhaço de prédio', esmagado: 'Esmagado', carro: 'Atropelado', explosao: 'Explosão', soco: 'Soco', golpe: 'Soco forte', stand: 'Socos de Stand', bala: 'Tiro', faca: 'Faca', corte: 'Corte', cutilada: 'Cutilada', unha: 'Unha', giroInfinito: 'Giro sem fim', buraco: 'Buraco', roxo: 'Roxo', vermelho: 'Vermelho', azul: 'Azul', calamidade: 'Calamidade', bengala: 'Bengala', bomba: 'Bomba', sheer: 'Sheer Heart Attack', bolha: 'Bolha', destino: 'Bites the Dust', btd: 'Bites the Dust', aniquilacao: 'Outro eu encontrado', duplicata: 'Outro eu encontrado', desgraca: 'Desgraça do Love Train', reflexo: 'Golpe devolvido', acido: 'Ácido', avesso: 'Virado do avesso', coronha: 'Coronhada', granada: 'Granada', bastao: 'Bastão', arrancar: 'Parte arrancada', estilhaco: 'Previsão cumprida', fogo: 'Fogo' };
+export const nomeGolpe = t => GOLPES[t] || 'Golpe';

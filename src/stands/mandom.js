@@ -15,7 +15,7 @@ function voltar(w, l) {
   const f = fotoDe(w, S); if (!f || w.tick - f.tick < 30) return false; const id = l.id, ate = f.t, de = w.t, nivel = l.stand.nivel, x = l.x, y = l.y, z = l.z;
   fato(w, 'girouPonteiro', { x, y, z, quem: id });
   pedirVolta(w, { foto: f, lembra: () => true, depois: q => {
-    const e = lutador(q, id); if (e?.stand?.id === ID) { e.stand.rec.voltar = e.stand.rec.voltarJa = nivel ? S : 9; e.stand.preparo = null; e.stand.d.memoria = { de, ate }; }
+    const e = lutador(q, id); if (e?.stand?.id === ID) { e.stand.rec.voltar = e.stand.rec.voltarJa = nivel ? 35 : 45; e.stand.preparo = null; e.stand.d.memoria = { de, ate }; }
     fato(q, 'voltouTempo', { x, y, z, quem: id, s: S, de, ate });
   } }); return true;
 }
@@ -49,10 +49,10 @@ registrar({
   botoes: [
     { id: 'rajada', nome: 'Coronhada', icone: 'soco', modo: 'segurar' },
     { id: 'atirar', nome: 'Atirar', icone: 'pistola', modo: 'mira', recarga: 0.42 },
-    { id: 'voltar', nome: 'Voltar 6 s', icone: 'voltar', modo: 'toque', recarga: 9, preparo: 1, ateNivel: 0 },
-    { id: 'voltarJa', nome: 'Voltar 6 s', icone: 'voltar', modo: 'toque', recarga: 6, nivel: 1, tonto: true, livre: true },
+    { id: 'voltar', nome: 'Voltar 6 s', icone: 'voltar', modo: 'toque', recarga: 45, preparo: 1, ateNivel: 0 },
+    { id: 'voltarJa', nome: 'Voltar 6 s', icone: 'voltar', modo: 'toque', recarga: 35, nivel: 1, tonto: true, livre: true },
     { id: 'rolar', nome: 'Rolar', icone: 'salto', modo: 'toque', recarga: 2.4, folego: 0.14 },
-    { id: 'capa', nome: 'Capa', icone: 'capa', modo: 'toque', recarga: 13, folego: 0.1 },
+    { id: 'capa', nome: 'Capa', icone: 'capa', modo: 'toque', recarga: 18, folego: 0.1 },
   ],
   iniciar(w, l) { l.stand.d.balas = 6; l.stand.d.relogio = 0; },
   impedido(w, l, b) { return (b === 'voltar' || b === 'voltarJa') && l.stand.d.relogio > 0; },

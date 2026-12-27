@@ -31,7 +31,7 @@ lei('passo', (w, dt) => {
   for (const L of [w.tiros, w.corpos]) for (const o of L) if (o.embalo > 0) { o.embalo *= Math.exp(-dt / T); if (o.embalo < 0.03) o.embalo = 0; }
   for (const k in P) { const l = lutador(w, k); if (!l || l.morto || l.stand?.id !== ID || (P[k].resta -= dt) <= 0) soltarTempo(w, k); else l.livreNoTempo = P[k].resta; }
   // Quem também para o tempo entra no meio com a própria cota: é o próprio reflexo, sem preparo.
-  if (parado(w)) for (const l of w.lutadores) if (!l.morto && l.stand?.id === ID && !(l.livreNoTempo > 0) && l.cmd.b.parar && !l.antes.parar && !(l.stand.rec.parar > 0) && !(l.tonto > 0)) { l.stand.rec.parar = 24; l.stand.preparo = null; l.antes.parar = true; parar(w, l, true); }
+  if (parado(w)) for (const l of w.lutadores) if (!l.morto && l.stand?.id === ID && !(l.livreNoTempo > 0) && l.cmd.b.parar && !l.antes.parar && !(l.stand.rec.parar > 0) && !(l.tonto > 0)) { l.stand.rec.parar = 60; l.stand.preparo = null; l.antes.parar = true; parar(w, l, true); }
 }, 30);
 
 // ---------- carregar ----------
@@ -59,11 +59,11 @@ registrar({
   id: ID, nome: 'The World', grito: '無駄', cor: '#D2D64D', alcance: 10, forca: 5200,
   botoes: [
     { id: 'rajada', nome: 'Muda', icone: 'soco', modo: 'segurar' },
-    { id: 'parar', nome: 'Parar', icone: 'pausa', modo: 'toque', recarga: 32, preparo: 0.8, folego: 0.1 },
+    { id: 'parar', nome: 'Parar', icone: 'pausa', modo: 'toque', recarga: 70, preparo: 0.8, folego: 0.1 },
     { id: 'facas', nome: 'Facas', icone: 'faca', modo: 'mira', recarga: 0.7 },
     { id: 'golpe', nome: 'Soco', icone: 'golpe', modo: 'toque', recarga: 2.6, preparo: 0.25 },
     { id: 'carregar', nome: 'Carregar', icone: 'erguer', modo: 'mira', recarga: 0.6 },
-    { id: 'rolo', nome: 'Rolo', icone: 'rolo', modo: 'mira', recarga: 28, nivel: 1 },
+    { id: 'rolo', nome: 'Rolo', icone: 'rolo', modo: 'mira', recarga: 45, nivel: 1 },
   ],
   iniciar(w, l) { l.stand.d.facas = 12; l.percebeParado = true; },
   impedido(w, l, b) { return b === 'parar' && l.livreNoTempo > 0 || b === 'facas' && l.stand.d.facas < 1; },
