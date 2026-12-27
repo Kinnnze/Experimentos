@@ -18,14 +18,16 @@ export function mapaOcupado(w) {
 const CEL = 6;
 export function criarNav(w, oc, S) {
   const P = [], lig = [], m = Math.floor(w.lado / CEL), G = new Int32Array(m * m).fill(-1), add = (x, y, z, t, e = 0) => { P.push([x, y, z, t, e]); lig.push([]); return P.length - 1; }, liga = (a, b) => { if (a !== b && !lig[a].includes(b)) { lig[a].push(b); lig[b].push(a); } };
-  const molhado = (x, z) => S(x, z) === SUP.agua, tenta = [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6], [1.6, 1.6], [-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]];
+  const molhado = (x, z) => S(x, z) === SUP.agua, desvio = [[0, 0], [0, .8], [0, -.8], [.8, 0], [-.8, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6], [1.6, 1.6], [-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]], tenta = [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6], [1.6, 1.6], [-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]];
   // caminho reto no chão: sem parede, sem água, sem degrau de terreno
   const reta = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az), k = Math.ceil(L / .5); let h = alturaEm(w, ax, az); for (let i = 1; i <= k; i++) { const t = i / k, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (!oc.livre(x, z, .3) || molhado(x, z)) return false; const g = alturaEm(w, x, z); if (Math.abs(g - h) > .55) return false; h = g; } return true; };
-  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) for (const [a, b] of tenta) {
-    const x = (i + .5) * CEL + a, z = (j + .5) * CEL + b; if (x < 14 || z < 14 || x > w.lado - 14 || z > w.lado - 14 || molhado(x, z) || !oc.livre(x, z, .5)) continue; const s = S(x, z);
-    G[j * m + i] = add(x, alturaEm(w, x, z) + RAIO, z, s === SUP.asfalto || s === SUP.faixa || s === SUP.linha ? 0 : s === SUP.calcada || s === SUP.pedra || s === SUP.areia ? 1 : 2); break;
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) busca: for (const f of [1.25, .5]) for (const [a, b] of tenta) { // primeiro o meio do caminho, só depois o canto apertado
+    const x = (i + .5) * CEL + a, z = (j + .5) * CEL + b; if (x < 14 || z < 14 || x > w.lado - 14 || z > w.lado - 14 || molhado(x, z) || !oc.livre(x, z, f)) continue; const s = S(x, z);
+    G[j * m + i] = add(x, alturaEm(w, x, z) + RAIO, z, s === SUP.asfalto || s === SUP.faixa || s === SUP.linha ? 0 : s === SUP.calcada || s === SUP.pedra || s === SUP.areia ? 1 : 2); break busca;
   }
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const a = G[j * m + i]; if (a < 0) continue; for (const [u, v] of [[1, 0], [0, 1], [1, 1], [1, -1]]) { if (i + u >= m || j + v >= m || j + v < 0) continue; const b = G[(j + v) * m + i + u]; if (b >= 0 && reta(P[a][0], P[a][2], P[b][0], P[b][2])) liga(a, b); } }
+  // vizinhos que não se veem por causa de um barril ou de uma quina: tenta um ponto de passagem entre os dois
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const a = G[j * m + i]; if (a < 0) continue; for (const [u, v] of [[1, 0], [0, 1]]) { const b = i + u < m && j + v < m ? G[(j + v) * m + i + u] : -1; if (b < 0 || lig[a].includes(b) || lig[a].some(k => lig[b].includes(k))) continue; const X = (P[a][0] + P[b][0]) / 2, Z = (P[a][2] + P[b][2]) / 2; for (const [p, q] of desvio) { const x = X + p, z = Z + q; if (molhado(x, z) || !oc.livre(x, z, .5) || !reta(P[a][0], P[a][2], x, z) || !reta(x, z, P[b][0], P[b][2])) continue; const k = add(x, alturaEm(w, x, z) + RAIO, z, P[a][3]); liga(a, k); liga(k, b); break; } } }
   const fora = P.length, base = P.length; for (const n of w.cidade.nosInt) add(...n); const fimBase = P.length;
   // dentro dos prédios: o fio só vale se o corpo passa
   const passa = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), k = Math.max(1, Math.ceil(L / .25)); for (let i = 0; i <= k; i++) { const t = i / k, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t + .1, z = a[2] + (b[2] - a[2]) * t; if (solidoEm(w, x, y, z) || solidoEm(w, x + .3, y, z) || solidoEm(w, x - .3, y, z) || solidoEm(w, x, y, z + .3) || solidoEm(w, x, y, z - .3)) return false; } return true; };

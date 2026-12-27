@@ -4,7 +4,7 @@ import { FORMAS, Forma, CORES, carro, roda, rodasDe } from './formas.js';
 import { TEXTOS } from '../../sim/cidade/nomes.js';
 import { sinal } from '../../sim/cidade/transito.js';
 import { corDe } from './paleta.js';
-const LONGE = { arvore: 270, cerejeira: 270, pinheiro: 270, palmeira: 270, cipreste: 270, posteFio: 170, poste: 150, semaforo: 150, lanterna: 110, telefone: 110, maquina: 100, guardaSol: 130 }, PERTO = 52, FLOR = ['#ff6f91', '#ffd24a', '#fff', '#ff9448', '#c98cf4'];
+const LONGE = { arvore: 270, cerejeira: 270, pinheiro: 270, palmeira: 270, cipreste: 270, posteFio: 170, poste: 150, semaforo: 150, cancela: 150, lanterna: 110, telefone: 110, maquina: 100, guardaSol: 130 }, PERTO = 52, FLOR = ['#ff6f91', '#ffd24a', '#fff', '#ff9448', '#c98cf4'];
 const M = new T.Matrix4(), A = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), um = new T.Vector3(1, 1, 1), cor = new T.Color(), fr = new T.Frustum(), esf = new T.Sphere();
 class Monte { // lista de instâncias que cresce
   constructor(cena, g, mat, n, sombra, extra = 0) { this.m = new T.InstancedMesh(g, mat, n); this.cena = cena; this.sombra = sombra; this.m.castShadow = sombra; this.m.receiveShadow = true; this.m.frustumCulled = false; this.n = 0; this.max = n; this.m.count = 0; this.g = g; this.cor = new T.InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4); g.setAttribute('iCor', this.cor); cena.add(this.m); void extra; }

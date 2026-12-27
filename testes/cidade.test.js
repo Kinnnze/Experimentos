@@ -1,7 +1,7 @@
 import { Saida, malhar, iluminar, abrirLuz } from '../src/cena/cidade/malha.js';
 import test from 'node:test'; import assert from 'node:assert';
 import { criarCidade, rota, noPerto, passarTransito } from '../src/sim/cidade/index.js'; import { alturaEm, solidoEm, superficieEm, SUP } from '../src/sim/voxel.js'; import { criarLutador, passo } from '../src/sim/mundo.js';
-import { cabe } from '../src/ia/caminho.js';
+import { cabe } from '../src/ia/caminho.js'; import { vistoria } from '../src/sim/cidade/vistoria.js';
 let ms = performance.now(); const w = criarCidade({ semente: 1 }); ms = performance.now() - ms; const N = w.cidade.nav, C = w.cidade;
 const soma = q => { let h = 7; const f = v => { h = Math.imul(h ^ v, 16777619) >>> 0; }; for (const e of q.est.values()) { f(e.x * 2); f(e.z * 2); for (let i = 0; i < e.mat.length; i += 3) f(e.mat[i]); } for (let i = 0; i < q.terreno.alt.length; i += 5) f(q.terreno.alt[i] * 1000 | 0); for (const p of q.props) f((p.x + p.z * 31) * 100 | 0); return [h, q.rng, q.props.length, q.corpos.length, q.cidade.nav.n].join(); };
 test('mesma semente, mesma cidade; outra semente, outra cidade', () => { const a = soma(w); assert.equal(soma(criarCidade({ semente: 1 })), a); assert.notEqual(soma(criarCidade({ semente: 2 })), a); });
@@ -55,4 +55,12 @@ test('nenhum quintal sem saída: de todo chão a céu aberto se anda ou pula at�
     assert.deepEqual(ruim, []);
     const becos = [...w.est.values()].filter(e => e.info?.beco), ligados = new Set(N.est); assert.ok(becos.length > 9, becos.length); assert.deepEqual(becos.filter(e => !ligados.has(e.id)).map(e => [semente, e.x, e.z]), []);
   }
+});
+test('cidade planejada: trilho, ponte, poste, porta, vaga e lote obedecem às regras em 12 cidades', () => {
+  const ruim = []; for (const semente of [1, 2, 3, 4, 5, 6, 7, 8, 101, 202, 303, 606]) { const o = vistoria(criarCidade({ semente })); for (const k in o) for (const v of o[k]) ruim.push([semente, k, ...v].join(' ')); } assert.deepEqual(ruim, []);
+});
+test('o vistoriador enxerga: objeto no trilho, na ponte e na rua é acusado', () => {
+  const w = criarCidade({ semente: 1 }), T = w.cidade.trilhos[0], R = w.cidade.ruas.find(r => r.tipo === 'avenida' && r.eixo === 'x'), B = [...w.est.values()].find(e => e.tipo === 'ponte' && !e.info?.prancha), m = w.props.find(p => p.tipo === 'poste');
+  const conta = (x, z) => { w.props.push({ ...m, id: 1e6, x, z, y: alturaEm(w, x, z) }); const o = vistoria(w); w.props.pop(); return Object.keys(o).filter(k => o[k].length); };
+  assert.ok(conta((T[0] + T[1]) / 2 + 1, T[2]).includes('trilhoProp')); assert.ok(conta(B.x + B.nx / 4, B.z + B.nz / 4).includes('ponteProp')); assert.ok(conta(R.x0 + 60, (R.z0 + R.z1) / 2).includes('propVia'));
 });
