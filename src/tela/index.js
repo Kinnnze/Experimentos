@@ -2,6 +2,7 @@
 import { criarAjustes } from './ajustes.js';
 import { criarControles } from './controles.js';
 import { criarCamera } from './camera.js';
+import { criarPontaria } from './pontaria.js';
 import { criarHud } from './hud.js';
 import { criarMenus } from './menus.js';
 import { nomeGolpe } from './resumos.js';
@@ -17,7 +18,7 @@ import { aindaVolta, espectador, ESPERA_MANDOM } from '../sim/partida.js';
   camera, menu, hud, som, ajustes, controles, pausado, observado(w, eu)
 }  op = { visual, nome, dificuldade }  */
 export function criarTela({ raiz = document.getElementById('tela') || document.body.appendChild(document.createElement('div')), aoComecar, aoReiniciar, aoSair, aoPausar, aoAjustar, opcoes, retrato, relato } = {}) {
-  raiz.id = 'tela'; raiz.textContent = ''; const ajustes = criarAjustes(), controles = criarControles({ ajustes }), camera = criarCamera({ ajustes }), som = criarSom({ ajustes });
+  raiz.id = 'tela'; raiz.textContent = ''; const ajustes = criarAjustes(), controles = criarControles({ ajustes }), camera = criarCamera({ ajustes }), pontaria = criarPontaria({ ajustes }), som = criarSom({ ajustes });
   const situacaoDe = (w, l) => { try { return C.moduloDe(l)?.situacao?.(w, l) || []; } catch { return []; } }, nomeDe = l => C.moduloDe(l)?.nomeDe?.(l) || C.moduloDe(l)?.nome || '', corDe = l => C.moduloDe(l)?.corDe?.(l) || C.moduloDe(l)?.cor || '#ffffff';
   let jogando = false, pausado = false, morto = false, assiste = null, assistindo = false, esperaFim = 0, adiada = false, ult = null, cmdTela = null, W = null, EU = null, lado = 0;
   const hud = criarHud(raiz, { ajustes, controles, moduloDe: C.moduloDe, botoesDe: C.botoesDe, podeArrancar: C.podeArrancar, situacaoDe, nomeDe, corDe, aoPausar: () => pausar(true), aoTrocar: d => trocar(d) });
@@ -28,7 +29,7 @@ export function criarTela({ raiz = document.getElementById('tela') || document.b
   });
   // A tela do jogador de pé fica ativa; com menu aberto, nada chega ao personagem.
   const ligarToque = () => controles.ativar(jogando && !pausado && !morto && !menu.aberto);
-  function reiniciar() { jogando = true; pausado = morto = assistindo = false; adiada = false; assiste = W = EU = null; esperaFim = 0; ult = null; hud.zerar(); hud.espectador(null); hud.morta(false); som.zerar(); som.ligar(); som.pausar(false); raiz.classList.add('jogando'); marcarVolta(); medir(); controles.ativar(true); controles.prender(); if (matchMedia('(pointer:coarse)').matches && !ajustes.v.viuToque) ajustes.mudar({ viuToque: true }); camera.saltar(); lado = 0; }
+  function reiniciar() { jogando = true; pausado = morto = assistindo = false; adiada = false; assiste = W = EU = null; esperaFim = 0; ult = null; hud.zerar(); hud.espectador(null); hud.morta(false); som.zerar(); som.ligar(); som.pausar(false); raiz.classList.add('jogando'); marcarVolta(); medir(); controles.ativar(true); controles.prender(); if (matchMedia('(pointer:coarse)').matches && !ajustes.v.viuToque) ajustes.mudar({ viuToque: true }); camera.saltar(); pontaria.zerar(); lado = 0; }
   function pausar(v) { if (v === pausado || !jogando) { if (!v) ligarToque(); return; } if (v && (morto || menu.aberto)) return; if (v && !W) { adiada = true; return; } pausado = v; // montando a cidade: pausa assim que ela aparecer
     if (v) { controles.ativar(false); hud.direcional(); controles.libertar(); menu.mostrar('pausa'); } else { if (menu.aberto) menu.mostrar(null); marcarVolta(); ligarToque(); controles.prender(); } som.pausar(v); aoPausar?.(v); }
   function trocar(d) { if (!W || !EU) return; if (d === 0) { assistindo = false; hud.espectador(null); mostrarFim(); return; } assiste = espectador(W, assiste, d) || assiste; }
@@ -48,10 +49,10 @@ export function criarTela({ raiz = document.getElementById('tela') || document.b
 
   function lerComando(eu, cam = camera, dt = 1 / 60) {
     const t = controles.ler(dt); for (const a of controles.avisos()) { if (a === 'pausa') pausar(true); else if (a === 'mapa') hud.alternarMapa(); else if (a === 'manter') hud.manter(); else if (a === 'ombro') cam.trocarOmbro(); else if (a === 'soltouRato' && jogando && !pausado && !morto && !menu.aberto) pausar(true); }
-    cmdTela = t; cam.toque = t.meio !== 'rato'; const k = cam.toque && ajustes.v.ajudaMira ? cam.freio : 1; if (t.giroX || t.giroY) cam.girar(t.giroX * k, t.giroY * k); if (t.zoom !== 1) cam.aproximar(t.zoom);
-    if (!eu) return null; if (eu.morto || !jogando || pausado) { eu.cmd = comandoVazio(); return eu.cmd; }
+    cmdTela = t; cam.toque = t.meio !== 'rato'; const k = (cam.toque ? cam.freio : 1) * (cam.apontar && !t.mirando ? ajustes.v.sensMira / 100 : 1); if (t.giroX || t.giroY) cam.girar(t.giroX * k, t.giroY * k); if (t.zoom !== 1) cam.aproximar(t.zoom);
+    if (!eu) return null; if (eu.morto || !jogando || pausado) { eu.cmd = comandoVazio(); pontaria.zerar(); cam.apontar = false; return eu.cmd; }
     const m = cam.rumo(t.x, t.y), c = eu.cmd = { mx: m.mx, mz: m.mz, pulo: t.pulo, corre: t.corre, b: t.b, mira: cam.mira ? { x: cam.mira.x, y: cam.mira.y, z: cam.mira.z } : null };
-    if (t.pegar) c.b[hud.solta ? 'arrancar' : hud.troca ? 'trocar' : 'pegar'] = true; if (cam.alvo) c.alvo = cam.alvo; return c;
+    if (t.pegar) c.b[hud.solta ? 'arrancar' : hud.troca ? 'trocar' : 'pegar'] = true; if (cam.alvo) c.alvo = cam.alvo; return pontaria.comando(W, eu, cam, t, c, dt);
   }
   function mostrarFim() { const d = menu.dados || ult; if (d) menu.mostrar('fim', d); }
   function resultado(w, eu) {
@@ -73,10 +74,10 @@ export function criarTela({ raiz = document.getElementById('tela') || document.b
     if (esperaFim > 0 && (esperaFim -= dt) <= 0) { esperaFim = 0; controles.ativar(false); controles.libertar(); ult = resultado(w, eu); menu.mostrar('fim', ult); }
     if (menu.tela === 'fim') menu.chance(eu.morto ? chanceDe(w, eu) : 0);
     let quem = eu; if (morto) { quem = w.lutadores.find(l => l.id === assiste && !l.morto); if (!quem) { assiste = espectador(w, eu.id); quem = w.lutadores.find(l => l.id === assiste) || eu; } hud.espectador(assistindo && !menu.aberto && quem !== eu ? quem : null); if ((lado -= dt) <= 0) camera.assistir(quem, dt); }
-    camera.fatos(fatos); camera.atualizar(w, quem, dt, { correndo: !!eu.cmd.corre && !morto, livre: morto, ajuda: !morto && cmdTela && cmdTela.meio !== 'rato' && ajustes.v.ajudaMira ? { olhando: cmdTela.olhando || Object.keys(cmdTela.b).length > 0 } : null });
-    som.fatos(w, eu, fatos); som.atualizar(w, eu, camera, dt, { modo: menu.tela === 'fim' ? 'fim' : 'jogo', ...(info.apagado === undefined ? {} : { apagado: info.apagado }) }); hud.atualizar(w, eu, camera, cmdTela, fatos, dt, { observa: quem, falta: info.falta }); menu.quadro(dt); if (adiada) { adiada = false; pausar(true); }
+    camera.fatos(fatos); camera.atualizar(w, quem, dt, { correndo: !!eu.cmd.corre && !morto, livre: morto, ajuda: !morto && cmdTela && cmdTela.meio !== 'rato' && ajustes.v.ajudaMira !== 'nao' ? { olhando: cmdTela.olhando || Object.keys(cmdTela.b).length > 0 } : null });
+    som.fatos(w, eu, fatos); som.atualizar(w, eu, camera, dt, { modo: menu.tela === 'fim' ? 'fim' : 'jogo', ...(info.apagado === undefined ? {} : { apagado: info.apagado }) }); hud.atualizar(w, eu, camera, cmdTela, fatos, dt, { observa: quem, falta: info.falta, ponta: pontaria }); menu.quadro(dt); if (adiada) { adiada = false; pausar(true); }
   }
   function parada(dt = 1 / 60) { menu.quadro(dt); som.atualizar(null, null, camera, dt, { modo: jogando ? 'fim' : 'menu' }); }
   medir(); menu.mostrar('inicio');
-  return { atualizar, lerComando, parada, camera, menu, hud, som, ajustes, controles, pausar, medir, get pausado() { return pausado; }, get jogando() { return jogando; }, observado: () => assiste && morto ? assiste : EU?.id };
+  return { atualizar, lerComando, parada, camera, menu, hud, som, ajustes, controles, pontaria, pausar, medir, get pausado() { return pausado; }, get jogando() { return jogando; }, observado: () => assiste && morto ? assiste : EU?.id };
 }

@@ -58,6 +58,10 @@ export function criarControles({ ajustes, agora = () => performance.now() }) {
     const olhos = []; for (const q of dedos.values()) if (q.papel === 'olhar') olhos.push(q);
     let k = d.papel === 'botao' ? .85 : 1;
     if (d.papel === 'botao' && d.andou < 5) return; // o tremor natural do dedo ao apertar não mexe a mira
+    if (d.papel === 'botao' && modoDe(d.botao) === 'mira') { // ir até o X não pode levar a câmera junto: o caminho até ele é desfeito
+      const c = zonas.find(z => z.id === 'cancelar'), t = agora(), v = d.volta ||= []; if (c && Math.hypot(x - c.x, y - c.y) < c.r + 10) { let sx = 0, sy = 0; for (const q of v) if (t - q.t < 450) { sx += q.x; sy += q.y; } if (sx || sy) girar(-sx, -sy); v.length = 0; return; }
+      while (v.length && t - v[0].t > 450) v.shift(); v.push({ t, x: dx * k, y: dy * k });
+    }
     if (d.papel === 'olhar' && olhos.length >= 2) {
       const [a, b] = olhos, q = Math.hypot(a.x - b.x, a.y - b.y); if (!pincaBase) pincaBase = q;
       if (!pincou && Math.abs(q - pincaBase) > 26) { pincou = true; pincaBase = q; }
