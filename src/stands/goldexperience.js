@@ -8,6 +8,7 @@
    l.percebeApagado: vive o tempo apagado. l.stand.rec.zero: segundos até o retorno a zero voltar a valer
    Eventos: vida {quem, especie|'arvore', de}, reflexo {alvo, autor, E}, consciencia {quem, alvo}, curou {alvo, n}, zero {quem, alvo, dur}, zerado {alvo}, prendeu {quem, alvo, de: 'arvore'|'cobra'} */
 import { limitar, dist, sorteio, clonar } from '../sim/base.js';
+import { paradoEm } from '../sim/area.js';
 import { fato, novoId, vivos } from '../sim/mundo.js';
 import { alturaEm, perto, solidoEm, raio, criarEstrutura, mexerBloco, ind } from '../sim/voxel.js';
 import { bloco } from '../sim/materiais.js';
@@ -100,7 +101,7 @@ lei('passo', (w, dt) => {
     const z = l.zero; if (z) { z.t += dt; const n = z.poses.length / 4 - 1, q = Math.min(1, z.t / z.dur) * n, i = Math.min(n - 1, Math.floor(q)), k = q - i; if (n > 0) { const P = z.poses, a = i * 4, b = a + 4; l.x = P[a] + (P[b] - P[a]) * k; l.y = P[a + 1] + (P[b + 1] - P[a + 1]) * k; l.z = P[a + 2] + (P[b + 2] - P[a + 2]) * k; l.olhar = P[b + 3]; } l.vx = l.vy = l.vz = 0; if (z.t >= z.dur) chegarAoZero(w, l); }
   }
   for (const c of w.corpos.slice()) if (c.tipo === 'bicho' && c.ritmo > 0) viver(w, c, dt * c.ritmo);
-  let some = false; for (const c of w.campos) if (c.tipo === 'broto') { const r = w.tempo.parado; let p = false; if (r) for (const k in r) p = true; if (!p) brotar(w, c, dt); if (c.vida === 0) some = true; } if (some) w.campos = w.campos.filter(c => c.tipo !== 'broto' || c.vida !== 0);
+  let some = false; for (const c of w.campos) if (c.tipo === 'broto') { if (!paradoEm(w, c)) brotar(w, c, dt); if (c.vida === 0) some = true; } if (some) w.campos = w.campos.filter(c => c.tipo !== 'broto' || c.vida !== 0);
   for (const e of w.eventos.slice()) if ((e.t === 'cravou' || e.t === 'acertou') && e.tipo === 'pedra') { const l = lutador(w, e.dono); if (l && !w.eventos.some(q => q.t === 'vida' && q.quem === l.id && q.especie === 'escorpiao')) nascer(w, l, 'escorpiao', e.x - (e.vx || 0) * 0.002, e.y + 0.2, e.z - (e.vz || 0) * 0.002, 1.5, e.alvo && lutador(w, e.alvo) ? e.alvo : undefined, 'pedra'); }
 }, 10);
 

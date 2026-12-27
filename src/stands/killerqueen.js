@@ -1,13 +1,15 @@
 // Killer Queen: qualquer coisa tocada vira bomba, uma por vez. Mão esquerda: Sheer Heart Attack. Flecha dourada: Bites the Dust.
 /* Estado para a tela, o som e a IA:
-   l.stand.d: { marca: { tipo: 'lutador'|'corpo'|'item'|'bloco'|'chao', id | est, i, x, y, z, Q }, gesto (s até o clique do polegar), sheer: id, poeira: { host, desde, perto } }. Só a dona sabe: sabe(w, l, 'marca').
+   l.stand.d: { marca: { tipo: 'lutador'|'corpo'|'item'|'bloco'|'chao', id | est, i, x, y, z, Q }, gesto (s até o clique do polegar), sheer: id, poeira: { host, desde, perto, voltas, fatos, x, z, r } }: o círculo de Bites the Dust anda com a hospedeira. Só a dona sabe: sabe(w, l, 'marca').
    corpo { tipo: 'moeda' }, { tipo: 'sheer', sheer: true, dono, deStand, alvo, calor }, { tipo: 'bolha', dono, deStand }
-   w.ancoras[id] = { foto, host, voltas, fatos } (fora das fotos). Fato do destino com tipo 'explode' cumpre a explosão na hora marcada.
+   Quando ela morde, só o que está no círculo volta para a hora em que a bomba foi plantada; w.t não volta.
+   w.ancoras[id] = { foto, host, voltas, inicio, fatos: [{ quem, em: s depois do começo }] } (fora das fotos). `inicio`: w.t em que a bomba foi plantada ou em que o círculo voltou a esse instante. Fato do destino com tipo 'explode' cumpre a explosão na hora marcada.
    Eventos: marcou {quem, soDe}, polegar {quem}, detonou {quem, x, y, z}, vaporizou {alvo, autor}, sheer {quem}, sheerMira {corpo, alvo}, sheerVoltou {quem}, bolha {quem},
-   plantou {quem, host, soDe}, poeira {quem, host, alvo, s} (já no instante da âncora), destino {alvo} */
+   plantou {quem, host, soDe}, poeira {quem, host, alvo, s, x, y, z, r, pessoas} (já com o círculo no instante da âncora), destino {alvo} */
 import { limitar, dist } from '../sim/base.js';
 import { fato, novoId, vivos, fotografar, pedirVolta } from '../sim/mundo.js';
-import { alturaEm, raio, solidoEm, ve } from '../sim/voxel.js';
+import { criarArea } from '../sim/area.js';
+import { alturaEm, raio, solidoEm, ve, posFora } from '../sim/voxel.js';
 import * as F from '../sim/fisica.js';
 import { registrar, lei, chamar, estocada, rajada, rumo, lutador, mirado, ameaca, pronto } from './comum.js';
 import { destinar } from './kingcrimson.js';
@@ -67,15 +69,19 @@ function bolha(w, c, h) {
 
 // ---------- Bites the Dust ----------
 const poeiraDe = (w, l) => l.stand?.id === ID && l.stand.d.poeira && w.ancoras?.[l.id] ? l.stand.d.poeira : null;
+const circulo = (w, l, h) => { const p = posFora(w, h); return criarArea({ x: p.x, z: p.z, stand: l.stand }); };
 function plantar(w, l) {
-  const a = mirado(w, l, 3.4, 1.3); if (!a) return false; const d = l.stand.d; if (d.sheer) { const c = w.corpos.find(q => q.id === d.sheer); if (c) recolher(w, l, c); } d.marca = null; d.poeira = { host: a.id, desde: w.t, perto: null }; if (l.s) { l.s.chamado = 0; l.s.fora = 0; }
-  l.antes = { ...l.antes, poeira: true }; if (!w.simulando) (w.ancoras ||= {})[l.id] = { host: a.id, voltas: 0, fatos: [], foto: fotografar(w) }; fato(w, 'plantou', { x: a.x, y: a.y, z: a.z, quem: l.id, host: a.id, soDe: l.id }); return true;
+  const a = mirado(w, l, 3.4, 1.3); if (!a) return false; const d = l.stand.d; if (d.sheer) { const c = w.corpos.find(q => q.id === d.sheer); if (c) recolher(w, l, c); } d.marca = null; d.poeira = { host: a.id, desde: w.t, perto: null, ...circulo(w, l, a) }; if (l.s) { l.s.chamado = 0; l.s.fora = 0; }
+  l.antes = { ...l.antes, poeira: true }; if (!w.simulando) (w.ancoras ||= {})[l.id] = { host: a.id, voltas: 0, inicio: w.t, fatos: [], foto: fotografar(w) }; fato(w, 'plantou', { x: a.x, y: a.y, z: a.z, quem: l.id, host: a.id, soDe: l.id }); return true;
 }
 function desfazer(w, l) { if (l.stand?.d) { l.stand.d.poeira = null; l.stand.rec.poeira = DESCANSO; } if (w.ancoras) delete w.ancoras[l.id]; if (w.tempo.destino) w.tempo.destino = w.tempo.destino.filter(f => !(f.tipo === 'explode' && f.por === l.id)); }
 function morder(w, l, a) { // a miniatura entra no olho de quem descobriu; o que foi explodido vira destino
   const A = w.ancoras?.[l.id], host = l.stand.d.poeira?.host; if (!A || a.morto) return; vaporizar(w, a, l.id, 'poeira'); F.explodir(w, a.x, a.y + 0.2, a.z, 40000, { autor: l.id, tipo: 'poeira' }); if (!a.morto) return;
-  A.fatos.push({ quem: a.id, por: l.id, t: Math.max(w.t, A.foto.t + CHANCE), x: a.x, y: a.y, z: a.z, tipo: 'explode', visto: 'poeira' + l.id }); if (++A.voltas > VOLTAS || w.simulando) { if (!w.simulando) desfazer(w, l); else w.fimDoSonho = true; return; }
-  const s = w.t - A.foto.t, id = l.id, aid = a.id, B = A; pedirVolta(w, { foto: A.foto, lembra: o => o.id === host, depois: q => { q.ancoras[id] = B; for (const f of B.fatos) destinar(q, f); const e = lutador(q, id); if (e?.stand) { e.stand.d.poeira.voltas = B.voltas; e.stand.d.poeira.fatos = B.fatos.map(f => ({ quem: f.quem, t: f.t })); e.stand.rec.poeira = 3; } fato(q, 'poeira', { x: e?.x ?? 0, y: e?.y ?? 0, z: e?.z ?? 0, quem: id, host, alvo: aid, s }); } });
+  A.fatos.push({ quem: a.id, por: l.id, em: Math.max(w.t - A.inicio, CHANCE), x: a.x, y: a.y, z: a.z, tipo: 'explode', visto: 'poeira' + l.id }); if (++A.voltas > VOLTAS || w.simulando) { if (!w.simulando) desfazer(w, l); else w.fimDoSonho = true; return; }
+  const s = w.t - A.inicio, id = l.id, aid = a.id, B = A, area = circulo(w, l, lutador(w, host) || a); pedirVolta(w, { foto: A.foto, area, lembra: o => o.id === host, depois: (q, v) => {
+    q.ancoras[id] = B; B.inicio = q.t; q.tempo.destino = (q.tempo.destino || []).filter(f => !(f.tipo === 'explode' && f.por === id)); for (const { em, ...f } of B.fatos) destinar(q, { ...f, t: q.t + em });
+    const e = lutador(q, id); if (e?.stand) { e.stand.d.poeira ||= { host, perto: null }; Object.assign(e.stand.d.poeira, area, { desde: q.t, perto: null, morde: null }); e.stand.d.poeira.voltas = B.voltas; e.stand.d.poeira.fatos = B.fatos.map(f => ({ quem: f.quem, t: q.t + f.em })); e.stand.rec.poeira = 3; } fato(q, 'poeira', { ...area, y: e?.y ?? 0, quem: id, host, alvo: aid, s, pessoas: v.pessoas });
+  } });
 }
 lei('dano', (w, l, d) => { // protege a hospedeira de tudo, até de quem a escolheu
   if (!w.ancoras || !(d.dano > 0) || d.tipo === 'zona') return; for (const k in w.ancoras) if (w.ancoras[k].host === l.id) { const dona = lutador(w, k); if (!poeiraDe(w, dona || {})) continue; d.dano = 0; const a = d.autor && d.autor !== k && d.autor !== l.id && lutador(w, d.autor); if (a) dona.stand.d.poeira.morde = a.id; return; }
@@ -84,7 +90,7 @@ lei('passo', (w, dt) => {
   for (const f of w.tempo.destino || []) if (f.tipo === 'explode' && Math.abs(f.t - w.t) < 0.009) { const a = lutador(w, f.quem), l = lutador(w, f.por); if (a && !a.morto && !a.foraDoTempo && a.ritmo !== 0 && l && !l.morto && poeiraDe(w, l)) { vaporizar(w, a, l.id, 'poeira'); F.explodir(w, a.x, a.y + 0.2, a.z, 40000, { autor: l.id, tipo: 'poeira' }); fato(w, 'destino', { x: a.x, y: a.y, z: a.z, alvo: a.id }); } }
   if (!w.ancoras) return;
   for (const k in w.ancoras) {
-    const l = lutador(w, k); if (!l || l.morto || !l.stand?.d.poeira) { if (!w.simulando) delete w.ancoras[k]; continue; } const p = l.stand.d.poeira, h = lutador(w, p.host); if (!h || h.morto || w.t - p.desde > PRAZO) { if (!w.simulando) desfazer(w, l); continue; } if (h.ritmo === 0) continue;
+    const l = lutador(w, k); if (!l || l.morto || !l.stand?.d.poeira) { if (!w.simulando) delete w.ancoras[k]; continue; } const p = l.stand.d.poeira, h = lutador(w, p.host); if (!h || h.morto || w.t - p.desde > PRAZO) { if (!w.simulando) desfazer(w, l); continue; } Object.assign(p, circulo(w, l, h)); if (h.ritmo === 0) continue;
     if (p.morde) { const a = lutador(w, p.morde); p.morde = null; if (a && !a.morto) { morder(w, l, a); if (w.volta) return; } }
     let perto = null; for (const a of vivos(w)) if (a.id !== k && a.id !== p.host && dist(a, h) < 2.2 && ve(w, a, h)) { perto = a; break; } if (!perto) p.perto = null; else if (p.perto?.id !== perto.id) p.perto = { id: perto.id, t: 0 }; else if ((p.perto.t += dt) > 1.4) { p.perto = null; morder(w, l, perto); if (w.volta) return; }
   }

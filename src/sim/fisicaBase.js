@@ -17,7 +17,7 @@ export function ferir(w, alvo, d) {
   return d.dano;
 }
 export function morrer(w, l, d = {}) {
-  if (l.morto) return; l.vida = 0; for (const f of leis.morte) if (f(w, l, d) === false) return; l.morto = true; l.mortoEm = w.t; const a = w.lutadores.find(q => q.id === d.autor); if (a && a !== l && !l.copia) a.abates++;
+  if (l.morto) return; l.vida = 0; for (const f of leis.morte) if (f(w, l, d) === false) return; l.morto = true; l.mortoEm = w.t; const a = w.lutadores.find(q => q.id === d.autor); if (a && a !== l && !l.copia) { a.abates++; l.mortoPor = a.id; }
   fato(w, 'morreu', { x: l.x, y: l.y, z: l.z, alvo: l.id, autor: d.autor, tipo: d.tipo, m: l.m });
 }
 // Quem mexeu por último com este corpo ou lutador: uma queda ou um esmagamento conta para essa pessoa.
@@ -56,7 +56,7 @@ export const qGiro = g => [0, Math.sin(g / 2), 0, Math.cos(g / 2)]; // 0 = +z, c
    h: meias medidas da caixa, ou est + c: grade de bloquinhos e onde fica o centro de massa dentro dela.
    Ponto do mundo = posição + q · (ponto na grade − c). */
 export function criarCorpo(w, o) {
-  const c = { id: novoId(w, 'c'), tipo: 'corpo', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.3, m: 10, q: [0, 0, 0, 1], wx: 0, wy: 0, wz: 0, quica: 0.15, parado: false, sono: 0, ritmo: 1, nasceu: w.t, ...o };
+  const c = { id: novoId(w, 'c'), tipo: 'corpo', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.3, m: 10, q: [0, 0, 0, 1], wx: 0, wy: 0, wz: 0, quica: 0.15, parado: false, sono: 0, ritmo: 1, nasceu: w.t, ...o }; c.onde ??= Object.freeze([c.x, c.z]); // `onde`: lugar onde a matéria nasceu
   if (c.camada === undefined && aqui()) c.camada = aqui().id; c.fase = w.proximo & 15; congelar(c); w.corpos.push(c); return c;
 }
 // Medidas do corpo são trocadas inteiras, nunca mexidas por dentro: congeladas, as fotos do histórico as compartilham.

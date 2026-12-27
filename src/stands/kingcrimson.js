@@ -1,13 +1,17 @@
 // King Crimson: vê o resultado (Epitaph) e apaga o caminho até ele.
 /* Estado para a tela, o som e a IA:
-   w.tempo.apagado[id] = { dono, dur, max, fantasma: {x,y,z}, cmds }: tempo apagado em curso. Só `dono` vive (l.foraDoTempo).
+   w.tempo.apagado[id] = { dono, dur, max, fantasma: {x,y,z}, cmds, x, z, r }: tempo apagado em curso, num círculo que fica onde ele começou.
+   Quem está no círculo perde o trecho (só `dono` o vive, com l.foraDoTempo); quem está fora vê tudo normal. Quem entra no meio perde dali em diante e segue
+   com a intenção que trazia; quem sai volta a viver na hora. Se o dono sai do círculo, perde o foraDoTempo (é visto e tocado) até voltar para dentro.
+   apagadoEm(w, coisa) (sim/area.js): em que trecho apagado ela está.
    w.tempo.destino = [{ id, quem, por, t, x, y, z, px, py, pz, tipo, visto }]: fatos que o mundo vai cumprir.
    campo { tipo: 'epitaph', soDe, imagens: [{ t, tipo, quem, por, n, x, y, z, cenas: [{ id, x, y, z, olhar, soco }] }], trilhas: { id: [x,y,z, ...] }, horizonte }
    l.cego (s): sangue nos olhos. l.stand.d: { apagando, armado, epitaph, perigo }
-   Eventos: tempoApagado {quem, fase:'inicio'|'fim', dur}, visao {quem, soDe}, cegou {alvo, autor}, aparou {quem}, cumpriu {alvo} (um tiro 'estilhaco' com `busca` leva o que restou de uma previsão) */
+   Eventos: tempoApagado {quem, fase:'inicio'|'fim', dur, x, y, z, r}, visao {quem, soDe}, cegou {alvo, autor}, aparou {quem}, cumpriu {alvo} (um tiro 'estilhaco' com `busca` leva o que restou de uma previsão) */
 import { limitar, dist, clonar } from '../sim/base.js';
 import { fato, passo, sistemas, PUROS, novoId } from '../sim/mundo.js';
 import { marcaAgora, desfazerAte } from '../sim/voxel.js';
+import { criarAreaEm, dentroDe } from '../sim/area.js';
 import * as F from '../sim/fisica.js';
 import { registrar, lei, chamar, estocada, rumo, miraDe, lutador, ameaca, atras, preparando, pronto } from './comum.js';
 import { consciente as vive } from '../sim/leis.js';
@@ -16,31 +20,33 @@ const ID = 'kingcrimson';
 const vazio = o => { for (const k in o) return false; return true; };
 // ---------- leis do tempo apagado ----------
 // `foraDoTempo` é uma propriedade de quem está fora da história: qualquer poder pode dar ou respeitar.
-const fora = (w, o) => !!(o && (o.foraDoTempo || o.dono && o.tipo !== 'lutador' && lutador(w, o.dono)?.foraDoTempo));
 const apagado = w => w.tempo.apagado && !vazio(w.tempo.apagado) ? w.tempo.apagado : null;
+const fora = (w, o) => { if (!o) return false; if (o.foraDoTempo) return true; if (!o.dono || o.tipo === 'lutador' || !lutador(w, o.dono)?.foraDoTempo) return false; const A = w.tempo.apagado?.[o.dono]; return !A || dentroDe(w, A, o); }; // o que é dele também só escapa dentro do círculo
 lei('contato', (w, a, b) => { if (!apagado(w)) return true; if (a?.atravessaApagado || b?.atravessaApagado) return true; const A = fora(w, a), B = fora(w, b); return A === B; }, -50);
 lei('metrica', (w, a, b, d) => apagado(w) && !a.atravessaApagado && !b.atravessaApagado && fora(w, a) !== fora(w, b) ? Infinity : d, 100);
 lei('dano', (w, alvo, d) => { if (alvo.foraDoTempo && d.tipo !== 'queda' && d.tipo !== 'zona') d.dano = 0; }, -50);
-lei('consciencia', (w, l) => !(apagado(w) && !l.foraDoTempo && !l.percebeApagado));
+lei('consciencia', (w, l) => { const A = w.tempo.apagado; if (A && !l.foraDoTempo && !l.percebeApagado) for (const k in A) if (k !== l.id && dentroDe(w, A[k], l)) return false; return true; }); // o que a própria pessoa apagou ela sempre vive
+// A intenção de alguém, congelada: é o que o corpo segue fazendo enquanto a pessoa não vive.
+function intencao(o, l) { const c = o.cmd, m = c.mira, d = m && dist(m, l) < 3; return { mx: c.mx, mz: c.mz, pulo: c.pulo, corre: c.corre, b: { ...c.b }, mira: m ? { x: m.x, y: m.y, z: m.z } : null, segue: d ? { x: m.x - l.x, y: m.y - l.y, z: m.z - l.z } : null }; }
 // Leis de comando não estragam o que a tela escreveu: o comando de verdade volta no fim do instante.
 lei('comando', (w, l, c) => { if (!l.bot) l.cmdReal = { mx: c.mx, mz: c.mz, pulo: c.pulo, corre: c.corre, b: c.b, mira: c.mira }; }, -1000);
 // Os outros seguem o que já tinham decidido, contra o fantasma de quem saiu do lugar.
 lei('comando', (w, l, c) => {
-  const A = apagado(w); if (!A || l.foraDoTempo || l.percebeApagado) return;
+  const A = apagado(w); if (!A || l.foraDoTempo || l.percebeApagado || l.morto) return;
   for (const k in A) {
-    const a = A[k], g = a.cmds[l.id]; if (!g) continue; l.cmdReal ??= { mx: c.mx, mz: c.mz, pulo: c.pulo, corre: c.corre, b: c.b, mira: c.mira };
+    if (k === l.id) continue; const a = A[k]; if (!dentroDe(w, a, l)) { if (a.cmds[l.id]) delete a.cmds[l.id]; continue; } const g = a.cmds[l.id] ||= intencao(l, a.fantasma); l.cmdReal ??= { mx: c.mx, mz: c.mz, pulo: c.pulo, corre: c.corre, b: c.b, mira: c.mira };
     let mx = g.mx, mz = g.mz; const f = a.fantasma; if (g.segue) { const dx = f.x - l.x, dz = f.z - l.z; if (dx * dx + dz * dz < 1.7 && dx * mx + dz * mz > -.1) mx = mz = 0; }
     c.mx = mx; c.mz = mz; c.pulo = g.pulo; c.corre = g.corre; c.b = { ...g.b }; c.mira = g.segue ? { x: f.x + g.segue.x, y: f.y + g.segue.y, z: f.z + g.segue.z } : g.mira ? { ...g.mira } : null;
   }
 }, 50);
 function comecar(w, l) {
-  const cmds = {}; for (const o of w.lutadores) if (o.id !== l.id && !o.morto) { const c = o.cmd, m = c.mira, d = m && dist(m, l) < 3; cmds[o.id] = { mx: c.mx, mz: c.mz, pulo: c.pulo, corre: c.corre, b: { ...c.b }, mira: m ? { x: m.x, y: m.y, z: m.z } : null, segue: d ? { x: m.x - l.x, y: m.y - l.y, z: m.z - l.z } : null }; }
-  (w.tempo.apagado ||= {})[l.id] = { dono: l.id, dur: 0, max: l.stand.nivel ? 10 : 4, cmds, fantasma: { x: l.x, y: l.y, z: l.z, vx: l.vx, vz: l.vz } };
-  l.foraDoTempo = true; l.stand.d.apagando = true; l.stand.d.solto = false; fato(w, 'tempoApagado', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: 'inicio', deStand: true });
+  const A = criarAreaEm(w, l), cmds = {}; for (const o of w.lutadores) if (o.id !== l.id && !o.morto && dentroDe(w, A, o)) cmds[o.id] = intencao(o, l);
+  (w.tempo.apagado ||= {})[l.id] = { dono: l.id, dur: 0, max: l.stand.nivel ? 10 : 4, cmds, fantasma: { x: l.x, y: l.y, z: l.z, vx: l.vx, vz: l.vz }, ...A };
+  l.foraDoTempo = true; l.stand.d.apagando = true; l.stand.d.solto = false; fato(w, 'tempoApagado', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: 'inicio', deStand: true, r: A.r });
 }
 function terminar(w, l) {
   const a = w.tempo.apagado?.[l.id]; if (!a) return; delete w.tempo.apagado[l.id]; delete l.foraDoTempo; const d = l.stand?.d;
-  fato(w, 'tempoApagado', { x: l.x, y: l.y, z: l.z, quem: l.id, fase: 'fim', dur: a.dur }); if (!d) return;
+  fato(w, 'tempoApagado', { x: a.x, y: l.y, z: a.z, r: a.r, quem: l.id, fase: 'fim', dur: a.dur }); if (!d) return;
   d.apagando = false; l.stand.rec.apagar = l.stand.nivel ? 20 + a.dur * 2 : 16 + a.dur * 4; if (d.armado) { d.armado = false; if (d.sangueT) d.sangueT = 0; if (!l.morto) cortar(w, l); }
 }
 function cortar(w, l) { estocada(w, l, l.stand.nivel ? 14000 : 8200, { alcance: 3, tipo: 'corte' }); }
@@ -70,7 +76,7 @@ lei('passo', (w, dt) => {
     w.tempo.destino = D.filter(f => f.t > w.t - (f.tipo === 'explode' ? 0.05 : 0.2) && !(Math.abs(f.t - w.t) < 0.3 && lutador(w, f.quem)?.foraDoTempo));
   }
   for (const t of w.tiros) if (t.busca && t.ritmo) { const v = lutador(w, t.busca); if (!v || v.morto || v.foraDoTempo) { delete t.busca; continue; } const x = v.x - t.x, y = v.y - t.y, z = v.z - t.z, d = Math.hypot(x, y, z) || 1, V = Math.hypot(t.vx, t.vy, t.vz), k = Math.min(1, dt * t.ritmo * 9); const nx = t.vx + (x / d * V - t.vx) * k, ny = t.vy + (y / d * V - t.vy) * k, nz = t.vz + (z / d * V - t.vz) * k, n = Math.hypot(nx, ny, nz) || 1; t.vx = nx / n * V; t.vy = ny / n * V; t.vz = nz / n * V; }
-  const A = apagado(w); if (A) for (const k in A) { const a = A[k], f = a.fantasma, l = lutador(w, a.dono); if (!l || l.morto || l.stand?.id !== ID) { if (l) terminar(w, l); else delete A[k]; continue; } if (a.dur < 1.5) { f.x += f.vx * dt; f.z += f.vz * dt; } }
+  const A = apagado(w); if (A) for (const k in A) { const a = A[k], f = a.fantasma, l = lutador(w, a.dono); if (!l || l.morto || l.stand?.id !== ID) { if (l) terminar(w, l); else delete A[k]; continue; } if (dentroDe(w, a, l)) l.foraDoTempo = true; else delete l.foraDoTempo; if (a.dur < 1.5) { f.x += f.vx * dt; f.z += f.vz * dt; } }
   for (const l of w.lutadores) { if (l.cmdReal) { Object.assign(l.cmd, l.cmdReal); delete l.cmdReal; } if (l.cego > 0 && vive(w, l)) { l.cego -= dt * l.ritmo; if (l.cego <= 0) delete l.cego; } }
 }, 40);
 
