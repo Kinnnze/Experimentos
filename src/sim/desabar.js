@@ -160,7 +160,7 @@ export function medir(e, c) {
   }
   c.pts = pts.map(v => Math.round(v * 1e4) / 1e4); return true;
 }
-const ativos = w => { let n = 0; for (const c of w.corpos) if (c.tipo === 'pedaco' && !c.parado) n++; return n; };
+const ativos = w => { let n = 0; for (const c of w.corpos) if (c.tipo === 'pedaco' && !c.parado && !c.trem) n++; return n; };
 // Tira a lista de células de `e` e faz delas um corpo. b: corpo de onde saem, se `e` já era um pedaço.
 function soltar(w, e, b, L, autor, apoio) {
   const { nx, nz } = e, S = nx * nz, n = L.length, cheio = ativos(w), sobra = cheio >= MAX_ATIVOS;

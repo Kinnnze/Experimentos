@@ -49,7 +49,7 @@ export function criarBonecos(_T, cena, opcoes = {}) {
   const api = {
     fantasmas, lutadores: lut, stands: sta, estat: { chamadas: 0, tri: 0 },
     // eu: lutador que assiste. enxerga(w, eu, coisa): true, false ou 'vulto'. soltos: ids fora do tempo parado.
-    atualizar(w, { eu = null, camera, dt = 1 / 60, enxerga = null, soltos = null, oculto = null } = {}) {
+    atualizar(w, { eu = null, camera, dt = 1 / 60, enxerga = null, soltos = null, oculto = null, mira = 0 } = {}) { // mira: 0 a 1, quem assiste está mirando: o Stand dele deixa ver através
       const linha0 = linha === null, reset = !linha0 && linha !== w.linha; /* linha0: primeiro quadro, ainda na carga; o molde de meia distância já nasce aqui, para não pesar no meio da luta */ linha = w.linha; dt = Math.min(dt, .1); camera.updateMatrixWorld(); mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frusto.setFromProjectionMatrix(mat); const cp = camera.position; lista.length = 0; const vivos = new Set(), cs = w.corpos || [], fatos = w.eventos || [], ritmos = {};
       const sens = (coisa, id) => enxerga ? enxerga(w, eu, coisa) : true, vence = w.partida?.vencedor, focoDe = (l, base) => { const m = l.cmd?.mira; return m && l.cmd.b && Object.values(l.cmd.b).some(Boolean) ? [m.x - base[0], m.y - base[1], m.z - base[2]] : null; };
       for (const l of w.lutadores || []) {
@@ -67,7 +67,7 @@ export function criarBonecos(_T, cena, opcoes = {}) {
         if (!q) { q = new Boneco(doStand(forma), 'stand', forma, { det: 2, tratar: opcoes.tratar, sombra: false }); sta.set(l.id, q); cena.add(q.malha); }
         const S = mover(q, s.x, s.y, s.z, s.vx || 0, s.vy || 0, s.vz || 0, dt, l.ritmo, reset), ds = Math.hypot(s.x - cp.x, s.y - cp.y, s.z - cp.z); esf.center.set(s.x, s.y, s.z); esf.radius = q.raio * 3.4; const ve = frusto.intersectsSphere(esf); q.malha.visible = ve; if (!ve) { if (S.salto) q.pos = null; continue; } const chao = w.terreno ? s.y - alturaEm(w, s.x, s.z) : 9;
         const o = q.pos, fs = s.alvo && typeof s.alvo === 'object' ? [s.alvo.x - o[0], s.alvo.y - o[1], s.alvo.z - o[2]] : focoDe(l, o), some = q.anima.passo(s, dtl * (s.ritmo ?? 1), q.raio, { ...S, olhar: l.olhar || 0, mira: l.mira || 0, dono: [l.x - o[0], l.y - o[1], l.z - o[2]], foco: fs, venceu: vence === l.id || vence === l, tonto: l.tonto > 0, fantasmas: vs === 'vulto' ? null : fantasmas, cores: q.cores, origem: o, quem: l.id, chao, meu: l.id === eu?.id, pend: q.det < 2 || ds < 26 });
-        const perto = l.id === eu?.id ? limitar((3.4 - ds) / 1.7, 0, .82) : 0; q.pintar(dtl, Math.max(some, perto), vs === 'vulto'); q.kit.livre.value = solta(soltos, l.id, l); lista.push([ds, q]);
+        const perto = l.id === eu?.id ? Math.max(limitar((3.4 - ds) / 1.7, 0, .82), .62 * mira) : 0; q.pintar(dtl, Math.max(some, perto), vs === 'vulto'); q.kit.livre.value = solta(soltos, l.id, l); lista.push([ds, q]);
       }
       // Sheer Heart Attack: anda sozinho, longe da dona
       for (const o of cs) if (o.tipo === 'sheer') {

@@ -5,8 +5,9 @@ import { MAT } from './materiais.js';
 import { alturaEm, superficieEm, estsPerto, SUP, aqui, noLugar } from './voxel.js';
 import { fato } from './mundo.js';
 import { Mapa } from './mapa.js';
-import { matriz, girarInv, rodar, T, RA, RB, Q, S_, sairDoBloco, esferaGrade, esferaRigido, tirarCorpo, ferir, culpado, acordar, TANQUE } from './fisicaBase.js';
+import { matriz, girarInv, rodar, T, RA, RB, Q, S_, sairDoBloco, esferaGrade, pisoLiso, doLiso, esferaRigido, tirarCorpo, ferir, culpado, acordar, TANQUE } from './fisicaBase.js';
 import { baterBloco, cratera, explodir, baterProp, propsPerto, medidasProp } from './fisicaQuebra.js';
+import { guiarTrem } from './cidade/trem.js';
 
 // Batidas fortes em pedaços neste instante: desabar.js decide se eles racham. Vive só dentro de um passo.
 export const impactos = [];
@@ -68,9 +69,9 @@ function moverRigido(w, b, h) {
         pontoParado(w, b, RA, rx, ry, rz, nx, ny, nz, null, 0, mu); guardarK(rx, ry, rz, nx, ny, nz); toque = true; noChao++; Echao += C.E; Etot += C.E; if (C.E > Epico) { Epico = C.E; hx = x; hy = y; hz = z; } if (pen > yp) yp = pen; continue;
       }
       for (let m = 0; m < ests.length; m++) {
-        const e = ests[m], X = (x - e.x) / VOX, Y = (y - e.y) / VOX, Z = (z - e.z) / VOX; if (X < 0 || Y < 0 || Z < 0 || X >= e.nx || Y >= e.ny || Z >= e.nz) continue; const ix = X | 0, iy = Y | 0, iz = Z | 0, i = (iy * e.nz + iz) * e.nx + ix; if (!e.mat[i]) continue;
+        const e = ests[m], X = (x - e.x) / VOX, Y = (y - e.y) / VOX, Z = (z - e.z) / VOX; if (X < 0 || Y < 0 || Z < 0 || X >= e.nx || Y >= e.ny || Z >= e.nz) continue; const ix = X | 0, iy = Y | 0, iz = Z | 0; let i = (iy * e.nz + iz) * e.nx + ix, curva = false; if (e.liso) { Q.pen = 0; curva = pisoLiso(e, x - e.x, y - e.y, z - e.z, 0); if (curva) i = Q.i; else if (doLiso(e, ix, iy, iz)) continue; } if (!e.mat[i]) continue;
         const u = b.vx + b.wy * rz - b.wz * ry, vv = b.vy + b.wz * rx - b.wx * rz, t = b.vz + b.wx * ry - b.wy * rx;
-        if (sairDoBloco(e, ix, iy, iz, (X - ix) * VOX, (Y - iy) * VOX, (Z - iz) * VOX)) { nx = S_.x; ny = S_.y; nz = S_.z; pen = S_.d; } else { pen = .2; nx = ny = nz = 0; if (Math.abs(vv) >= Math.abs(u) && Math.abs(vv) >= Math.abs(t)) ny = vv > 0 ? -1 : 1; else if (Math.abs(u) > Math.abs(t)) nx = u > 0 ? -1 : 1; else nz = t > 0 ? -1 : 1; }
+        if (curva) { nx = Q.nx; ny = Q.ny; nz = Q.nz; pen = Q.pen; } else if (sairDoBloco(e, ix, iy, iz, (X - ix) * VOX, (Y - iy) * VOX, (Z - iz) * VOX)) { nx = S_.x; ny = S_.y; nz = S_.z; pen = S_.d; } else { pen = .2; nx = ny = nz = 0; if (Math.abs(vv) >= Math.abs(u) && Math.abs(vv) >= Math.abs(t)) ny = vv > 0 ? -1 : 1; else if (Math.abs(u) > Math.abs(t)) nx = u > 0 ? -1 : 1; else nz = t > 0 ? -1 : 1; }
         pontoParado(w, b, RA, rx, ry, rz, nx, ny, nz, e, i, .7); toque = true; Etot += C.E; if (C.E > Epico) { Epico = C.E; hx = x; hy = y; hz = z; } if (C.quebrou) break; guardarK(rx, ry, rz, nx, ny, nz);
         const px = nx * pen, py = ny * pen, pz = nz * pen; if (px > xp) xp = px; if (px < xn) xn = px; if (py > yp) yp = py; if (py < yn) yn = py; if (pz > zp) zp = pz; if (pz < zn) zn = pz; break;
       }
@@ -140,7 +141,7 @@ export function moverCorpos(w, dt) {
       if (b.parado && (b.motor || b.vx || b.vy || b.vz || b.wx || b.wy || b.wz)) acordar(b); // alguém mexeu na velocidade direto
       if (b.parado && vez % 16 === 0 && !(b.camada ? noLugar(w, b, () => apoiado(w, b)) : apoiado(w, b))) acordar(b); if (b.parado) continue;
     }
-    const n = limitar(Math.ceil(b.ritmo - .01), 1, 10); const anda = b.I ? moverRigido : moverSolto; for (let i = 0; i < n && !b.fim && !b.parado; i++) if (b.camada) noLugar(w, b, () => anda(w, b, h0 / n)); else anda(w, b, h0 / n);
+    const n = limitar(Math.ceil(b.ritmo - .01), 1, 10); if (b.trem && guiarTrem(w, b, h0)) continue; const anda = b.I ? moverRigido : moverSolto; for (let i = 0; i < n && !b.fim && !b.parado; i++) if (b.camada) noLugar(w, b, () => anda(w, b, h0 / n)); else anda(w, b, h0 / n);
     if (b.tipo === 'carro' && !b.queimado) { if (b.casco > TANQUE && !(b.pavio > 0)) b.pavio = .05 + b.casco % 7 * .05; if (b.pavio > 0 && (b.pavio -= h0) <= 0) { b.queimado = true; b.casco = 0; b.motor = null; b.freio = true; explodir(w, b.x, b.y, b.z, 6e5, { autor: b.autor, tipo: 'explosao', camada: b.camada || 0 }); b.vy += 4; } }
   }
 }
@@ -180,9 +181,18 @@ export function chocar(w, a, b, nx, ny, nz, pen, x, y, z, Ra, Rb) {
   const fixoA = a.parado || a.ritmo === 0, fixoB = b.parado || b.ritmo === 0, p = Math.max(0, pen - .01) * (a.I && b.I ? .35 : .8); if (p > 0 && !(fixoA && fixoB)) { const k = fixoA ? 0 : fixoB ? 1 : la && !lb && b.m > 200 ? 1 : lb && !la && a.m > 200 ? 0 : b.m / (a.m + b.m); a.x += nx * p * k; a.y += ny * p * k; a.z += nz * p * k; b.x -= nx * p * (1 - k); b.y -= ny * p * (1 - k); b.z -= nz * p * (1 - k); }
   if (vn > -1 && vn < 1) a.toque = b.toque = true; // encostado, não só esbarrado
   if (b.I && a.I) { if (ny > .3) a.sobre = b.id; if (ny < -.3) b.sobre = a.id; } else if (!la && !lb) { if (ny > .3) a.sobre = b.id; if (ny < -.3) b.sobre = a.id; }
+  if (la && b.I && ny < .45 && ny > -.3 && controlado(a)) trepar(w, a, b, Rb, nx, nz); else if (lb && a.I && ny > -.45 && ny < .3 && controlado(b)) trepar(w, b, a, Ra, -nx, -nz);
   if (la && ny > .45) pisar(a, b, bx, by, bz, pb); if (lb && ny < -.45) pisar(b, a, ax, ay, az, pa);
   if (la && ny < -.6 && a.chao || lb && ny > .6 && b.chao) { const f = la ? a : b, o = la ? b : a, dx = f.x - o.x, dz = f.z - o.z, d = Math.hypot(dx, dz) || 1; f.x += dx / d * .06; f.z += dz / d * .06; } // preso embaixo: escorrega para fora
   return true;
+}
+// Impulso para subir numa beirada: rápido na subida, e o corpo se assenta assim que passa dela (`topo`, em moverLutador).
+export function escalar(w, l, topo, alto) { const u = Math.min(6.4, 1.3 * Math.sqrt(2 * G * (alto + .12))); if (l.vy >= u) return; if (!(l.escalou > w.t)) fato(w, 'escalou', { x: l.x, y: topo, z: l.z, quem: l.id }); l.escalou = w.t + .6; l.topo = topo; l.salto = false; l.ar = Math.max(l.ar || 0, .2); l.vy = u; }
+// Carro parado, caixote, entulho: quem empurra contra ele e alcança o topo sobe, como em mureta.
+function trepar(w, l, o, R, nx, nz) {
+  const c = l.cmd, m = Math.hypot(c.mx || 0, c.mz || 0), n = Math.hypot(nx, nz); if (m < .05 || n < .5 || -(c.mx * nx + c.mz * nz) < .6 * m * n || Math.hypot(o.vx, o.vy, o.vz) > 3 || l.vy > 3.2 || l.vy < -7 || l.baixo) return;
+  const x = l.x - nx / n * .35, z = l.z - nz / n * .35, r = l.r * .9; R ||= matriz(o.q, RB); let a = 0, b = 1.68; if (!esferaRigido(w, o, R, x, l.y, z, r) || esferaRigido(w, o, R, x, l.y + b, z, r)) return;
+  for (let k = 0; k < 5; k++) { const h = (a + b) / 2; if (esferaRigido(w, o, R, x, l.y + h, z, r)) a = h; else b = h; } if (b > .1) { l.chao = false; escalar(w, l, l.y - l.r + b, b); }
 }
 function velocidadeN(a, b, nx, ny, nz, x, y, z) { const ax = x - a.x, ay = y - a.y, az = z - a.z, bx = x - b.x, by = y - b.y, bz = z - b.z; return (a.vx + a.wy * az - a.wz * ay - b.vx - b.wy * bz + b.wz * by) * nx + (a.vy + a.wz * ax - a.wx * az - b.vy - b.wz * bx + b.wx * bz) * ny + (a.vz + a.wx * ay - a.wy * ax - b.vz - b.wx * by + b.wy * bx) * nz; }
 const giroDe = o => o.I ? null : o.tipo === 'lutador' ? o.giro3 : o.wx !== undefined && (o.wx || o.wy || o.wz) ? { x: o.wx, y: o.wy, z: o.wz } : null;

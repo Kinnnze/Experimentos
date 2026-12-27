@@ -7,7 +7,7 @@ export const NO = { rua: 0, calcada: 1, aberto: 2, porta: 3, dentro: 4, escada: 
 // O que há de sólido na altura do corpo, em casas de 0,5 m. Só vive durante a geração.
 export function mapaOcupado(w) {
   const n = w.lado * 2, M = new Uint8Array(n * n);
-  for (const e of w.est.values()) {
+  for (const e of w.est.values()) { if (e.solta) continue;
     const g = alturaEm(w, e.x + e.nx * VOX / 2, e.z + e.nz * VOX / 2), a = Math.max(0, Math.round((g + .1 - e.y) / VOX)), b = Math.min(e.ny, a + 3), X = Math.round(e.x * 2), Z = Math.round(e.z * 2); if (a >= e.ny || (a + 1) * VOX + e.y > g + 2) continue;
     for (let k = 0; k < e.nz; k++) { let p = -1, u = -1; const z = Z + k; if (z < 0 || z >= n) continue; for (let i = 0; i < e.nx; i++) { let s = 0; for (let y = a; y < b; y++) s |= e.mat[(y * e.nz + k) * e.nx + i]; if (s) { if (p < 0) p = i; u = i; if (X + i >= 0 && X + i < n) M[z * n + X + i] = 1; } } if (e.info?.fechado && p >= 0) M.fill(1, z * n + Math.max(0, X + p), z * n + Math.min(n, X + u + 1)); }
   }

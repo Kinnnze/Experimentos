@@ -66,7 +66,7 @@ function cobrir(v, k = 0) {
   if (!capa) { capa = document.createElement('div'); capa.id = 'carga'; capa.setAttribute('role', 'status'); capa.innerHTML = '<p>Montando a cidade</p><i><b></b></i>'; document.body.append(capa); }
   capa.classList.toggle('visivel', v); if (v) capa.querySelector('b').style.transform = `scaleX(${k})`;
 }
-const vazio = () => U.uRaio.value > 1 || U.uApaga.value > .5;
+const vazio = () => ef.preso > .5; // quem olha está num tempo parado ou apagado: os halos dos postes se calam
 const opCidade = () => ({ tratar: ef.tratar, noite: U.uNoite.value, tempo: w.tempo.relogio ?? w.t, hora: luz.hora(), brilho: vazio() ? 0 : 1, qualidade: qual, orcamento: qual ? 4 : 2.5 });
 
 // ---------- qualidade ----------
@@ -116,10 +116,10 @@ function quadro(agora) {
   const dn = Math.max(n * DT, dt); w.eventos = fatos;
   tela.atualizar(w, eu, { fatos, pulados, falta }, dn); tela.camera.aplicar(cam);
   const visto = tela.observado() === euId ? eu : porId(w, tela.observado()) || eu;
-  luz.atualizar({ foco: visto, tu: (w.tempo.relogio ?? w.t) + ceuDe(w, visto), dt: dn, apagado: U.uApaga.value });
+  luz.atualizar({ foco: visto, tu: w.tempo.relogio ?? w.t, ceu: ceuDe(w, visto), dt: dn });
   cidade.atualizar(w, cam, dn, opCidade());
   itens.atualizar(w, cam, w.tempo.relogio ?? w.t, agora / 1000); itens.mostrar(!lugarDe(w, visto));
-  bonecos.atualizar(w, { eu: visto, camera: cam, dt: dn, enxerga, soltos: id => { const l = porId(w, id); return l && l.cmd ? ef.livre(l) : 0; }, oculto: tela.camera.esconderCorpo ? visto : null });
+  bonecos.atualizar(w, { eu: visto, camera: cam, dt: dn, enxerga, soltos: id => { const l = porId(w, id); return l && l.cmd ? ef.livre(l) : 0; }, oculto: tela.camera.esconderCorpo ? visto : null, mira: tela.camera.ap });
   ef.atualizar(w, { eu: visto, camera: cam, dt: dn, fatos, pulados });
   ef.desenhar(cena, cam); medirQuadro(dt * 1000);
 }

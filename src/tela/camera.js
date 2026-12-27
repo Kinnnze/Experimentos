@@ -16,7 +16,7 @@ export function criarCamera({ ajustes }) {
     x: 0, y: 5, z: -8, giro: 0, inclina: -.22, fov: 62, rolo: 0, dist: 5, primeira: false, mira: null, miraCrua: null, miraFundo: null, alvo: null, puxa: 0, apontar: false, ap: 0, largura: 640, altura: 360,
     seguindo: null, f: { x: 0, y: 0, z: 1 }, dir: { x: -1, y: 0, z: 0 }, cima: { x: 0, y: 1, z: 0 },
   };
-  let px = 0, py = 0, pz = 0, tem = false, zoom = ajustes.v.zoom, zoomA = zoom, segura = 0, trauma = 0, tt = 0, abre = 0, ult = null, rumo = null, tSalvar = 0, ombroLado = 1;
+  let px = 0, py = 0, pz = 0, vAlt = 0, ey = 0, sobe = 0, tem = false, zoom = ajustes.v.zoom, zoomA = zoom, segura = 0, trauma = 0, tt = 0, abre = 0, ult = null, rumo = null, tSalvar = 0, ombroLado = 1;
   function eixos() {
     const cp = Math.cos(c.inclina), sp = Math.sin(c.inclina), sg = Math.sin(c.giro), cg = Math.cos(c.giro);
     c.f.x = sg * cp; c.f.y = sp; c.f.z = cg * cp; c.dir.x = -cg; c.dir.z = sg; c.cima.x = -sg * sp; c.cima.y = cp; c.cima.z = -cg * sp;
@@ -31,11 +31,11 @@ export function criarCamera({ ajustes }) {
   c.atualizar = (w, e, dt, op) => noLugar(w, e, () => seguir(w, e, dt, op)); // quem está num lugar sem cidade não bate a câmera em prédios
   const seguir = (w, e, dt, { correndo = false, ajuda = null, livre = false } = {}) => {
     if (!e) { eixos(); return c; } dt = Math.min(dt, .1);
-    if (!tem || Math.hypot(e.x - px, e.y + ALTURA - py, e.z - pz) > 9) { px = e.x; py = e.y + ALTURA; pz = e.z; tem = true; c.dist = Math.min(c.dist, 3); }
+    if (!tem || Math.hypot(e.x - px, e.y + ALTURA - py, e.z - pz) > 9) { px = e.x; py = e.y + ALTURA; pz = e.z; ey = e.y; vAlt = sobe = 0; tem = true; c.dist = Math.min(c.dist, 3); }
     if (c.seguindo !== e.id) { c.seguindo = e.id; rumo = null; }
     // o ponto seguido corre atrás com um atraso de poucos centímetros, nunca mais que 0,7 m
-    const k = 1 - Math.exp(-dt * 24), ky = 1 - Math.exp(-dt * 16);
-    px += (e.x - px) * k; pz += (e.z - pz) * k; py += (e.y + ALTURA - py) * ky;
+    const k = 1 - Math.exp(-dt * 24); // a altura segue por mola sem sobra, que já conta com a subida média: degrau, meio-fio e escalada não dão tranco
+    px += (e.x - px) * k; pz += (e.z - pz) * k; { const n = Math.ceil(dt * 90), W = 13; if (dt) sobe += (limitar((e.y - ey) / dt, -14, 14) - sobe) * (1 - Math.exp(-dt * 9)); const quer = sobe * .8; ey = e.y; for (let i = 0, h = dt / n; i < n; i++) { vAlt += ((e.y + ALTURA - py) * W * W - 2 * W * (vAlt - quer)) * h; py += vAlt * h; } }
     const ax = px - e.x, ay = py - e.y - ALTURA, az = pz - e.z, atraso = Math.hypot(ax, ay, az); if (atraso > .7) { const q = .7 / atraso; px = e.x + ax * q; py = e.y + ALTURA + ay * q; pz = e.z + az * q; }
     if (ajuda) ajudar(w, e, dt, ajuda); else ult = null;
     eixos();

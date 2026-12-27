@@ -6,6 +6,7 @@ import { icone } from './icones.js';
 import { criarMapa, bairroEm, bairrosDe } from './mapa.js';
 import { horaDe, formatar } from './relogio.js';
 import { NOME_TECLA } from './controles.js';
+import { ESQUIVA } from '../sim/fisica.js';
 import { resumoDe } from './resumos.js';
 import { ARMAS } from '../sim/partida.js';
 
@@ -148,6 +149,7 @@ export function criarHud(raiz, { ajustes, controles, moduloDe, botoesDe, situaca
       const fal = rec > 0 ? limitar(rec / total, 0, 1) : 0, arco = pre ? 1 - pre.resta / pre.total : s.ligado && s.progresso !== undefined ? s.progresso : fal; let t = s.texto !== undefined && s.texto !== '' ? String(s.texto).replace('.', ',') : fal > 0 && !s.ligado ? (rec < 3 ? rec.toFixed(1).replace('.', ',') : '' + Math.ceil(rec)) : '';
       varr(q.e, '--p', Math.round(arco * 100) / 100); classe(q.e, 'recarrega', fal > 0 && !s.ligado && !pre); classe(q.e, 'ligado', s.ligado || pre); classe(q.e, 'bloqueado', s.bloqueado || b.folego && eu.folego < b.folego); const fala = /[a-zà-ú]{4,}/i.test(t || ''), nm = fala ? t[0].toUpperCase() + t.slice(1) : q.nome; if (fala) t = ''; if (poe(q.e, 'nm', nm)) q.sp.textContent = nm; texto(q.em, t); classe(q.e, 'comTexto', t); classe(q.e, 'soma', t && !(fal > 0) && !s.ligado && !pre); classe(q.e, 'aperta', controles.segurando(b.id));
     }
+    { const p = bots.get('pular').e, f = limitar((eu.esquiva || 0) / ESQUIVA.recarga, 0, 1); classe(p, 'ligado', f > 0); if (f > 0) varr(p, '--p', Math.round((1 - f) * 50) / 50); } // o anel em volta do pulo enche; quando some, a esquiva está pronta
     for (const n of ['pular', 'pegar']) classe(bots.get(n).e, 'aperta', controles.segurando(n)); const c = bots.get('cancelar'), mostra = !!cmd?.mirando && !cmd.repetindo; some(c.e, !mostra); classe(c.e, 'aperta', cmd?.cancelando); classe(R.cruz, 'mira', cmd?.apontando || mostra);
   }
 

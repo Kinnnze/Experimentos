@@ -41,7 +41,7 @@ export class Obra {
   criar(x, z, h, tipo = 'predio', info = {}, afundar = 1) {
     let ny = this.ny; const { sy, mat } = this; topo: for (; ny > 1; ny--) { const a = (ny - 1) * sy; for (let i = a, f = a + sy; i < f; i++) if (mat[i]) break topo; }
     const y = h + 0.06 - afundar * VOX, m = ny < this.ny ? mat.slice(0, ny * sy) : mat;
-    const e = criarEstrutura(this.w, { x, y, z, nx: this.nx, ny, nz: this.nz, tipo, mat: m, info: { ...info, giro: this.giro } });
+    const e = criarEstrutura(this.w, { x, y, z, nx: this.nx, ny, nz: this.nz, tipo, mat: m, info: { ...info, giro: this.giro } }); if (this.liso) e.liso = this.liso;
     const C = this.w.cidade, base = C.nosInt.length;
     for (const n of this.nos) { const [a, b] = this.mundo(n.u, n.v); C.nosInt.push([x + a, y + n.y * VOX + RAIO, z + b, n.tipo, e.id]); }
     for (const [a, b] of this.fios) C.fiosInt.push([base + a, base + b]);

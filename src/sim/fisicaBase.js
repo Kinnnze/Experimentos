@@ -83,12 +83,18 @@ export function criarCaco(w, x, y, z, mat, vx, vy, vz, autor, massa) {
 // ---------- esfera contra grade de bloquinhos (coordenadas a partir do canto) ----------
 export const Q = { pen: 0, nx: 0, ny: 0, nz: 0, i: -1 };
 const cheio = (e, x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < e.nx && y < e.ny && z < e.nz && e.mat[(y * e.nz + z) * e.nx + x] !== 0;
+// `e.liso` { eixo 0|2, y: altura do piso em cada divisa, topo: bloquinho de cima de cada fatia, guarda }: pontes em curva. O piso entre as muretas é a curva, não os degraus; onde o bloquinho sumiu, é buraco.
+export function doLiso(e, x, y, z) { const K = e.liso, a = K.eixo ? z : x, c = K.eixo ? x : z, t = K.topo[a]; return c > 0 && c < (K.eixo ? e.nx : e.nz) - 1 && (y === t || y === t - 1); }
+export function pisoLiso(e, cx, cy, cz, r) {
+  const K = e.liso, t = (K.eixo ? cz : cx) * 2, c = Math.floor((K.eixo ? cx : cz) * 2), a = Math.floor(t); if (a < 0 || a >= K.topo.length || c < 1 || c >= (K.eixo ? e.nx : e.nz) - 1) return false; const i = (K.topo[a] * e.nz + (K.eixo ? a : c)) * e.nx + (K.eixo ? c : a); if (!e.mat[i]) return false;
+  const s = K.y[a + 1] - K.y[a], g = 1 / Math.sqrt(1 + s * s), d = (cy - (K.y[a] + s * (t - a)) / 2) * g, cima = d > -.5, pen = cima ? r - d : r + 1 + d; if (pen <= Q.pen) return false; const m = cima ? 1 : -1; Q.pen = pen; Q.i = i; Q.ny = g * m; Q.nx = K.eixo ? 0 : -s * g * m; Q.nz = K.eixo ? -s * g * m : 0; return true;
+}
 // Contato mais fundo, em Q. Quina coberta por um vizinho não conta: é o que deixa deslizar sem travar nas emendas.
 export function esferaGrade(e, cx, cy, cz, r) {
-  Q.pen = 0; Q.i = -1; const S = 2;
+  Q.pen = 0; Q.i = -1; const S = 2, K = e.liso || null; if (K) pisoLiso(e, cx, cy, cz, r);
   const x0 = Math.max(0, Math.floor((cx - r) * S)), x1 = Math.min(e.nx - 1, Math.floor((cx + r) * S)), y0 = Math.max(0, Math.floor((cy - r) * S)), y1 = Math.min(e.ny - 1, Math.floor((cy + r) * S)), z0 = Math.max(0, Math.floor((cz - r) * S)), z1 = Math.min(e.nz - 1, Math.floor((cz + r) * S));
   for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0, i = (y * e.nz + z) * e.nx + x0; x <= x1; x++, i++) {
-    if (!e.mat[i]) continue; const X = x / S, Y = y / S, Z = z / S, L = 0.5;
+    if (!e.mat[i] || K && doLiso(e, x, y, z)) continue; const X = x / S, Y = y / S, Z = z / S, L = 0.5;
     const dx = cx < X ? cx - X : cx > X + L ? cx - X - L : 0, dy = cy < Y ? cy - Y : cy > Y + L ? cy - Y - L : 0, dz = cz < Z ? cz - Z : cz > Z + L ? cz - Z - L : 0, d2 = dx * dx + dy * dy + dz * dz;
     if (d2 >= r * r) continue;
     if (d2 > 1e-12) {

@@ -36,7 +36,7 @@ Vêm do acervo de efeitos sonoros da USC (escola de cinema da Universidade do Su
 | `socoForte2` | [Red_Library_Fights](https://archive.org/details/Red_Library_Fights) | R15-03-Boxing Punches | desde 2.85 s, por 0.4 s |
 | `socoForte3` | [SSE_Library_FIGHT](https://archive.org/details/SSE_Library_FIGHT) | IMPACT FGHTImpt Punch body fall short CS USC | desde 0.02 s, por 0.5 s |
 | `estalo1` | [SSE_Library_WEAPONS](https://archive.org/details/SSE_Library_WEAPONS) | WHIP WEAPWhip Whip crack CS USC | desde 0.02 s, por 0.45 s |
-| `estalo2` | [Red_Library_Weapons_Misc](https://archive.org/details/Red_Library_Weapons_Misc) | R24-10-Whip Cracks | desde 8.1 s, por 0.34 s |
+| `estalo2` | [Red_Library_Weapons_Misc](https://archive.org/details/Red_Library_Weapons_Misc) | R24-10-Whip Cracks | desde 8.96 s, por 0.34 s |
 | `defesa1` | [Red_Library_Fights](https://archive.org/details/Red_Library_Fights) | R15-20-Padded Hits | desde 3.03 s, por 0.4 s |
 | `defesa2` | [Red_Library_Fights](https://archive.org/details/Red_Library_Fights) | R15-20-Padded Hits | desde 4.93 s, por 0.4 s |
 | `defesa3` | [Red_Library_Fights](https://archive.org/details/Red_Library_Fights) | R15-20-Padded Hits | desde 5.72 s, por 0.4 s |
@@ -62,7 +62,7 @@ Vêm do acervo de efeitos sonoros da USC (escola de cinema da Universidade do Su
 | `passoMetal1` | [Red_Library_Footsteps_4](https://archive.org/details/Red_Library_Footsteps_4) | R11-41-Walking Up Metal Stairs | desde 0.48 s, por 0.24 s |
 | `passoMetal2` | [Red_Library_Footsteps_4](https://archive.org/details/Red_Library_Footsteps_4) | R11-41-Walking Up Metal Stairs | desde 2.13 s, por 0.24 s |
 | `passoMetal3` | [Red_Library_Footsteps_4](https://archive.org/details/Red_Library_Footsteps_4) | R11-41-Walking Up Metal Stairs | desde 5.51 s, por 0.28 s |
-| `passoAgua1` | [Red_Library_Footsteps_2](https://archive.org/details/Red_Library_Footsteps_2) | R10-46-Running in Water | desde 1.2 s, por 0.4 s |
+| `passoAgua1` | [Red_Library_Footsteps_2](https://archive.org/details/Red_Library_Footsteps_2) | R10-46-Running in Water | desde 5 s, por 0.4 s |
 | `passoAgua2` | [Red_Library_Footsteps_2](https://archive.org/details/Red_Library_Footsteps_2) | R10-46-Running in Water | desde 3.6 s, por 0.4 s |
 | `passoAgua3` | [Red_Library_Footsteps_2](https://archive.org/details/Red_Library_Footsteps_2) | R10-46-Running in Water | desde 8.2 s, por 0.4 s |
 | `vento1` | [SSE_Library_WEAPONS](https://archive.org/details/SSE_Library_WEAPONS) | ARROW WEAPArro Five arrows whoosh by CS USC | desde 1.31 s, por 0.45 s |
@@ -157,4 +157,12 @@ Vêm do acervo de efeitos sonoros da USC (escola de cinema da Universidade do Su
 | `miau1` | [GOLD_TAPE_12_Animals](https://archive.org/details/GOLD_TAPE_12_Animals) | G12-36-Cat Meows | desde 18.42 s, por 0.8 s |
 | `miau2` | [GOLD_TAPE_12_Animals](https://archive.org/details/GOLD_TAPE_12_Animals) | G12-36-Cat Meows | desde 7.77 s, por 0.5 s |
 | `navio` | [SSE_Library_HORNS](https://archive.org/details/SSE_Library_HORNS) | AIR POWERED HORNAir Two tone fog horn CS USC | desde 0.06 s, por 2.4 s |
+| `tremRoda1` | [SSE_Library_TRAINS](https://archive.org/details/SSE_Library_TRAINS) | CLACK TRNClak Empty train cars pass by no engine noise CS USC | desde 5.2 s, por 2.6 s |
+| `tremRoda2` | [SSE_Library_TRAINS](https://archive.org/details/SSE_Library_TRAINS) | CLACK TRNClak Empty train cars pass by no engine noise CS USC | desde 36 s, por 2.6 s |
+| `trilho1` | [SSE_Library_TRAINS](https://archive.org/details/SSE_Library_TRAINS) | CLACK TRNClak Train wheels clicking isolated sweetener CS USC | desde 0.04 s, por 0.9 s |
+| `trilho2` | [SSE_Library_TRAINS](https://archive.org/details/SSE_Library_TRAINS) | CLACK TRNClak Train wheels clicking isolated sweetener CS USC | desde 1.93 s, por 0.9 s |
+| `tremFreio` | [SSE_Library_TRAINS](https://archive.org/details/SSE_Library_TRAINS) | BRAKE TRNBrake Train wheels stopping hard rusty squeaks CS USC | desde 0.6 s, por 2.8 s |
+| `tremBuzina` | [GOLD_TAPE_47_48_49_Trains](https://archive.org/details/GOLD_TAPE_47_48_49_Trains) | G48-11-Diesel Train Passes with Horn | desde 17.67 s, por 1.1 s |
+| `cancela` | [SSE_Library_ALARMS](https://archive.org/details/SSE_Library_ALARMS) | BELL ALRMBell Train crossing bell very short loop okay CS USC | desde 0.21 s, por 1.27 s |
+| `engate` | [Red_Library_Trains](https://archive.org/details/Red_Library_Trains) | R20-33-Train Cars Coupling | desde 0.78 s, por 1.3 s |
 | `cidade` | [SSE_Library_AMBIENCE](https://archive.org/details/SSE_Library_AMBIENCE) | TRAFFIC AMBTraf Light traffic on Sunset Blvd CS USC | desde 7 s, por 24 s |
